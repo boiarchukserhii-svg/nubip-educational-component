@@ -146,9 +146,6 @@ details{margin-top:12px}
 .home-card{min-height:100px;text-align:left;border:1px solid #dce6f1;border-inline-start:3px solid #72a1d1;background:#fff;line-height:1.35;overflow-wrap:anywhere}
 .home-card:hover{background:#edf5ff;border-color:#72a1d1}
 @container (max-width:580px){.home-sections{grid-template-columns:1fr}.home-card{min-height:58px}}
-.council-directory-button{display:inline-block;padding:9px 13px;border-radius:8px;background:#195bb5;color:#fff;text-decoration:none;font-weight:650}
-.council-directory-button:hover{background:#15447f;color:#fff}
-.council-directory-button:focus-visible{outline:3px solid #719ee5;outline-offset:2px}
 </style></head><body>
 <section aria-label="Збереження даних" class="toolbar">
  <button id="cloudLogin" type="button" disabled>Увійти через Google</button>
@@ -176,7 +173,7 @@ details{margin-top:12px}
 </section>
 </nav></aside>
 <section aria-labelledby="name"><button id="backToDirectory" type="button" hidden>До карток аспірантів</button><h2 id="name" tabindex="-1"></h2><div id="directoryTools" class="directory-tools"><label>Пошук за ПІБ<input id="search" type="search"></label><button id="openRosterFilters" type="button" aria-haspopup="dialog">Фільтри</button></div><div id="studentDirectory"></div><div id="departmentWorkspace" hidden></div><div id="studentProfile" hidden><dl id="profile" class="profile-fields"></dl><div class="diploma-block" id="profileDiploma" hidden><h3>Диплом доктора філософії</h3><dl id="profileDiplomaDetails" class="profile-fields"></dl></div><section id="studentCouncils" class="council-profile" hidden></section><details id="studyHistory"><summary>Історія навчання</summary><ol id="studyHistoryList"></ol></details><div id="years" class="toolbar" role="group" aria-label="Рік навчання"></div><div id="yearContent" hidden><div class="toolbar" aria-label="Навчальний план"><button id="chooseElective" type="button" aria-haspopup="dialog">Обрати вибіркову дисципліну</button><button id="addCourse" class="primary" type="button">Додати дисципліну</button></div><div class="academic-schedule" aria-labelledby="scheduleTitle"><h3 id="scheduleTitle">Графік освітнього процесу</h3><label>Форма навчання<select id="studyMode"><option value="fullTime">Денна</option><option value="partTime">Заочна</option></select></label><ul id="scheduleDates"></ul><button id="editSchedule" type="button" hidden>Внести графік півріччя</button><p><a href="https://nubip.edu.ua/hrafik-osvitnoho-protsesu-6" target="_blank" rel="noopener">Офіційний графік НУБіП на 2026–2027 н. р.</a></p></div><h3>Дисципліни</h3><div id="courses"></div></div><p id="notice" role="status"></p></div></section></div>
-<footer class="site-footer"><span>© Сергій БОЯРЧУК, 2026</span><a href="https://nubip.edu.ua/department/viddil-aspirantury-doktorantury-ta-atestatsiyi-naukovykh-kadriv">Відділ аспірантури, докторантури та атестації наукових кадрів</a></footer>
+<footer class="site-footer"><span>© Сергій БОЯРЧУК, 2026</span><a href="https://nubip.edu.ua/department/viddil-aspirantury-doktorantury-ta-atestatsiyi-naukovykh-kadriv">Відділ аспірантури, докторантури та атестації наукових кадрів</a><a href="https://boiarchukserhii-svg.github.io/nubip-council-members/" target="_blank" rel="noopener">Відкрити застосунок «Разові ради НУБіП України»</a></footer>
 </main>
 <dialog id="rosterFilters" aria-labelledby="rosterFiltersTitle"><div class="dialog-head"><h2 id="rosterFiltersTitle">Фільтри</h2><button type="button" data-close="rosterFilters" aria-label="Закрити">✕</button></div><div class="roster-filters"><label>Спеціальність<select id="specialtyFilter"></select></label><label>ОНП<select id="programFilter"></select></label></div><div class="toolbar"><button id="resetRosterFilters" type="button">Скинути</button><button id="applyRosterFilters" class="primary" type="button">Застосувати</button></div></dialog>
 <dialog id="approvalDialog" aria-labelledby="approvalTitle"><form id="approvalForm"><div class="dialog-head"><h2 id="approvalTitle">Затвердження теми</h2><button type="button" data-close="approvalDialog" aria-label="Закрити">✕</button></div><div class="field-row"><label>Номер протоколу<input id="approvalNumber" maxlength="80" required></label><label>Дата протоколу<input id="approvalDate" type="date" required></label></div><p id="approvalError" class="error" role="alert"></p><button class="primary">Зберегти протокол</button></form></dialog>
@@ -401,10 +398,6 @@ const attestationLinks={
  expertise:{
   title:"Положення НУБіП про атестацію здобувачів ступеня доктора філософії (PDF)",
   url:"https://nubip.edu.ua/sites/default/files/rich_text_files/"+encodeURIComponent("Положення про атестацію здобувачів ступеня доктора філософії (редакція від 23.12.2025).pdf")
- },
- councils:{
-  title:"Відкрити застосунок «Разові ради НУБіП України»",
-  url:councilDirectory
  }
 };
 let workspaceQuery="",planEditorGroup=null,catalogDraftName="",supervisorStudentId;
@@ -1068,6 +1061,11 @@ function renderWorkspace(){
  const archive=Object.keys(archiveSections).find(key=>archiveSections[key]===rosterCourse);
  const archiveButton=archive?button(workspaceNames[archive],()=>openRosterSection(archive)):
   archiveParent?button("До списку наукових керівників",()=>openRosterSection(archiveParent)):null;
+ if(rosterCourse==="councils"){
+  workspace.replaceChildren(archiveButton);
+  renderCurrentCouncils(workspace);
+  return;
+ }
  const resource=attestationLinks[rosterCourse];
  if(resource){
   const link=el("a",resource.title);
@@ -1077,11 +1075,6 @@ function renderWorkspace(){
   const item=el("p");
   item.append(link);
   workspace.replaceChildren(...[item,archiveButton].filter(Boolean));
-  if(rosterCourse==="councils"){
-   link.className="council-directory-button";
-   renderCurrentCouncils(workspace);
-   workspace.append(item);
-  }
   return;
  }
  const list=el("div");
