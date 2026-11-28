@@ -184,10 +184,6 @@ details{margin-top:12px}
 .pilot-archive-switcher button span{display:block}
 @media(max-width:520px){.pilot-archive-switcher{grid-template-columns:repeat(2,minmax(0,1fr))}}
 button.pilot-status:hover{background:#dcecff;color:#15447f}
-.department-service-group h3{margin:16px 0 8px}
-.department-service-links{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr));gap:8px;list-style:none;padding:0}
-.department-service-links a{display:flex;align-items:center;height:100%;padding:9px 12px;background:#e9f1fc;color:#15447f;border-radius:8px;text-decoration:none;font-weight:650}
-.department-service-links a:hover,.department-service-links a:focus-visible{background:#dcecff;text-decoration:underline}
 </style></head><body>
 <section aria-label="Збереження даних" class="toolbar">
  <button id="cloudLogin" type="button" disabled>Увійти через Google</button>
@@ -218,7 +214,6 @@ button.pilot-status:hover{background:#dcecff;color:#15447f}
 <button type="button" data-roster-course="expertise" aria-pressed="false">Експертиза дисертацій</button>
 <button class="archive-nav" type="button" data-roster-course="expertiseArchive" aria-pressed="false">Архів експертиз</button>
 </section>
-<section class="course-nav-group"><button type="button" data-roster-course="services" aria-pressed="false">Сервіси відділу</button></section>
 </nav></aside>
 <section aria-labelledby="name"><div class="toolbar card-navigation" role="group" aria-label="Навігація картки"><button id="backToDirectory" class="primary" type="button" hidden>До карток аспірантів</button><button id="backToHome" type="button" hidden>На головну</button></div><h2 id="name" tabindex="-1"></h2><div id="directoryTools" class="directory-tools"><label>Пошук за ПІБ<input id="search" type="search"></label><button id="openRosterFilters" type="button" aria-haspopup="dialog">Фільтри</button></div><div id="studentDirectory"></div><div id="departmentWorkspace" hidden></div><div id="studentProfile" hidden><dl id="profile" class="profile-fields"></dl><section id="studentCouncils" class="council-profile" hidden></section><div class="diploma-block" id="profileDiploma" hidden><h3>Диплом доктора філософії</h3><dl id="profileDiplomaDetails" class="profile-fields"></dl></div><details id="studyHistory"><summary>Історія навчання</summary><ol id="studyHistoryList"></ol></details><div id="years" class="toolbar" role="group" aria-label="Рік навчання"></div><div id="yearContent" hidden><div class="toolbar" aria-label="Навчальний план"><button id="chooseElective" type="button" aria-haspopup="dialog">Обрати вибіркову дисципліну</button><button id="addCourse" class="primary" type="button">Додати дисципліну</button></div><div class="academic-schedule" aria-labelledby="scheduleTitle"><h3 id="scheduleTitle">Графік освітнього процесу</h3><label>Форма навчання<select id="studyMode"><option value="fullTime">Денна</option><option value="partTime">Заочна</option></select></label><ul id="scheduleDates"></ul><button id="editSchedule" type="button" hidden>Внести графік півріччя</button><p><a href="https://nubip.edu.ua/hrafik-osvitnoho-protsesu-6" target="_blank" rel="noopener">Офіційний графік НУБіП на 2026–2027 н. р.</a></p></div><h3>Дисципліни</h3><div id="courses"></div></div><p id="notice" role="status"></p></div></section></div>
 <footer class="site-footer"><span>© Сергій БОЯРЧУК, 2026</span></footer>
@@ -423,7 +418,6 @@ const electiveKind=subject=>normalizeTitle(subject.kind)==="вибіркова";
 const planKeyFor=student=>ownKey+":"+groupKey(student);
 const workspaceNames={
  home:"Головна",
- services:"Сервіси відділу",
  doctoralStudents:"Докторанти",
  doctoralCouncils:"Докторські спеціалізовані вчені ради",
  plans:"Навчальні плани ОНП",
@@ -1331,37 +1325,9 @@ function renderDoctoralCouncils(workspace){
  }
  workspace.replaceChildren(grid);
 }
-const departmentServices=[
- ["Офіційні ресурси",[
-  ["НУБіП України","https://nubip.edu.ua/"],
-  ["Відділ аспірантури, докторантури та атестації наукових кадрів","https://nubip.edu.ua/department/viddil-aspirantury-doktorantury-ta-atestatsiyi-naukovykh-kadriv"],
-  ["Докторські спеціалізовані вчені ради","https://nubip.edu.ua/doktorski-spetsializovani-vcheni-rady"],
-  ["Разові спеціалізовані вчені ради","https://nubip.edu.ua/razovi-spetsializovani-vcheni-rady"]
- ]],
- ["Застосунки",[
-  ["Відділ аспірантури, докторантури та атестації наукових кадрів","https://boiarchukserhii-svg.github.io/nubip-postgraduate-office/"],
-  ["Захисти дисертацій — НУБіП України","https://boiarchukserhii-svg.github.io/nubip-defenses/"],
-  ["Вибір освітніх компонентів 2026","https://boiarchukserhii-svg.github.io/nubip-electives-2026/"]
- ]]
-];
-function renderDepartmentServices(workspace){
- workspace.replaceChildren(...departmentServices.map(([title,entries])=>{
-  const section=el("section"),links=el("ul");
-  section.className="department-service-group";
-  links.className="department-service-links";
-  for(const [label,url] of entries){
-   const link=el("a",label),item=el("li");
-   link.href=url;link.target="_blank";link.rel="noopener";
-   item.append(link);links.append(item);
-  }
-  section.append(el("h3",title),links);
-  return section;
- }));
-}
 function renderWorkspace(){
  const workspace=$("departmentWorkspace");
  if(rosterCourse==="home"){renderHome(workspace);return;}
- if(rosterCourse==="services"){renderDepartmentServices(workspace);return;}
  if(rosterCourse==="councilsArchive"){renderCouncilArchive(workspace);return;}
  if(rosterCourse==="doctoralCouncils"){renderDoctoralCouncils(workspace);return;}
  if(rosterCourse==="doctoralCouncilsArchive"){
