@@ -153,7 +153,7 @@ details{margin-top:12px}
 .home-card{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:5px;text-align:center}
 .home-icon{width:64px;height:48px;flex:none}
 .home-caption>span{display:block}
-.council-card .council-open.council-highlight{background:#eee3fa;color:#59367c;border:1px solid #ad83c7;border-radius:8px;padding:4px 10px}
+.council-card .council-open.council-highlight{font-size:.875rem;background:#eee3fa;color:#59367c;border:1px solid #ad83c7;border-radius:8px;padding:4px 10px}
 .council-card:hover .council-open.council-highlight,.council-card .council-highlight:focus-visible{background:#e4d2f5}
 #supervisorProfile{width:min(800px,calc(100% - 24px));max-width:none}
 #supervisorProfile[open]{display:flex;flex-direction:column;height:min(520px,calc(100dvh - 32px));box-sizing:border-box;overflow:hidden}
@@ -189,6 +189,8 @@ button.pilot-status:hover{background:#dcecff;color:#15447f}
 .official-councils-button{display:inline-block;padding:9px 13px;border-radius:8px;background:#195bb5;color:#fff;text-decoration:none;font-weight:650}
 .official-councils-button:hover{background:#15447f;color:#fff}
 .official-councils-button:focus-visible{outline:3px solid #719ee5;outline-offset:2px}
+.doctoral-council-cards{grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+@container (max-width:520px){.doctoral-council-cards{grid-template-columns:minmax(0,1fr)}}
 </style></head><body>
 <section aria-label="Збереження даних" class="toolbar">
  <button id="cloudLogin" type="button" disabled>Увійти через Google</button>
@@ -1309,7 +1311,7 @@ function renderDoctoralCouncils(workspace){
  official.href=attestationLinks.doctoralCouncils.url;official.target="_blank";official.rel="noopener";
  const source=el("p");source.append(official);
  const today=kyivCalendar.format(new Date());
- const grid=el("div");grid.className="council-cards";
+ const grid=el("div");grid.className="council-cards doctoral-council-cards";
  const records=[...doctoralCouncilRecords].sort((a,b)=>Number(Boolean(b[1]))-Number(Boolean(a[1])));
  for(const [number,order,start,end,specialties,chair] of records){
   const code="Д 26.004."+number;
