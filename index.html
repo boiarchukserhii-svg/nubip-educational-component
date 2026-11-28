@@ -381,6 +381,7 @@ async function writeRecord(key,value,dialogId){
 }
 const rosterScope=student=>rosterCourse==="archive"?isArchived(student):!isArchived(student)&&courseNumber(student)===rosterCourse;
 const fixApostrophe=value=>String(value??"").replace(/\x60/g,"'");
+const displayPersonName=value=>fixApostrophe(value).trim().replace(/^\S+/,surname=>surname.toLocaleUpperCase("uk"));
 const searchableName=value=>fixApostrophe(value).replace(/[’ʼ]/g,"'").toLocaleLowerCase("uk");
 function readSavedRoster(roster){
  return Array.isArray(roster)?roster.filter(student=>student&&Number.isInteger(student.cohort))
@@ -528,6 +529,7 @@ function refreshRosterFilters(){
  $("openRosterFilters").textContent=rosterFilters.specialty||rosterFilters.program?"Фільтри · активні":"Фільтри";
 }
 function personCard(name,subtitle,click){
+ name=displayPersonName(name);
  const card=button("",click), text=el("span"), icon=el("span"), fullName=el("span");
  const [surname,givenName,...patronymic]=name.trim().split(/\s+/);
  card.className="student-card";
@@ -600,7 +602,7 @@ function renderDirectory(matches){
     const card=personCard(student.name,subtitle,()=>openStudent(student));
     card.id="student-card-"+student.id;
     card.classList.toggle("feminine-accent",accents.has(student.id));
-    card.setAttribute("aria-label",[student.name,student.mode,student.status==="Навчається"?"":student.status].filter(Boolean).join(", "));
+    card.setAttribute("aria-label",[displayPersonName(student.name),student.mode,student.status==="Навчається"?"":student.status].filter(Boolean).join(", "));
     cards.append(card);
    }
    block.append(el(archived?"h5":"h4",program.name),cards);
@@ -808,7 +810,7 @@ function appendCouncilGroup(target,title,entries,showCandidate){
   if(seen.has(key))continue;
   seen.add(key);
   const item=el("li");
-  const label=[showCandidate&&(defense.candidate_display||defense.candidate),council,dateLabel(date),role].filter(Boolean).join(" · ");
+  const label=[showCandidate&&displayPersonName(defense.candidate_display||defense.candidate),council,dateLabel(date),role].filter(Boolean).join(" · ");
   try {
    const source=new URL(source_url);
    if(source.protocol!=="https:"||source.hostname!=="nubip.edu.ua")throw Error("Unexpected council source");
@@ -841,7 +843,7 @@ function showStudentCouncils(id,student){
  });
 }
 function openSupervisorProfile(name,members){
- $("pilotName").textContent=name;
+ $("pilotName").textContent=displayPersonName(name);
  $("pilotCount").textContent="Аспіранти · "+members.length;
  const content=$("pilotContent");
  const sections=[
@@ -866,7 +868,7 @@ function openSupervisorProfile(name,members){
    const list=el("ul");list.className="pilot-list";
    for(const student of [...members].sort((a,b)=>rosterCollator.compare(a.name,b.name))){
     const row=el("li"),details=el("div");
-    const link=button(student.name,()=>showSupervisorStudent(student));link.className="pilot-person";
+    const link=button(displayPersonName(student.name),()=>showSupervisorStudent(student));link.className="pilot-person";
     details.append(link,el("div",[student.program,student.status].filter(Boolean).join(" · ")));
     row.append(details);list.append(row);
    }
@@ -888,9 +890,9 @@ function openSupervisorProfile(name,members){
      for(const {defense,role,student} of [...entries].sort((a,b)=>b.defense.date.localeCompare(a.defense.date))){
       const row=el("li"),details=el("div");
       const code=button(defense.council,()=>openCouncilDetails(defense,registry.membersByDefense.get(defense.defense_id)??[]));code.className="pilot-code";
-      const candidate=student?button(student.name,()=>{
+      const candidate=student?button(displayPersonName(student.name),()=>{
        $("supervisorProfile").close();openStudent(student);
-      }):el("strong",defense.candidate_display||defense.candidate);
+      }):el("strong",displayPersonName(defense.candidate_display||defense.candidate));
       if(student)candidate.className="pilot-person";
       details.append(candidate,el("div",student?"Дата захисту "+dateLabel(defense.date):[dateLabel(defense.date),role].join(" · ")));
       row.append(code,details);list.append(row);
@@ -919,7 +921,7 @@ function renderSupervisorStudent(student){
  const enrollment=recorded?.orderNumber||recorded?.orderDate?recorded:
   card.history?.find(entry=>/^зарахован|^зарахування/iu.test(entry.action??""));
  const order=[enrollment?.orderNumber&&"№ "+enrollment.orderNumber,enrollment?.orderDate&&dateLabel(enrollment.orderDate)].filter(Boolean).join(" · ");
- $("supervisorStudentTitle").textContent=card.name;
+ $("supervisorStudentTitle").textContent=displayPersonName(card.name);
  showStudentCouncils("shortStudentCouncils",student);
  $("supervisorStudentFacts").replaceChildren(...[
   ["Період навчання",[card.start,card.end].filter(Boolean).map(dateLabel).join(" – ")],
@@ -1050,12 +1052,12 @@ function councilCard(defense,members,student){
  details.className="council-open council-highlight";
  details.setAttribute("aria-haspopup","dialog");
  title.append(details);
- const candidateName=defense.candidate_display||defense.candidate;
+ const candidateName=displayPersonName(defense.candidate_display||defense.candidate);
  const candidate=el("p");candidate.className="candidate-name";
  if(student){
   const link=button(candidateName,()=>{councilReturnFocus=link.id;openStudent(student);});link.className="council-student";
   link.id="council-student-"+defense.defense_id;
-  link.setAttribute("aria-label","Відкрити навчальну картку: "+student.name);
+  link.setAttribute("aria-label","Відкрити навчальну картку: "+displayPersonName(student.name));
   candidate.append(link);
  }else candidate.textContent=candidateName;
  card.append(title,candidate,councilMembership(members));
@@ -1065,7 +1067,7 @@ function openCouncilDetails(defense,members){
  $("councilDetailsTitle").textContent=defense.council;
  const card=$("councilDetailsBody");
  card.replaceChildren();
- const candidate=el("p",defense.candidate_display||defense.candidate);
+ const candidate=el("p",displayPersonName(defense.candidate_display||defense.candidate));
  candidate.className="candidate-name";
  card.append(candidate,el("div",[dateLabel(defense.date),defense.specialty].filter(Boolean).join(" · ")),councilMembership(members));
  if(defense.topic)card.append(el("p",defense.topic));
@@ -1081,7 +1083,7 @@ function openCouncilDetails(defense,members){
 function councilMembership(members){
  const facts=el("dl");
  for(const [role,label] of [["chair","Голова ради"],["reviewer","Рецензенти"]]){
-  const names=[...new Set(members.filter(member=>member.role===role).map(member=>member.name))].sort(rosterCollator.compare);
+  const names=[...new Set(members.filter(member=>member.role===role).map(member=>displayPersonName(member.name)))].sort(rosterCollator.compare);
   facts.append(el("dt",label),...(names.length?names:["У реєстрі не зазначено"]).map(name=>el("dd",name)));
  }
  return facts;
@@ -1269,7 +1271,7 @@ function render(){
   $("name").textContent=rosterCourse==="archive"?"Архів аспірантів":"Аспіранти "+rosterCourse+" курсу";
   return;
  }
- $("name").textContent=selected.name;
+ $("name").textContent=displayPersonName(selected.name);
  showStudentCouncils("studentCouncils",selected);
  const card=registryStudents.get(selected.id)??selected;
  const archived=isArchived(selected);
@@ -1281,7 +1283,7 @@ function render(){
   ["Факультет/ННІ",card.department],
   ["Спеціальність",card.specialty],
   ["ОНП",card.program],
-  ["Науковий керівник",card.supervisor]
+  ["Науковий керівник",String(card.supervisor??"").split(/[;\n]+/).map(displayPersonName).filter(Boolean).join("; ")]
  ];
  $("profile").replaceChildren(...facts.flatMap(([label,value])=>[el("dt",label),el("dd",value||"Не зазначено")]));
  const approval=readApproval(selected), approvalField=el("dd");
@@ -1363,7 +1365,7 @@ function render(){
 }
 function openResult(subject){
  course=subject;$("resultForm").reset();$("resultError").textContent="";
- $("resultInfo").textContent=selected.name+" · "+subject.name;
+ $("resultInfo").textContent=displayPersonName(selected.name)+" · "+subject.name;
  const archived=isArchived(selected);
  for(const id of ["resultDate","resultScore"])$(id).closest("label").hidden=archived;
  $("resultForm").querySelector("button.primary").hidden=archived;
@@ -1393,8 +1395,8 @@ function openGroup(subject){
   const row=el("tr"), cell=el("td"), score=el("input");score.type="number";score.className="mark";
   score.min="0";score.max="100";score.step="1";score.name="score-"+student.id;
   score.disabled=archived||isArchived(student);
-  score.setAttribute("aria-label","Новий бал · "+student.name);
-  cell.append(score);row.append(el("td",student.name),el("td",latest(student,subject)?.score??"—"),cell);
+  score.setAttribute("aria-label","Новий бал · "+displayPersonName(student.name));
+  cell.append(score);row.append(el("td",displayPersonName(student.name)),el("td",latest(student,subject)?.score??"—"),cell);
   return row;
  }));
  openDataDialog("group");
@@ -1414,7 +1416,7 @@ $("export").onclick=()=>{
  const rows=[["ПІБ","Заплановано","Дата складання","Бал"]];
  for(const student of groupStudents(course)){
   const result=latest(student,course);
-  rows.push([student.name,dateLabel(data.planned[course.id]),dateLabel(result?.date),result?.score??""]);
+  rows.push([displayPersonName(student.name),dateLabel(data.planned[course.id]),dateLabel(result?.date),result?.score??""]);
  }
  downloadEducationWorkbook(studyCohort(),rows,[["План",planName()],["Дисципліна",course.name],["Контроль",course.control],["Курс",course.year],["Півріччя",course.term]]);
 };
