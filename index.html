@@ -708,7 +708,7 @@ function renderSupervisors(list,query,archive){
  cards.className="student-cards supervisor-cards";
  for(const student of students){
   const card=registryStudents.get(student.id)??student;
-  if((card.status==="Відраховано")!==archive)continue;
+  if(isArchived(card)!==archive)continue;
   const seen=new Set();
   for(const name of String(card.supervisor??"").split(/[;\n]+/).map(name=>name.replace(/\s+/g," ").trim()).filter(Boolean)){
    const key=normalizeTitle(name);
