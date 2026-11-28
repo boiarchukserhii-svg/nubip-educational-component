@@ -895,10 +895,19 @@ function openSupervisorProfile(name,members){
      for(const {defense,role,student} of [...entries].sort((a,b)=>b.defense.date.localeCompare(a.defense.date))){
       const row=el("li"),details=el("div");
       const code=button(defense.council,()=>openCouncilDetails(defense,registry.membersByDefense.get(defense.defense_id)??[]));code.className="pilot-code";
-      const candidate=student?button(displayPersonName(student.name),()=>{
-       $("supervisorProfile").close();openStudent(student);
-      }):el("strong",displayPersonName(defense.candidate_display||defense.candidate));
-      if(student)candidate.className="pilot-person";
+      const name=displayPersonName(student?.name??(defense.candidate_display||defense.candidate));
+      const candidate=el("strong",name);
+      if(student){
+       try{
+        const url=new URL(defense.source_url);
+        if(url.protocol==="https:"&&url.hostname==="nubip.edu.ua"){
+         const link=el("a",name);
+         link.className="pilot-person";
+         link.href=url.href;link.target="_blank";link.rel="noopener";
+         candidate.replaceChildren(link);
+        }
+       }catch {}
+      }
       details.append(candidate,el("div",student?"Дата захисту "+dateLabel(defense.date):[dateLabel(defense.date),role].join(" · ")));
       row.append(code,details);list.append(row);
      }
