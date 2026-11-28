@@ -914,6 +914,22 @@ function openSupervisorProfile(name,members,allMembers){
    const entries=isDefense
     ?allMembers.flatMap(student=>councilsForStudent(registry,student).map(defense=>({defense,student})))
     :registry.members.get(councilNameKey(name))??[];
+   if(isDefense&&year===currentYear){
+    const linked=new Set(entries.map(entry=>entry.student.id));
+    const missing=allMembers.filter(student=>!linked.has(student.id)).sort((a,b)=>rosterCollator.compare(a.name,b.name));
+    if(missing.length){
+     const list=el("ul");list.className="pilot-list";
+     for(const student of missing){
+      const row=el("li"),details=el("div");
+      const link=button(displayPersonName(student.name),()=>showSupervisorStudent(student));link.className="pilot-person";
+      details.append(link);
+      if(student.program)details.append(el("div",student.program));
+      const badge=el("span",student.status||"Статус не зазначено");badge.className="pilot-status";
+      row.append(details,badge);list.append(row);
+     }
+     panel.append(el("h4","Без запису про захист за "+year+" рік"),list);
+    }
+   }
    if(!entries.length){status.textContent=isDefense?"Записів про захисти аспірантів у реєстрі немає":"Записів про участь у реєстрі немає";return;}
     const rows=entries=>{
      const list=el("ul");list.className="pilot-list";
