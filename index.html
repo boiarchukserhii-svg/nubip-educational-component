@@ -996,9 +996,7 @@ function openSupervisorProfile(name,members,allMembers,initialSection=null){
     ["Спеціальність","08.00.03 · Економіка та управління національним господарством"],
     ["Тема дисертації","Регулювання аграрного ринку в умовах забезпечення продовольчої безпеки України"]
    ])facts.append(el("dt",label),el("dd",value));
-   const council=button("Д 26.004.01",()=>openDoctoralCouncilDetails(doctoralCouncilRecords.find(([number])=>number==="01")));
-   council.className="pilot-code";council.setAttribute("aria-haspopup","dialog");
-   defense.append(summary,facts,council);panel.append(defense);
+   defense.append(summary,facts);panel.append(defense);
   }
   if(section===0||section===4){
    const types=el("div");types.className="pilot-switcher";
