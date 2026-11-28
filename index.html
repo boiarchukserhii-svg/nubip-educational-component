@@ -182,7 +182,7 @@ details{margin-top:12px}
 .pilot-switcher{margin-bottom:12px}
 .pilot-switcher button{padding:5px 9px;font-size:.9rem}
 .pilot-switcher button[aria-pressed=false]{background:#f0f2f5;color:#435167}
-#pilotContent h3{margin:10px 0;font-size:1.05rem}
+#medynskaSupervisorBody h3,#pilotContent h3{margin:10px 0;font-size:1.05rem}
 .pilot-list{list-style:none;margin:0;padding:0 12px;border:1px solid #dce6f1;border-radius:8px;background:#fff}
 .pilot-list li{display:flex;flex-wrap:wrap;align-items:flex-start;gap:6px 12px;padding:9px 0}
 .pilot-list li+li{border-block-start:1px solid #dce6f1}
@@ -256,6 +256,10 @@ button.pilot-status:hover{background:#dcecff;color:#15447f}
 </dialog>
 <dialog id="councilDetails" aria-labelledby="councilDetailsTitle"><div class="dialog-head"><h2 id="councilDetailsTitle"></h2><div class="dialog-navigation" role="group" aria-label="Навігація картки"><button type="button" class="primary" data-close="councilDetails">Назад</button><button type="button" data-card-home>На головну</button></div></div><div id="councilDetailsBody"></div></dialog>
 <dialog id="supervisorProfile" aria-labelledby="pilotName"><div class="dialog-head"><div class="pilot-heading"><span class="student-icon" aria-hidden="true"></span><div><h2 id="pilotName"></h2><div id="pilotCount" class="muted"></div></div></div><div class="dialog-navigation" role="group" aria-label="Навігація картки"><button type="button" class="primary" data-close="supervisorProfile">Назад</button><button type="button" data-card-home>На головну</button></div></div><div class="pilot-controls"><nav id="pilotTabs" aria-label="Розділи картки керівника"></nav></div><div id="pilotContent"></div></dialog>
+<dialog id="medynskaSupervisor" aria-labelledby="medynskaSupervisorTitle">
+ <div class="dialog-head"><div class="pilot-heading"><span class="student-icon" aria-hidden="true"></span><h2 id="medynskaSupervisorTitle"></h2></div><div class="dialog-navigation"><button type="button" class="primary" data-close="medynskaSupervisor">Назад</button><button type="button" data-card-home>На головну</button></div></div>
+ <div id="medynskaSupervisorBody"></div>
+</dialog>
 <dialog id="supervisorStudent" aria-labelledby="supervisorStudentTitle"><div class="dialog-head"><h2 id="supervisorStudentTitle"></h2><div class="dialog-navigation" role="group" aria-label="Навігація картки"><button type="button" class="primary" data-close="supervisorStudent">Назад</button><button type="button" data-card-home>На головну</button></div></div><dl id="supervisorStudentFacts" class="profile-fields"></dl><section id="shortStudentCouncils" class="council-profile" hidden></section><button id="supervisorOpenProfile" type="button">Відкрити повну картку</button></dialog>
 <dialog id="electivePicker" aria-labelledby="electivePickerTitle"><form id="electivePickerForm"><div class="dialog-head"><h2 id="electivePickerTitle">Вибіркова дисципліна</h2><button type="button" data-close="electivePicker" aria-label="Закрити">✕</button></div><label>Дисципліна<select id="electiveOption" required></select></label><p id="electivePickerError" class="error" role="alert"></p><button class="primary">Підтвердити вибір</button></form></dialog>
 <dialog id="scheduleDialog" aria-labelledby="scheduleEditTitle"><form id="scheduleForm"><div class="dialog-head"><h2 id="scheduleEditTitle"></h2><button type="button" data-close="scheduleDialog" aria-label="Закрити">✕</button></div><p>Внесіть дати із затвердженого графіка. Для кожного періоду можна залишити обидві дати порожніми.</p><div class="stack" id="scheduleFields"></div><p id="scheduleError" role="alert" class="error"></p><button class="primary">Зберегти графік</button></form></dialog><script>"use strict";
@@ -889,6 +893,30 @@ function showStudentCouncils(id,student){
   appendCouncilGroup(content,id==="studentCouncils"?"Захист дисертації":"Разові ради · 2026",entries,false);
  });
 }
+function studentRows(records,label,showYear=false){
+  const list=el("ul");list.className="pilot-list";
+  for(const student of [...records].sort((a,b)=>(showYear?Number(a.status==="Академічна відпустка")-Number(b.status==="Академічна відпустка"):0)||rosterCollator.compare(a.name,b.name))){
+   const row=el("li"),details=el("div");
+   const name=displayPersonName(student.name);
+   const statusLabel=label??student.status??"Статус не зазначено";
+   const status=button(statusLabel,()=>showSupervisorStudent(student));status.className="pilot-status";
+   status.setAttribute("aria-label",statusLabel+" — відкрити картку: "+name);
+   status.setAttribute("aria-haspopup","dialog");
+   details.append(el("strong",name));
+   const year=courseNumber(student);
+   if(showYear&&year>0)details.append(el("div",year+" рік навчання"));
+   if(student.program)details.append(el("div",student.program));
+   row.append(details,status);list.append(row);
+  }
+  return list;
+ }
+function openMedynskaSupervisor(name,members,allMembers){
+ $("medynskaSupervisorTitle").textContent=displayPersonName(name);
+ const profile=button("Картка НПП",()=>openSupervisorProfile(name,members,allMembers));
+ profile.setAttribute("aria-haspopup","dialog");
+ $("medynskaSupervisorBody").replaceChildren(el("h3","Аспіранти · "+members.length),studentRows(members,undefined,true),profile);
+ $("medynskaSupervisor").showModal();
+}
 function openSupervisorProfile(name,members,allMembers){
  $("pilotName").textContent=displayPersonName(name);
  $("pilotCount").textContent="Аспіранти · "+members.length;
@@ -907,21 +935,7 @@ function openSupervisorProfile(name,members,allMembers){
  const attestationTitles=["Участь у разових спеціалізованих вчених радах","Участь у докторських спеціалізованих вчених радах","Участь в експертизах дисертацій"];
  let active=null,archiveChoice=0,councilChoice=0;
  const choices=[0,0,0,0,0,0];
- function studentRows(records,label){
-  const list=el("ul");list.className="pilot-list";
-  for(const student of [...records].sort((a,b)=>rosterCollator.compare(a.name,b.name))){
-   const row=el("li"),details=el("div");
-   const name=displayPersonName(student.name);
-   const statusLabel=label??student.status??"Статус не зазначено";
-   const status=button(statusLabel,()=>showSupervisorStudent(student));status.className="pilot-status";
-   status.setAttribute("aria-label",statusLabel+" — відкрити картку: "+name);
-   status.setAttribute("aria-haspopup","dialog");
-   details.append(el("strong",name));
-   if(student.program)details.append(el("div",student.program));
-   row.append(details,status);list.append(row);
-  }
-  return list;
- }
+
  const tabs=sections.map((lines,index)=>{
   const tab=button("",()=>{active=index;renderPanel();},false);
   tab.setAttribute("aria-label",lines.join(" "));
@@ -1044,6 +1058,7 @@ $("supervisorOpenProfile").onclick=()=>{
  const student=students.find(item=>item.id===supervisorStudentId);
  $("supervisorStudent").close();
  $("supervisorProfile").close();
+ $("medynskaSupervisor").close();
  if(!student)return;
  selectStudent(student);render();$("name").focus();
 };
@@ -1069,8 +1084,10 @@ function renderSupervisors(list,query,archive){
   const members=allMembers.filter(student=>isArchived(registryStudents.get(student.id)??student)===archive);
   const matches=normalizeTitle(name).includes(query)?members:members.filter(student=>normalizeTitle(student.name).includes(query));
   if(!matches.length)continue;
-  const card=personCard(name,"Аспіранти · "+matches.length,()=>{
-   openSupervisorProfile(name,members,allMembers);
+  const pilot=!archive&&councilNameKey(name)===councilNameKey("Мединська Наталія Василівна");
+  const card=personCard(name,"Аспіранти · "+(pilot?members.length:matches.length),()=>{
+   if(pilot)openMedynskaSupervisor(name,members,allMembers);
+   else openSupervisorProfile(name,members,allMembers);
   });
   card.setAttribute("aria-haspopup","dialog");
   cards.append(card);
