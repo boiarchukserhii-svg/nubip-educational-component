@@ -925,7 +925,9 @@ function openActiveSupervisor(name,members,allMembers){
  $("activeSupervisorBody").replaceChildren(el("h3","Аспіранти · "+members.length),studentRows(members,undefined,true),profile);
  $("activeSupervisor").showModal();
 }
-const hasStaffOwnDefense=name=>councilNameKey(name)===councilNameKey("Вакуленко Віталій Леонідович");
+function staffOwnDefenses(name){
+ return doctoralDefensesByCandidate.get(councilNameKey(name))??[];
+}
 function openSupervisorProfile(name,members,allMembers,initialSection=null){
  $("pilotName").textContent=displayPersonName(name);
  $("pilotCount").textContent="Аспіранти · "+members.length;
@@ -938,7 +940,7 @@ function openSupervisorProfile(name,members,allMembers,initialSection=null){
   ["Захисти аспірантів","і докторантів"],
   ["Архів"]
  ];
- const hasOwnDefense=hasStaffOwnDefense(name);
+ const ownDefenses=staffOwnDefenses(name);
  const studentTypes=["Аспіранти","Докторанти"];
  const councilTypes=["Разові ради","Докторські ради"];
  const archivedTypes=["Аспіранти","Спеціалізовані вчені ради","Експертиза дисертацій","Захисти"];
@@ -950,7 +952,7 @@ function openSupervisorProfile(name,members,allMembers,initialSection=null){
   const tab=button("",()=>{active=index;renderPanel();},false);
   tab.setAttribute("aria-label",lines.join(" "));
   tab.append(...lines.map(line=>el("span",line)));
-  if(index===3&&hasOwnDefense){
+  if(index===3&&ownDefenses.length){
    const badge=el("span","Власний захист");badge.className="own-defense-badge";
    tab.append(badge);
    tab.setAttribute("aria-label",lines.join(" ")+" · Власний захист");
@@ -986,17 +988,18 @@ function openSupervisorProfile(name,members,allMembers,initialSection=null){
    types.append(...councilTypes.map((label,index)=>button(label,()=>{councilChoice=index;renderPanel();},index===councilChoice)));
    panel.append(types);
   }
-  if(active===3&&hasOwnDefense){
-   const defense=el("details");defense.className="workspace-card own-defense-card";defense.open=true;
-   const summary=el("summary","Власний захист · 2026 · Д 26.004.01");
-   const facts=el("dl");facts.className="profile-fields";
-   for(const [label,value] of [
-    ["Дата захисту",dateLabel("2026-03-05")],
-    ["Науковий ступінь","Доктор економічних наук"],
-    ["Спеціальність","08.00.03 · Економіка та управління національним господарством"],
-    ["Тема дисертації","Регулювання аграрного ринку в умовах забезпечення продовольчої безпеки України"]
-   ])facts.append(el("dt",label),el("dd",value));
-   defense.append(summary,facts);panel.append(defense);
+  if(active===3){
+   for(const {year,number,facts} of ownDefenses){
+    const defense=el(facts?"details":"section");defense.className="workspace-card own-defense-card";
+    if(facts)defense.open=true;
+    defense.append(el(facts?"summary":"strong","Власний захист · "+year+" · Д 26.004."+number));
+    if(facts){
+     const list=el("dl");list.className="profile-fields";
+     for(const [label,value] of facts)list.append(el("dt",label),el("dd",value));
+     defense.append(list);
+    }
+    panel.append(defense);
+   }
   }
   if(section===0||section===4){
    const types=el("div");types.className="pilot-switcher";
@@ -1147,7 +1150,7 @@ function renderAcademicStaff(workspace){
    const members=allMembers.filter(student=>!isArchived(registryStudents.get(student.id)??student));
    const card=personCard(name,"",()=>openSupervisorProfile(name,members,allMembers));
    card.setAttribute("aria-haspopup","dialog");
-   if(hasStaffOwnDefense(name)){
+   if(staffOwnDefenses(name).length){
     const wrapper=el("div");wrapper.className="staff-card-with-defense";
     const cap=button("🎓",()=>openSupervisorProfile(name,members,allMembers,3));
     cap.className="own-defense-cap";cap.title="Власний захист дисертації";
@@ -1432,6 +1435,26 @@ const doctoralCouncilDefenses={
  "18":{"2015":["Павлюк Любов Володимирівна","Клак Інна Євгеніївна","Пономаренко Оксана Григорівна","Кириленко Катерина Михайлівна","Кочеригін Леонід Юрійович","Васюк Оксана Вікторівна","Климчук Світлана Володимирівна","Найдьонова Алла Володимирівна"],"2016":["Жуковська Світлана Анатоліївна","Колісник Надія Володимирівна"],"2017":["Петрух Руслана Борисівна","Ескобедо Севіль Еміраліївна","Криворот Тетяна Григорівна","Тарасенко Ростислав Олександрович"],"2018":["Власенко Каріна Олександрівна","Пилипенко Олена Петрівна","Качмарчик Світлана Григорівна"],"2019":["Тішкова Олена Федорівна","Козубенко Катерина Василівна","Пшеславська Світлана Олександрівна","Момот Олена Олегівна"],"2021":["Березова Лідія Сергіївна","Сидорко Віктор Петрович","Костенко Микола Петрович","Дзюба Ганна Ігорівна","Пархоменко Олександра В'ячеславівна","Рудницька Наталія Анатоліївна","Буцик Ігор Михайлович"],"2024":["Чайка Оксана Ігорівна"]},
  "20":{"2015":["Колісник Григорій Миколайович","Москаленко Анатолій Михайлович","Поліщук Василь Григорович","Гребенник Ганна Василівна","Опенько Іван Анатолійович","Власенко Іван Володимирович","Ліщук Ніна Миколаївна","Бардась Вадим Миколайович"],"2016":["Шевченко Олександр Вікторович","Євсюков Тарас Олексійович","Шворак Анатолій Максимович"],"2017":["Свиридова Лілія Анатоліївна","Матушевич Наталія Петрівна","Полтавець Анатолій Миколайович","Шестак Максим Леонідович","Лобунько Юлія Вікторівна","Курильців Роман Михайлович","Ярова Богдана Миколаївна","Лихогруд Олександра Миколаївна"],"2018":["Мельник Денис Миколайович","Жулканич Віктор Олександрович","Харитоненко Роман Андрійович","Деркульський Роман Юрійович","Цвях Олег Миколайович","Кірова Марина Олександрівна","Краснолуцький Олександр Васильович","Камінецька Оксана Валеріївна","Капінос Наталія Олександрівна","Лобунько Антон Вікторович","Кольоса Людмила Леонідівна","Аврамчук Богдан Олегович"],"2019":["Малашевська Олена Анатоліївна","Несторяк Юрій Юрійович","Заячківська Богданна Богданівна"],"2020":["Купріянчик Ірина Петрівна","Миклуш Тарас Степанович","Ковалишин Олександра Федорівна"],"2021":["Дзюбенко Олександр Миколайович","Колганова Ірина Григорівна","Кошель Антон Олександрович","Опенько Іван Анатолійович"],"2023":["Мединська Наталія Василівна"],"2025":["Гунько Людмила Анатоліївна","Марчук Юрій Миколайович","Чумаченко Олександр Миколайович"],"2026":["Цвях Олег Миколайович","Шевченко Олександр Вікторович"]}
 };
+const doctoralDefensesByCandidate=new Map();
+const verifiedOwnDefenseDetails=new Map([
+ [JSON.stringify(["01","2026",councilNameKey("Вакуленко Віталій Леонідович")]),[
+  ["Дата захисту","05.03.2026"],
+  ["Науковий ступінь","Доктор економічних наук"],
+  ["Спеціальність","08.00.03 · Економіка та управління національним господарством"],
+  ["Тема дисертації","Регулювання аграрного ринку в умовах забезпечення продовольчої безпеки України"]
+ ]]
+]);
+for(const [number,years] of Object.entries(doctoralCouncilDefenses)){
+ for(const [year,names] of Object.entries(years)){
+  for(const key of new Set(names.map(councilNameKey))){
+   const facts=verifiedOwnDefenseDetails.get(JSON.stringify([number,year,key]));
+   addCouncilRecord(doctoralDefensesByCandidate,key,{number,year,facts});
+  }
+ }
+}
+for(const records of doctoralDefensesByCandidate.values()){
+ records.sort((a,b)=>b.year.localeCompare(a.year)||a.number.localeCompare(b.number));
+}
 const doctoralCouncilMembers={
  "01":[
   ["Кваша Сергій Миколайович","доктор економічних наук","професор",0],
