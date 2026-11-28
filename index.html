@@ -162,7 +162,7 @@ details{margin-top:12px}
 .pilot-heading{display:flex;align-items:center;gap:12px}.pilot-heading h2{margin:0}
 .pilot-controls{flex:none;display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px 16px;margin-block:10px 12px}
 #pilotTabs{display:grid;grid-auto-flow:column;grid-template-columns:minmax(98px,1fr) minmax(124px,1fr) minmax(88px,1fr) minmax(148px,1.35fr) minmax(72px,1fr);gap:4px;width:100%;overflow-x:auto}
-#pilotTabs button{padding:4px;min-height:44px;line-height:1.2;font-size:.875rem}
+#pilotTabs button{padding:4px;min-height:60px;line-height:1.2;font-size:.875rem}
 #pilotTabs button span{display:block;white-space:nowrap}
 .pilot-switcher{display:flex;flex-wrap:wrap;gap:4px}
 #pilotTabs button{background:#e9f1fc;color:#15447f;border-radius:8px;border:1px solid #d5e3f4}
@@ -184,6 +184,7 @@ details{margin-top:12px}
 .pilot-archive-switcher{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));width:100%}
 .pilot-archive-switcher button{min-width:0;height:40px;padding:3px 4px;font-size:.875rem;line-height:1.15;overflow-wrap:anywhere}
 .pilot-archive-switcher button span{display:block}
+.pilot-archive-switcher:has(.pilot-archive-expertise) button{height:58px}
 @media(max-width:520px){.pilot-archive-switcher{grid-template-columns:repeat(2,minmax(0,1fr))}}
 </style></head><body>
 <section aria-label="Збереження даних" class="toolbar">
@@ -208,7 +209,7 @@ details{margin-top:12px}
 <h2 id="navAttestation">Підготовка та атестація наукових кадрів</h2>
 <button type="button" data-roster-course="supervisors" aria-pressed="false">Наукові керівники</button>
 <button class="archive-nav" type="button" data-roster-course="supervisorsArchive" aria-pressed="false">Архів наукових керівників</button>
-<button type="button" data-roster-course="expertise" aria-pressed="false">Експертизи дисертацій</button>
+<button type="button" data-roster-course="expertise" aria-pressed="false">Експертиза дисертацій</button>
 <button class="archive-nav" type="button" data-roster-course="expertiseArchive" aria-pressed="false">Архів експертиз</button>
 <button type="button" data-roster-course="councils" aria-pressed="false">Разові спеціалізовані вчені ради</button>
 <button class="archive-nav" type="button" data-roster-course="councilsArchive" aria-pressed="false">Архів разових рад</button>
@@ -422,7 +423,7 @@ const workspaceNames={
  doctoralCouncils:"Докторські спеціалізовані вчені ради",
  plans:"Навчальні плани ОНП",
  supervisors:"Наукові керівники аспірантів",
- expertise:"Експертизи дисертацій",
+ expertise:"Експертиза дисертацій",
  councils:"Разові спеціалізовані вчені ради",
  supervisorsArchive:"Архів наукових керівників",
  expertiseArchive:"Архів експертиз",
@@ -872,13 +873,13 @@ function openSupervisorProfile(name,members,allMembers){
  const sections=[
   ["Аспіранти","і докторанти"],
   ["Спеціалізовані","вчені ради"],
-  ["Експертизи","дисертацій"],
+  ["Експертиза","дисерта-","цій"],
   ["Захисти аспірантів","і докторантів"],
   ["Архів"]
  ];
  const studentTypes=["Аспіранти","Докторанти"];
  const councilTypes=["Разові ради","Докторські ради"];
- const archivedTypes=["Захисти","Спеціалізовані вчені ради","Експертизи дисертацій","Аспіранти"];
+ const archivedTypes=["Захисти","Спеціалізовані вчені ради","Експертиза дисертацій","Аспіранти"];
  const attestationTitles=["Участь у разових спеціалізованих вчених радах","Участь у докторських спеціалізованих вчених радах","Участь в експертизах дисертацій"];
  let active=null,archiveChoice=0,councilChoice=0;
  const choices=[0,0,0,0,0,0];
@@ -896,7 +897,7 @@ function openSupervisorProfile(name,members,allMembers){
  }
  const tabs=sections.map((lines,index)=>{
   const tab=button("",()=>{active=index;renderPanel();},false);
-  tab.setAttribute("aria-label",lines.join(" "));
+  tab.setAttribute("aria-label",lines.join(" ").replace(/- /g,""));
   tab.append(...lines.map(line=>el("span",line)));
   return tab;
  });
@@ -917,6 +918,10 @@ function openSupervisorProfile(name,members,allMembers){
    if(index===1){
     tab.setAttribute("aria-label",label);
     tab.replaceChildren(el("span","Спеціалізовані"),el("span","вчені ради"));
+   }else if(label==="Експертиза дисертацій"){
+    tab.classList.add("pilot-archive-expertise");
+    tab.setAttribute("aria-label",label);
+    tab.replaceChildren(...sections[2].map(line=>el("span",line)));
    }
    return tab;
   }));
