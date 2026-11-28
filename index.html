@@ -978,13 +978,13 @@ function councilCard(defense,members,student){
  details.className="council-open";
  details.setAttribute("aria-haspopup","dialog");
  title.append(details);
- const surname=(defense.candidate_display||defense.candidate).trim().split(/\s+/)[0];
+ const candidateName=defense.candidate_display||defense.candidate;
  const candidate=el("p");candidate.className="candidate-name";
  if(student){
-  const link=button(surname,()=>openStudent(student));link.className="council-student";
+  const link=button(candidateName,()=>openStudent(student));link.className="council-student";
   link.setAttribute("aria-label","Відкрити навчальну картку: "+student.name);
   candidate.append(link);
- }else candidate.textContent=surname;
+ }else candidate.textContent=candidateName;
  card.append(title,candidate,councilMembership(members));
  return card;
 }
