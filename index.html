@@ -844,7 +844,7 @@ function showStudentCouncils(id,student){
   appendCouncilGroup(content,"Разові ради · 2026",entries,false);
  });
 }
-function openSupervisorProfile(name,members){
+function openSupervisorProfile(name,members,allMembers){
  $("pilotName").textContent=displayPersonName(name);
  $("pilotCount").textContent="Аспіранти · "+members.length;
  const content=$("pilotContent");
@@ -887,7 +887,7 @@ function openSupervisorProfile(name,members){
     if(!registry){status.textContent="Реєстр за "+year+" рік ще не підключено";return;}
     const participation=registry.members.get(councilNameKey(name))??[];
     const defenses=index===4||archived
-     ?members.flatMap(student=>councilsForStudent(registry,student).map(defense=>({defense,student})))
+     ?allMembers.flatMap(student=>councilsForStudent(registry,student).map(defense=>({defense,student})))
      :[];
     if(archived)councils.append(el("p","Участей · "+participation.length+" · Голова ради · "+participation.filter(entry=>entry.role===councilRoles.chair).length+" · Рецензент · "+participation.filter(entry=>entry.role===councilRoles.reviewer).length));
     const rows=entries=>{
@@ -955,7 +955,6 @@ function renderSupervisors(list,query,archive){
  cards.className="student-cards supervisor-cards";
  for(const student of students){
   const card=registryStudents.get(student.id)??student;
-  if(isArchived(card)!==archive)continue;
   const seen=new Set();
   for(const name of String(card.supervisor??"").split(/[;\n]+/).map(name=>name.replace(/\s+/g," ").trim()).filter(Boolean)){
    const key=normalizeTitle(name);
@@ -965,11 +964,12 @@ function renderSupervisors(list,query,archive){
    groups.get(key).students.push(student);
   }
  }
- for(const {name,students:members} of [...groups.values()].sort((a,b)=>rosterCollator.compare(a.name,b.name))){
+ for(const {name,students:allMembers} of [...groups.values()].sort((a,b)=>rosterCollator.compare(a.name,b.name))){
+  const members=allMembers.filter(student=>isArchived(registryStudents.get(student.id)??student)===archive);
   const matches=normalizeTitle(name).includes(query)?members:members.filter(student=>normalizeTitle(student.name).includes(query));
   if(!matches.length)continue;
   const card=personCard(name,"Аспіранти · "+matches.length,()=>{
-   openSupervisorProfile(name,members);
+   openSupervisorProfile(name,members,allMembers);
   });
   card.setAttribute("aria-haspopup","dialog");
   cards.append(card);
