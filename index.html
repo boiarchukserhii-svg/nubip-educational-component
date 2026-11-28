@@ -217,6 +217,7 @@ button.pilot-status:hover{background:#dcecff;color:#15447f}
 <h2 id="navDoctoralStudents">Докторанти</h2>
 <button type="button" data-roster-course="doctoralYear1" aria-pressed="false">Докторанти 1 року навчання</button>
 <button type="button" data-roster-course="doctoralYear2" aria-pressed="false">Докторанти 2 року навчання</button>
+<button class="archive-nav" type="button" data-roster-course="doctoralStudentsArchive" aria-pressed="false">Архів докторантів</button>
 </section>
 <section class="course-nav-group" aria-labelledby="navPlans"><h2 id="navPlans">Навчальні плани</h2>
 <select id="planAcademicYear" aria-label="Навчальний рік планів ОНП"><option value="">Оберіть навчальний рік</option></select>
@@ -448,6 +449,7 @@ const workspaceNames={
  doctoralStudents:"Докторанти",
  doctoralYear1:"Докторанти 1 року навчання",
  doctoralYear2:"Докторанти 2 року навчання",
+ doctoralStudentsArchive:"Архів докторантів",
  doctoralCouncils:"Докторські спеціалізовані вчені ради",
  plans:"Навчальні плани ОНП",
  academicStaff:"Науково-педагогічні працівники",
@@ -1740,6 +1742,10 @@ function renderWorkspace(){
    choices.append(button(workspaceNames[year],()=>openRosterSection(year)));
   }
   workspace.replaceChildren(choices);
+  return;
+ }
+ if(rosterCourse==="doctoralStudentsArchive"){
+  workspace.replaceChildren(el("p","Архів докторантів ще не підключено"));
   return;
  }
  if(rosterCourse==="doctoralYear1"||rosterCourse==="doctoralYear2"){
