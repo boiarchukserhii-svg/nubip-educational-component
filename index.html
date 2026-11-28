@@ -127,6 +127,13 @@ details{margin-top:12px}
  .council-profile{margin-block:12px}
 .council-profile h3{font-size:1rem;margin-block:8px}
 .council-profile li+li{margin-block-start:8px}
+.council-cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,300px),1fr));gap:10px}
+.council-card{margin:0;min-width:0}
+.council-card h3{margin:0 0 6px}
+.council-card .candidate-name{margin:0 0 8px;font-weight:650}
+.council-card dl{margin:8px 0 0}
+.council-card dt{font-weight:650;margin-block-start:8px}
+.council-card dd{margin:2px 0 0;overflow-wrap:anywhere}
 </style></head><body>
 <section aria-label="Збереження даних" class="toolbar">
  <button id="cloudLogin" type="button" disabled>Увійти через Google</button>
@@ -693,7 +700,7 @@ function addCouncilRecord(index,key,record){
 }
 function indexCouncilRegistry({period,defenses,persons,participation}){
  if(period!==2026)throw Error("Unexpected council registry period");
- const candidates=new Map(),members=new Map();
+ const candidates=new Map(),members=new Map(),membersByDefense=new Map();
  const byId=new Map(defenses.map(defense=>[defense.defense_id,defense]));
  const people=new Map(persons.map(person=>[person.person_id,person.name]));
  for(const defense of defenses){
@@ -703,9 +710,12 @@ function indexCouncilRegistry({period,defenses,persons,participation}){
  for(const item of participation){
   const key=councilNameKey(people.get(item.person_id));
   const defense=byId.get(item.defense_id),role=councilRoles[item.role];
-  if(key&&defense&&role)addCouncilRecord(members,key,{defense,role});
+  if(key&&defense&&role){
+   addCouncilRecord(members,key,{defense,role});
+   addCouncilRecord(membersByDefense,item.defense_id,{name:people.get(item.person_id),role:item.role});
+  }
  }
- return {candidates,members,defenses};
+ return {candidates,members,defenses,membersByDefense};
 }
 function loadCouncilRegistry(){
  if(!councilRecords)councilRecords=(async()=>{
@@ -926,21 +936,46 @@ function renderCouncilArchive(list){
   list.append(link);
  });
 }
+function councilCard(defense,members){
+ const card=el("article");card.className="workspace-card council-card";
+ const title=el("h3",defense.council);
+ const candidate=el("p",defense.candidate_display||defense.candidate);
+ candidate.className="candidate-name";
+ const facts=el("dl");
+ for(const [role,label] of [["chair","Голова ради"],["reviewer","Рецензенти"]]){
+  const names=[...new Set(members.filter(member=>member.role===role).map(member=>member.name))].sort(rosterCollator.compare);
+  facts.append(el("dt",label),...(names.length?names:["У реєстрі не зазначено"]).map(name=>el("dd",name)));
+ }
+ card.append(title,candidate,el("div",[dateLabel(defense.date),defense.specialty].filter(Boolean).join(" · ")),facts);
+ if(defense.topic)card.append(el("p",defense.topic));
+ try {
+  const url=new URL(defense.source_url);
+  if(url.protocol==="https:"&&url.hostname==="nubip.edu.ua"){
+   const link=el("a","Оголошення про захист");
+   link.href=url.href;link.target="_blank";link.rel="noopener";card.append(link);
+  }
+ }catch {}
+ return card;
+}
 function renderCurrentCouncils(workspace){
  const label=el("label","Пошук за ПІБ, номером ради або спеціальністю");
  const search=el("input");search.type="search";search.value=workspaceQuery;label.append(search);
  const list=el("div");list.className="council-profile";
  list.append(el("p","Завантаження реєстру…"));
  workspace.append(label,list);
- loadCouncilRegistry().then(({defenses})=>{
+ loadCouncilRegistry().then(({defenses,membersByDefense})=>{
   const update=()=>{
    const query=normalizeTitle(workspaceQuery);
    const matches=defenses.filter(defense=>normalizeTitle([
-    defense.candidate_display||defense.candidate,defense.council,defense.specialty
+    defense.candidate_display||defense.candidate,defense.council,defense.specialty,
+    ...(membersByDefense.get(defense.defense_id)??[]).map(member=>member.name)
    ].join(" ")).includes(query));
    list.replaceChildren();
-   appendCouncilGroup(list,"Разові ради · 2026 · "+matches.length,matches.map(defense=>({defense})),true);
-   if(!matches.length)list.append(el("p","Разових рад за цими умовами не знайдено"));
+   if(!matches.length){list.append(el("p","Разових рад за цими умовами не знайдено"));return;}
+   const cards=el("div");cards.className="council-cards";
+   cards.append(...[...matches].sort((a,b)=>b.date.localeCompare(a.date)).map(defense=>
+    councilCard(defense,membersByDefense.get(defense.defense_id)??[])));
+   list.append(el("p","Разові ради · 2026 · "+matches.length),cards);
   };
   search.oninput=()=>{workspaceQuery=search.value;update();};
   update();
