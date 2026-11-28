@@ -888,7 +888,7 @@ function openSupervisorPilot(name,members){
   }else panel.append(el("p",index===2?"Реєстр участі ще не підключено":"Реєстр експертиз ще не підключено"));
  }
  $("pilotTabs").replaceChildren(...tabs);
- select(0);
+ content.replaceChildren();
  $("supervisorPilot").showModal();
 }
 function showSupervisorStudent(student){
