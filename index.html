@@ -92,6 +92,8 @@ button:disabled{opacity:.55;cursor:default}
 button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid #719ee5;outline-offset:2px}
 label{display:grid;gap:4px;font-size:13px;font-weight:620}
 input,select{min-width:0;width:100%;padding:8px;border:1px solid #cbd9e9;border-radius:8px;background:white;color:inherit}
+.doctoral-member-cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,195px),1fr));gap:8px;list-style:none;margin:12px 0;padding:0}
+.doctoral-member-cards li{min-width:0;overflow-wrap:anywhere;border:1px solid #d9e5f3;border-radius:10px;background:#f3f7fd;padding:8px 10px;font-weight:600;line-height:1.35}
 .table-wrap{overflow:auto}
 table{width:100%;border-collapse:collapse;text-align:left}
 th,td{padding:9px 10px;border-bottom:1px solid #e5edf7;vertical-align:top}
@@ -227,7 +229,7 @@ button.pilot-status:hover{background:#dcecff;color:#15447f}
 <div class="field-row toolbar"><label>Рік навчання<select id="courseYear"><option>1</option><option>2</option><option>3</option><option>4</option></select></label><label>Півріччя<select id="courseTerm"><option>1</option><option>2</option></select></label><label>Кредити ЄКТС<input id="courseCredits" type="number" min="0.01" step="0.01" required></label><label>Форма контролю<select id="courseControl" required><option value="" disabled>Не зазначено</option><option>Екзамен</option><option>Залік</option><option>Диференційований залік</option><option>Інше</option></select></label><label>Тип дисципліни<select id="courseKind" required><option value="" disabled>Не зазначено</option><option>Обов’язкова</option><option>Вибіркова</option></select></label></div>
 <p id="planError" role="alert" class="error"></p><div class="toolbar"><button class="primary">Зберегти дисципліну</button><button type="button" id="removeCourse" hidden>Видалити дисципліну</button></div></form></dialog>
 <dialog id="doctoralCouncilComposition" aria-labelledby="doctoralCouncilCompositionTitle">
- <div class="dialog-head"><h2 id="doctoralCouncilCompositionTitle"></h2><button type="button" class="primary" data-close="doctoralCouncilComposition">Назад до картки ради</button></div>
+ <div class="dialog-head"><h2 id="doctoralCouncilCompositionTitle">Склад спеціалізованої вченої ради</h2><button type="button" class="primary" data-close="doctoralCouncilComposition">Назад до картки ради</button></div>
  <div id="doctoralCouncilCompositionBody"></div>
 </dialog>
 <dialog id="councilDetails" aria-labelledby="councilDetailsTitle"><div class="dialog-head"><h2 id="councilDetailsTitle"></h2><div class="dialog-navigation" role="group" aria-label="Навігація картки"><button type="button" class="primary" data-close="councilDetails">Назад</button><button type="button" data-card-home>На головну</button></div></div><div id="councilDetailsBody"></div></dialog>
@@ -1562,34 +1564,19 @@ const doctoralCouncilRecords=[
  ["18",null,null,null,["13.00.02 · Методика навчання сільськогосподарських дисциплін","13.00.04 · Теорія і методика професійної освіти","13.00.07 · Теорія і методика виховання"]],
  ["20","1693","2025-12-23","2028-12-23",["08.00.06 · Економіка природокористування й охорони довкілля"],"ЄВСЮКОВ Тарас Олексійович"]
 ];
-function openDoctoralCouncilComposition(code,number,status){
- $("doctoralCouncilCompositionTitle").textContent="Склад спеціалізованої вченої ради · "+code;
+function openDoctoralCouncilComposition(number,status){
  const body=$("doctoralCouncilCompositionBody");
  body.replaceChildren();
  if(status)body.append(el("p",status));
- const wrap=el("div");wrap.className="table-wrap";
- const table=el("table");
- const header=table.createTHead().insertRow();
- for(const label of ["ПІБ","Науковий ступінь","Вчене звання"]){
-  const cell=el("th",label);cell.scope="col";header.append(cell);
+ const members=el("ul");members.className="doctoral-member-cards";
+ for(const [name] of doctoralCouncilMembers[number]){
+  members.append(el("li",displayPersonName(name)));
  }
- const rows=table.createTBody();
- for(const [name,degree,title,role] of doctoralCouncilMembers[number]){
-  const row=rows.insertRow();
-  const person=row.insertCell();
-  person.append(el("strong",displayPersonName(name)));
-  if(role<3){
-   const position=el("div",councilLeadershipRoles[role]);position.className="muted";person.append(position);
-  }
-  row.insertCell().textContent=degree;
-  row.insertCell().textContent=title||"—";
- }
- wrap.append(table);
  const source=el("a","Офіційний склад на сайті НУБіП");
  source.href="https://nubip.edu.ua/sklad-spetsializovanoyi-vchenoyi-rady-d-26004"+number;
  source.target="_blank";source.rel="noopener";
  const sourceLine=el("p");sourceLine.append(source);
- body.append(wrap,sourceLine);
+ body.append(members,sourceLine);
  $("doctoralCouncilComposition").scrollTop=0;
  $("doctoralCouncilComposition").showModal();
 }
@@ -1615,7 +1602,7 @@ function renderDoctoralCouncils(workspace){
     item.append(el("strong",councilLeadershipRoles[role])," · "+displayPersonName(name));
     leadership.append(item);
    }
-   const composition=button("Склад спеціалізованої вченої ради",()=>openDoctoralCouncilComposition(code,number,status));
+   const composition=button("Склад спеціалізованої вченої ради",()=>openDoctoralCouncilComposition(number,status));
    composition.className="primary";
    composition.setAttribute("aria-haspopup","dialog");
    body.append(el("h3","Керівництво ради"),leadership,composition);
