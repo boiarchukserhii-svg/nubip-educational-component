@@ -721,11 +721,19 @@ function loadCouncilRegistry(){
  })().catch(error=>{councilRecords=null;throw error;});
  return councilRecords;
 }
+const confirmedCouncilCards=new Map([
+ ["d_dc46ec5818cbdcf1",10387604],
+ ["d_4c0cc548f1ca24b4",10435409],
+ ["d_c4ea777781c8762e",12352374]
+]);
 function councilsForStudent(index,student){
  const card=registryStudents.get(student.id)??student;
  const key=councilNameKey(card.name);
  const ambiguous=students.some(other=>other.id!==student.id&&councilNameKey((registryStudents.get(other.id)??other).name)===key);
- return ambiguous?[]:index.candidates.get(key)??[];
+ return (index.candidates.get(key)??[]).filter(defense=>{
+  const confirmedCard=confirmedCouncilCards.get(defense.defense_id);
+  return confirmedCard===undefined?!ambiguous:confirmedCard===student.id;
+ });
 }
 function appendCouncilGroup(target,title,entries,showCandidate){
  if(!entries.length)return;
