@@ -178,8 +178,10 @@ details{margin-top:12px}
 #pilotTabs .own-defense-badge{display:table;margin:3px auto 0;padding:1px 6px;border-radius:5px;background:#ede2fa;color:#59367c;font-weight:700;font-size:.75rem}
 .own-defense-card{margin:0 0 12px;border-inline-start:4px solid #8961b1;background:#f8f2fd}
 .own-defense-card summary{cursor:pointer;color:#59367c;font-weight:700}
-.student-card.has-own-defense{position:relative;padding-inline-end:38px}
-.own-defense-cap{position:absolute;inset-inline-end:8px;inset-block-end:8px;display:grid;place-items:center;width:24px;height:24px;border-radius:6px;background:#ede2fa;font-size:15px;line-height:1}
+.staff-card-with-defense{position:relative;min-width:0;display:grid}
+.staff-card-with-defense .student-card{width:100%;padding-inline-end:44px}
+.own-defense-cap{position:absolute;inset-inline-end:8px;inset-block-end:8px;display:grid;place-items:center;width:32px;height:32px;padding:0;border-radius:6px;background:#ede2fa;font-size:17px;line-height:1}
+.own-defense-cap:hover{background:#dfccf2}
 .pilot-switcher{display:flex;flex-wrap:wrap;gap:4px}
 #pilotTabs button{background:#e9f1fc;color:#15447f;border-radius:8px;border:1px solid #d5e3f4}
 #pilotTabs button:hover{background:#dcecff}
@@ -924,7 +926,7 @@ function openActiveSupervisor(name,members,allMembers){
  $("activeSupervisor").showModal();
 }
 const hasStaffOwnDefense=name=>councilNameKey(name)===councilNameKey("Вакуленко Віталій Леонідович");
-function openSupervisorProfile(name,members,allMembers){
+function openSupervisorProfile(name,members,allMembers,initialSection=null){
  $("pilotName").textContent=displayPersonName(name);
  $("pilotCount").textContent="Аспіранти · "+members.length;
  const content=$("pilotContent");
@@ -941,7 +943,7 @@ function openSupervisorProfile(name,members,allMembers){
  const councilTypes=["Разові ради","Докторські ради"];
  const archivedTypes=["Аспіранти","Спеціалізовані вчені ради","Експертиза дисертацій","Захисти"];
  const attestationTitles=["Участь у разових спеціалізованих вчених радах","Участь у докторських спеціалізованих вчених радах","Участь в експертизах дисертацій"];
- let active=null,archiveChoice=0,councilChoice=0;
+ let active=initialSection,archiveChoice=0,councilChoice=0;
  const choices=[0,0,0,0,0,0];
 
  const tabs=sections.map((lines,index)=>{
@@ -1063,6 +1065,7 @@ function openSupervisorProfile(name,members,allMembers){
  }
  $("pilotTabs").replaceChildren(...tabs);
  content.replaceChildren();
+ if(active!==null)renderPanel();
  $("supervisorProfile").showModal();
 }
 function showSupervisorStudent(student){
@@ -1145,14 +1148,16 @@ function renderAcademicStaff(workspace){
    if(!key.includes(query))continue;
    const members=allMembers.filter(student=>!isArchived(registryStudents.get(student.id)??student));
    const card=personCard(name,"",()=>openSupervisorProfile(name,members,allMembers));
-   if(hasStaffOwnDefense(name)){
-    const cap=el("span","🎓");cap.className="own-defense-cap";cap.title="Власний захист дисертації";
-    cap.setAttribute("aria-hidden","true");card.append(cap);
-    card.classList.add("has-own-defense");
-    card.setAttribute("aria-label",displayPersonName(name)+" · Власний захист дисертації");
-   }
    card.setAttribute("aria-haspopup","dialog");
-   cards.append(card);
+   if(hasStaffOwnDefense(name)){
+    const wrapper=el("div");wrapper.className="staff-card-with-defense";
+    const cap=button("🎓",()=>openSupervisorProfile(name,members,allMembers,3));
+    cap.className="own-defense-cap";cap.title="Власний захист дисертації";
+    cap.setAttribute("aria-label","Власний захист дисертації · "+displayPersonName(name));
+    cap.setAttribute("aria-haspopup","dialog");
+    wrapper.append(card,cap);
+    cards.append(wrapper);
+   }else cards.append(card);
   }
   empty.hidden=Boolean(cards.childElementCount);
  }
