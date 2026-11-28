@@ -146,6 +146,9 @@ details{margin-top:12px}
 .home-card{min-height:100px;text-align:left;border:1px solid #dce6f1;border-inline-start:3px solid #72a1d1;background:#fff;line-height:1.35;overflow-wrap:anywhere}
 .home-card:hover{background:#edf5ff;border-color:#72a1d1}
 @container (max-width:580px){.home-sections{grid-template-columns:1fr}.home-card{min-height:58px}}
+.home-card{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:5px;text-align:center}
+.home-icon{width:64px;height:48px;flex:none}
+.home-caption>span{display:block}
 </style></head><body>
 <section aria-label="Збереження даних" class="toolbar">
  <button id="cloudLogin" type="button" disabled>Увійти через Google</button>
@@ -1031,6 +1034,58 @@ function renderCurrentCouncils(workspace){
   update();
  }).catch(()=>list.replaceChildren(el("p","Не вдалося завантажити реєстр разових рад")));
 }
+function homeIcon(section){
+ const icon=el("canvas");
+ icon.width=128;icon.height=96;icon.className="home-icon";
+ icon.setAttribute("aria-hidden","true");
+ const pen=icon.getContext("2d");
+ if(!pen)return icon;
+ pen.scale(2,2);pen.strokeStyle="#225891";pen.lineWidth=1.7;pen.lineCap="round";pen.lineJoin="round";
+ const path=(...points)=>{
+  pen.beginPath();pen.moveTo(...points[0]);
+  for(const point of points.slice(1))pen.lineTo(...point);
+  pen.stroke();
+ };
+ const person=(x,y,size=1)=>{
+  pen.save();pen.translate(x,y);pen.scale(size,size);
+  pen.beginPath();pen.arc(0,0,3.4,0,Math.PI*2);pen.stroke();
+  pen.beginPath();pen.moveTo(-6,12);pen.lineTo(-6,10);
+  pen.bezierCurveTo(-6,4,6,4,6,10);pen.lineTo(6,12);pen.stroke();
+  pen.restore();
+ };
+ const book=(x,y)=>{
+  path([x,y+2],[x-4,y],[x-11,y],[x-11,y+11],[x-4,y+11],[x,y+13],
+   [x+4,y+11],[x+11,y+11],[x+11,y],[x+4,y],[x,y+2],[x,y+13]);
+ };
+ const page=(x,y,w,h)=>{
+  pen.strokeRect(x,y,w,h);
+  path([x+4,y+5],[x+w-4,y+5]);
+  path([x+4,y+9],[x+w-4,y+9]);
+ };
+ if(section===1){
+  person(32,12,1.15);book(32,27);
+ }else if(section==="doctoralStudents"){
+  person(24,13,1.2);page(32,22,17,19);
+ }else if(section==="supervisors"){
+  person(23,12);person(41,12);book(32,27);
+ }else if(section==="expertise"){
+  page(17,7,24,32);
+  pen.fillStyle="#fff";pen.beginPath();pen.arc(40,28,7,0,Math.PI*2);pen.fill();pen.stroke();
+  path([45,33],[52,40]);
+ }else{
+  const doctoral=section==="doctoralCouncils";
+  for(const x of doctoral?[11,23,35,47]:[14,29,44])person(x,10,.8);
+  for(const x of doctoral?[15,27,39]:[22,36])person(x,28,.8);
+  if(doctoral){
+   pen.strokeRect(48,25,12,10);path([51,29],[57,29]);
+   path([54,35],[54,42],[57,39],[60,41],[60,35]);
+  }else{
+   pen.strokeRect(47,26,13,13);path([47,30],[60,30]);
+   path([50,24],[50,28]);path([57,24],[57,28]);
+  }
+ }
+ return icon;
+}
 function renderHome(workspace){
  const grid=el("div");grid.className="home-sections";
  const columns=[
@@ -1041,7 +1096,15 @@ function renderHome(workspace){
  for(const entries of columns){
   const column=el("div");column.className="home-column";
   for(const [section,label] of entries){
-   const tile=button(label,()=>openRosterSection(section));tile.className="home-card";column.append(tile);
+   const tile=button("",()=>openRosterSection(section));tile.className="home-card";
+   const caption=el("span");
+   const council=section==="councils"||section==="doctoralCouncils";
+   if(council)caption.append(el("span",label.slice(0,-" вчені ради".length)),el("span","вчені ради"));
+   else caption.textContent=label;
+   caption.className="home-caption";
+   tile.setAttribute("aria-label",label);
+   tile.append(homeIcon(section),caption);
+   column.append(tile);
   }
   grid.append(column);
  }
