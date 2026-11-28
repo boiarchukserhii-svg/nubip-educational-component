@@ -1332,8 +1332,17 @@ function renderDoctoralCouncils(workspace){
  workspace.replaceChildren(grid);
 }
 const departmentServices=[
- ["Наші застосунки",[["Аспіранти НУБіП України","https://boiarchukserhii-svg.github.io/aspirantura-nubip/"],["Наукові керівники аспірантів НУБіП України","https://boiarchukserhii-svg.github.io/naukovi-kerivnyky-nubip/"],["Вибір освітніх компонентів 2026","https://boiarchukserhii-svg.github.io/nubip-electives-2026/"],["Разові ради НУБіП України","https://boiarchukserhii-svg.github.io/nubip-council-members/"],["Захисти дисертацій — НУБіП України","https://boiarchukserhii-svg.github.io/nubip-defenses/"],["Захисти дисертацій НУБіП України (2026)","https://boiarchukserhii-svg.github.io/nubip-defenses-dashboard/"],["Педагогічне навантаження (аспірантура) - НУБіП України","https://boiarchukserhii-svg.github.io/phd-teaching-load/"],["Навантаження - варіант розрахунку","https://boiarchukserhii-svg.github.io/phd-teaching-load-variant/"],["Документи здобувачів","https://boiarchukserhii-svg.github.io/zdobuvachi-documents/"],["Наукові журнали НУБіП України","https://boiarchukserhii-svg.github.io/nubip-scientific-journals/"],["Відділ аспірантури, докторантури та атестації наукових кадрів","https://boiarchukserhii-svg.github.io/nubip-postgraduate-office/"]]],
- ["Офіційні ресурси",[["Спеціалізовані вчені ради з присудження ступеня доктора наук на сайті НУБіП України","https://nubip.edu.ua/doktorski-spetsializovani-vcheni-rady"],["Сторінка відділу","https://nubip.edu.ua/department/viddil-aspirantury-doktorantury-ta-atestatsiyi-naukovykh-kadriv"],["Нормативно-правова база","https://nubip.edu.ua/normatyvno-pravova-baza-2"],["Шаблони документів","https://nubip.edu.ua/shablony-dokumentiv-0"],["Замовлення довідок","https://nubip.edu.ua/zamovlennya-dovidok"]]]
+ ["Офіційні ресурси",[
+  ["НУБіП України","https://nubip.edu.ua/"],
+  ["Відділ аспірантури, докторантури та атестації наукових кадрів","https://nubip.edu.ua/department/viddil-aspirantury-doktorantury-ta-atestatsiyi-naukovykh-kadriv"],
+  ["Докторські спеціалізовані вчені ради","https://nubip.edu.ua/doktorski-spetsializovani-vcheni-rady"],
+  ["Разові спеціалізовані вчені ради","https://nubip.edu.ua/razovi-spetsializovani-vcheni-rady"]
+ ]],
+ ["Застосунки",[
+  ["Відділ аспірантури, докторантури та атестації наукових кадрів","https://boiarchukserhii-svg.github.io/nubip-postgraduate-office/"],
+  ["Захисти дисертацій — НУБіП України","https://boiarchukserhii-svg.github.io/nubip-defenses/"],
+  ["Вибір освітніх компонентів 2026","https://boiarchukserhii-svg.github.io/nubip-electives-2026/"]
+ ]]
 ];
 function renderDepartmentServices(workspace){
  workspace.replaceChildren(...departmentServices.map(([title,entries])=>{
