@@ -841,7 +841,7 @@ function populateCouncilProfile(id,renderEntries){
 function showStudentCouncils(id,student){
  populateCouncilProfile(id,(content,index)=>{
   const entries=councilsForStudent(index,student).map(defense=>({defense}));
-  appendCouncilGroup(content,"Захист дисертації",entries,false);
+  appendCouncilGroup(content,id==="studentCouncils"?"Захист дисертації":"Разові ради · 2026",entries,false);
  });
 }
 function openSupervisorProfile(name,members,allMembers){
