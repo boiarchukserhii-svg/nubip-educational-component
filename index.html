@@ -1036,7 +1036,7 @@ function renderCurrentCouncils(workspace){
    const peopleByName=studentsByCouncilName();
    cards.append(...[...matches].sort((a,b)=>b.date.localeCompare(a.date)).map(defense=>
     councilCard(defense,membersByDefense.get(defense.defense_id)??[],councilStudent(defense,peopleByName))));
-   list.append(el("p","Разові ради · 2026 · "+matches.length),cards);
+   list.append(cards);
   };
   search.oninput=()=>{workspaceQuery=search.value;update();};
   update();
