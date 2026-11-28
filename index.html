@@ -1333,7 +1333,9 @@ function renderDoctoralCouncils(workspace){
   });
   open.className="council-open council-highlight";
   open.setAttribute("aria-haspopup","dialog");heading.append(open);
-  card.append(heading,el("div",specialties.map(value=>value.split(" · ")[0]).join(" · ")));
+  const codes=el("div");codes.className="doctoral-specialty-codes";
+  codes.append(...specialties.map(value=>el("div",value.split(" · ")[0])));
+  card.append(heading,codes);
   if(status)card.append(el("p",status));
   grid.append(card);
  }
