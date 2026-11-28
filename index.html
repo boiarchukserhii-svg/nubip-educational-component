@@ -161,9 +161,9 @@ details{margin-top:12px}
 #pilotContent{flex:1;min-height:0;overflow:auto;overscroll-behavior:contain}
 .pilot-heading{display:flex;align-items:center;gap:12px}.pilot-heading h2{margin:0}
 .pilot-controls{flex:none;display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px 16px;margin-block:10px 14px;border-bottom:1px solid #dce6f1}
-#pilotTabs{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(92px,1fr);gap:4px;width:100%;overflow-x:auto}
+#pilotTabs{display:grid;grid-auto-flow:column;grid-template-columns:repeat(4,minmax(88px,1fr)) minmax(148px,1.35fr) minmax(72px,1fr);gap:4px;width:100%;overflow-x:auto}
 #pilotTabs button{padding:6px 4px;min-height:62px;line-height:1.2;font-size:.875rem}
-#pilotTabs button span{display:block}
+#pilotTabs button span{display:block;white-space:nowrap}
 .pilot-switcher{display:flex;flex-wrap:wrap;gap:4px}
 #pilotTabs button{background:#e9f1fc;color:#15447f;border-radius:8px;border:1px solid #d5e3f4}
 #pilotTabs button:hover{background:#dcecff}
@@ -869,7 +869,7 @@ function openSupervisorProfile(name,members,allMembers){
   ["Разові","ради"],
   ["Докторські","ради"],
   ["Експертизи"],
-  ["Захисти","аспірантів і","докторантів"],
+  ["Захисти аспірантів","і докторантів"],
   ["Архів"]
  ];
  const studentTypes=["Аспіранти","Докторанти"];
