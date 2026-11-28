@@ -207,11 +207,16 @@ button.pilot-status:hover{background:#dcecff;color:#15447f}
 </section>
 <header><p>НУБіП України</p><h1>Підготовка та атестація наукових кадрів</h1></header>
 <main><div class="layout"><aside><nav class="course-nav" aria-label="Розділи застосунку"><button type="button" data-roster-course="home" aria-pressed="true">Головна</button><section class="course-nav-group" aria-labelledby="navStudents"><h2 id="navStudents">Аспіранти</h2>
-<button type="button" data-roster-course="1" aria-pressed="false">Аспіранти 1 курсу</button>
-<button type="button" data-roster-course="2" aria-pressed="false">Аспіранти 2 курсу</button>
-<button type="button" data-roster-course="3" aria-pressed="false">Аспіранти 3 курсу</button>
-<button type="button" data-roster-course="4" aria-pressed="false">Аспіранти 4 курсу</button>
+<button type="button" data-roster-course="1" aria-pressed="false">Аспіранти 1 року навчання</button>
+<button type="button" data-roster-course="2" aria-pressed="false">Аспіранти 2 року навчання</button>
+<button type="button" data-roster-course="3" aria-pressed="false">Аспіранти 3 року навчання</button>
+<button type="button" data-roster-course="4" aria-pressed="false">Аспіранти 4 року навчання</button>
 <button id="archiveToggle" class="archive-nav" type="button" data-roster-course="archive" aria-pressed="false">Архів аспірантів</button>
+</section>
+<section class="course-nav-group" aria-labelledby="navDoctoralStudents">
+<h2 id="navDoctoralStudents">Докторанти</h2>
+<button type="button" data-roster-course="doctoralYear1" aria-pressed="false">Докторанти 1 року навчання</button>
+<button type="button" data-roster-course="doctoralYear2" aria-pressed="false">Докторанти 2 року навчання</button>
 </section>
 <section class="course-nav-group" aria-labelledby="navPlans"><h2 id="navPlans">Навчальні плани</h2>
 <select id="planAcademicYear" aria-label="Навчальний рік планів ОНП"><option value="">Оберіть навчальний рік</option></select>
@@ -441,6 +446,8 @@ const planKeyFor=student=>ownKey+":"+groupKey(student);
 const workspaceNames={
  home:"Головна",
  doctoralStudents:"Докторанти",
+ doctoralYear1:"Докторанти 1 року навчання",
+ doctoralYear2:"Докторанти 2 року навчання",
  doctoralCouncils:"Докторські спеціалізовані вчені ради",
  plans:"Навчальні плани ОНП",
  academicStaff:"Науково-педагогічні працівники",
@@ -454,10 +461,6 @@ const workspaceNames={
 };
 const councilDirectory="https://boiarchukserhii-svg.github.io/nubip-council-members/";
 const attestationLinks={
- doctoralStudents:{
-  title:"Докторантура на сайті НУБіП України",
-  url:"https://nubip.edu.ua/vstup-do-doktorantury"
- },
  expertise:{
   title:"Положення НУБіП про атестацію здобувачів ступеня доктора філософії (PDF)",
   url:"https://nubip.edu.ua/sites/default/files/rich_text_files/"+encodeURIComponent("Положення про атестацію здобувачів ступеня доктора філософії (редакція від 23.12.2025).pdf")
@@ -1731,6 +1734,18 @@ function renderWorkspace(){
  if(rosterCourse==="councilsArchive"){renderCouncilArchive(workspace);return;}
  if(rosterCourse==="doctoralCouncils"){renderDoctoralCouncils(workspace);return;}
  if(rosterCourse==="academicStaff"){renderAcademicStaff(workspace);return;}
+ if(rosterCourse==="doctoralStudents"){
+  const choices=el("div");choices.className="toolbar";
+  for(const year of ["doctoralYear1","doctoralYear2"]){
+   choices.append(button(workspaceNames[year],()=>openRosterSection(year)));
+  }
+  workspace.replaceChildren(choices);
+  return;
+ }
+ if(rosterCourse==="doctoralYear1"||rosterCourse==="doctoralYear2"){
+  workspace.replaceChildren(el("p","Реєстр докторантів ще не підключено"));
+  return;
+ }
  if(rosterCourse==="doctoralCouncilsArchive"){
   workspace.replaceChildren(el("p","Реєстр архівних докторських рад ще не підключено"));
   return;
@@ -1806,7 +1821,7 @@ function render(){
  $("backToDirectory").textContent=rosterCourse==="councils"?"Назад до разових рад":workspace?"Назад до розділу «"+workspaceNames[rosterCourse]+"»":"Назад до списку аспірантів";
  if(!selected){
   if(workspace){$("name").textContent=workspaceNames[rosterCourse]+(rosterCourse==="plans"?" · "+academicYearLabel(planAcademicYear):"");renderWorkspace();return;}
-  $("name").textContent=rosterCourse==="archive"?"Архів аспірантів":"Аспіранти "+rosterCourse+" курсу";
+  $("name").textContent=rosterCourse==="archive"?"Архів аспірантів":"Аспіранти "+rosterCourse+" року навчання";
   return;
  }
  $("name").textContent=displayPersonName(selected.name);
