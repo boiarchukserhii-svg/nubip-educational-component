@@ -93,7 +93,6 @@ button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid 
 label{display:grid;gap:4px;font-size:13px;font-weight:620}
 input,select{min-width:0;width:100%;padding:8px;border:1px solid #cbd9e9;border-radius:8px;background:white;color:inherit}
 .doctoral-council-actions{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
-.doctoral-member-cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,195px),1fr));gap:8px;list-style:none;margin:12px 0;padding:0}
 .doctoral-composition-cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,195px),1fr));gap:8px;list-style:none;margin:12px 0;padding:0}
 .doctoral-composition-cards .student-card{border-radius:8px;font-weight:600}
 .doctoral-composition-cards .student-icon{width:26px;height:26px;border-radius:6px}
@@ -101,7 +100,6 @@ input,select{min-width:0;width:100%;padding:8px;border:1px solid #cbd9e9;border-
 .doctoral-composition-cards .student-icon::after{width:12px;height:8px;top:13px;left:7px}
 .doctoral-composition-cards .student-card-name{grid-template-rows:repeat(3,minmax(1.35em,auto))}
 .doctoral-composition-cards .student-card-name>span{white-space:normal;overflow-wrap:anywhere}
-.doctoral-member-cards li{min-width:0;overflow-wrap:anywhere;border:1px solid #d9e5f3;border-radius:10px;background:#f3f7fd;padding:8px 10px;font-weight:600;line-height:1.35}
 .table-wrap{overflow:auto}
 table{width:100%;border-collapse:collapse;text-align:left}
 th,td{padding:9px 10px;border-bottom:1px solid #e5edf7;vertical-align:top}
@@ -1671,19 +1669,22 @@ const doctoralCouncilRecords=[
  ["18",null,null,null,["13.00.02 · Методика навчання сільськогосподарських дисциплін","13.00.04 · Теорія і методика професійної освіти","13.00.07 · Теорія і методика виховання"]],
  ["20","1693","2025-12-23","2028-12-23",["08.00.06 · Економіка природокористування й охорони довкілля"],"ЄВСЮКОВ Тарас Олексійович"]
 ];
+function doctoralPersonCard(name){
+ const card=el("li");card.className="student-card";
+ const icon=el("span");icon.className="student-icon";icon.setAttribute("aria-hidden","true");
+ const fullName=el("span");fullName.className="student-card-name student-card-text";
+ const [surname,givenName,...patronymic]=displayPersonName(name).split(/\s+/);
+ fullName.append(el("span",surname),el("span",givenName||""),el("span",patronymic.join(" ")));
+ card.append(icon,fullName);
+ return card;
+}
 function openDoctoralCouncilComposition(number,status){
  const body=$("doctoralCouncilCompositionBody");
  body.replaceChildren();
  if(status)body.append(el("p",status));
  const members=el("ul");members.className="doctoral-composition-cards";
  for(const [name] of doctoralCouncilMembers[number]){
-  const card=el("li");card.className="student-card";
-  const icon=el("span");icon.className="student-icon";icon.setAttribute("aria-hidden","true");
-  const fullName=el("span");fullName.className="student-card-name student-card-text";
-  const [surname,givenName,...patronymic]=displayPersonName(name).split(/\s+/);
-  fullName.append(el("span",surname),el("span",givenName||""),el("span",patronymic.join(" ")));
-  card.append(icon,fullName);
-  members.append(card);
+  members.append(doctoralPersonCard(name));
  }
  body.append(members);
  $("doctoralCouncilComposition").scrollTop=0;
@@ -1697,8 +1698,8 @@ function openDoctoralCouncilDefenses(number){
  const years=Object.keys(records||{}).sort((a,b)=>b-a);
  if(!years.length)body.append(el("p",records?"У переліку ради поки немає записів":"Дані про захисти цієї ради поки не завантажено"));
  for(const year of years){
-  const list=el("ul");list.className="doctoral-member-cards";
-  for(const name of records[year])list.append(el("li",displayPersonName(name)));
+  const list=el("ul");list.className="doctoral-composition-cards";
+  for(const name of records[year])list.append(doctoralPersonCard(name));
   body.append(el("h3",year+" рік"),list);
  }
  dialog.showModal();
