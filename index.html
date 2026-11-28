@@ -185,6 +185,7 @@ details{margin-top:12px}
 .pilot-archive-switcher button{min-width:0;height:40px;padding:3px 4px;font-size:.875rem;line-height:1.15;overflow-wrap:anywhere}
 .pilot-archive-switcher button span{display:block}
 @media(max-width:520px){.pilot-archive-switcher{grid-template-columns:repeat(2,minmax(0,1fr))}}
+button.pilot-status:hover{background:#dcecff;color:#15447f}
 </style></head><body>
 <section aria-label="Збереження даних" class="toolbar">
  <button id="cloudLogin" type="button" disabled>Увійти через Google</button>
@@ -888,9 +889,12 @@ function openSupervisorProfile(name,members,allMembers){
   const list=el("ul");list.className="pilot-list";
   for(const student of [...records].sort((a,b)=>rosterCollator.compare(a.name,b.name))){
    const row=el("li"),details=el("div");
-   const link=button(displayPersonName(student.name),()=>showSupervisorStudent(student));link.className="pilot-person";
-   const status=el("span",label??student.status??"Статус не зазначено");status.className="pilot-status";
-   details.append(link);
+   const name=displayPersonName(student.name);
+   const statusLabel=label??student.status??"Статус не зазначено";
+   const status=button(statusLabel,()=>showSupervisorStudent(student));status.className="pilot-status";
+   status.setAttribute("aria-label",statusLabel+" — відкрити картку: "+name);
+   status.setAttribute("aria-haspopup","dialog");
+   details.append(el("strong",name));
    if(student.program)details.append(el("div",student.program));
    row.append(details,status);list.append(row);
   }
