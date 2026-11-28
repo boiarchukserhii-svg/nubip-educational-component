@@ -972,6 +972,20 @@ function openSupervisorProfile(name,members,allMembers){
    types.append(...councilTypes.map((label,index)=>button(label,()=>{councilChoice=index;renderPanel();},index===councilChoice)));
    panel.append(types);
   }
+  if(active===3&&councilNameKey(name)===councilNameKey("Вакуленко Віталій Леонідович")){
+   const defense=el("details");defense.className="workspace-card";
+   const summary=el("summary","Власний захист · 2026 · Д 26.004.01");
+   const facts=el("dl");facts.className="profile-fields";
+   for(const [label,value] of [
+    ["Дата захисту",dateLabel("2026-03-05")],
+    ["Науковий ступінь","Доктор економічних наук"],
+    ["Спеціальність","08.00.03 · Економіка та управління національним господарством"],
+    ["Тема дисертації","Регулювання аграрного ринку в умовах забезпечення продовольчої безпеки України"]
+   ])facts.append(el("dt",label),el("dd",value));
+   const council=button("Д 26.004.01",()=>openDoctoralCouncilDetails(doctoralCouncilRecords.find(([number])=>number==="01")));
+   council.className="pilot-code";council.setAttribute("aria-haspopup","dialog");
+   defense.append(summary,facts,council);panel.append(defense);
+  }
   if(section===0||section===4){
    const types=el("div");types.className="pilot-switcher";
    types.setAttribute("role","group");types.setAttribute("aria-label","Категорія здобувачів");
