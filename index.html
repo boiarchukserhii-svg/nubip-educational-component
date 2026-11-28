@@ -92,6 +92,9 @@ button:disabled{opacity:.55;cursor:default}
 button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid #719ee5;outline-offset:2px}
 label{display:grid;gap:4px;font-size:13px;font-weight:620}
 input,select{min-width:0;width:100%;padding:8px;border:1px solid #cbd9e9;border-radius:8px;background:white;color:inherit}
+.doctoral-council-actions{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.doctoral-council-actions a{display:inline-block;border-radius:8px;padding:9px 13px;background:#e9f1fc;color:#15447f;font-weight:650;text-decoration:none}
+.doctoral-council-actions a:hover{text-decoration:underline}
 .doctoral-member-cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,195px),1fr));gap:8px;list-style:none;margin:12px 0;padding:0}
 .doctoral-member-cards li{min-width:0;overflow-wrap:anywhere;border:1px solid #d9e5f3;border-radius:10px;background:#f3f7fd;padding:8px 10px;font-weight:600;line-height:1.35}
 .table-wrap{overflow:auto}
@@ -1605,7 +1608,12 @@ function renderDoctoralCouncils(workspace){
    const composition=button("Склад спеціалізованої вченої ради",()=>openDoctoralCouncilComposition(number,status));
    composition.className="primary";
    composition.setAttribute("aria-haspopup","dialog");
-   body.append(el("h3","Керівництво ради"),leadership,composition);
+   const defenses=el("a","Захисти дисертацій в раді");
+   defenses.href="https://nubip.edu.ua/spetsializovana-vchena-rada-d-26004"+number;
+   defenses.target="_blank";defenses.rel="noopener";
+   const actions=el("div");actions.className="doctoral-council-actions";
+   actions.append(composition,defenses);
+   body.append(el("h3","Керівництво ради"),leadership,actions);
    $("councilDetails").showModal();
   });
   open.className="council-open council-highlight";
