@@ -181,6 +181,9 @@ details{margin-top:12px}
 .pilot-status{background:#eef2f6;color:#435167;font-size:.875rem}
 .pilot-list button.pilot-code:hover{background:#e4d2f5}
 .pilot-list .pilot-person{padding:0;background:none;text-decoration:underline;text-align:left}
+.pilot-archive-switcher{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));width:100%}
+.pilot-archive-switcher button{min-width:0;overflow-wrap:anywhere}
+@media(max-width:520px){.pilot-archive-switcher{grid-template-columns:repeat(6,minmax(0,1fr))}.pilot-archive-switcher button{grid-column:span 2}.pilot-archive-switcher button:nth-child(n+4){grid-column:span 3}}
 </style></head><body>
 <section aria-label="Збереження даних" class="toolbar">
  <button id="cloudLogin" type="button" disabled>Увійти через Google</button>
@@ -905,6 +908,7 @@ function openSupervisorProfile(name,members,allMembers){
   switcher.className="pilot-switcher";
   switcher.setAttribute("role","group");
   switcher.setAttribute("aria-label",sections[active].join(" "));
+  if(archived)switcher.classList.add("pilot-archive-switcher");
   if(archived)switcher.append(...archivedTypes.map((label,index)=>button(label,()=>{archiveChoice=index;renderPanel();},index===archiveChoice)));
   if(section===0||section===4){
    const types=el("div");types.className="pilot-switcher";
