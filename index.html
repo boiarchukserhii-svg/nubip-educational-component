@@ -149,10 +149,7 @@ details{margin-top:12px}
 .council-card .council-student{position:relative;z-index:1;text-decoration:underline}
 .council-card{margin:0;min-width:0}
 .council-card h3{margin:0 0 6px}
-.council-card .candidate-name{margin:0 0 8px;font-weight:650}
-.council-card dl{margin:8px 0 0}
-.council-card dt{font-weight:650;margin-block-start:8px}
-.council-card dd{margin:2px 0 0;overflow-wrap:anywhere}
+.council-card .candidate-name{margin:0;font-weight:650}
 .home-sections{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
 .home-column{display:grid;grid-template-rows:repeat(2,1fr);gap:12px;min-width:0}
 .home-card{min-height:100px;text-align:left;border:1px solid #dce6f1;border-inline-start:3px solid #72a1d1;background:#fff;line-height:1.35;overflow-wrap:anywhere}
@@ -1158,7 +1155,7 @@ function councilCard(defense,members,student){
   link.setAttribute("aria-label","Відкрити навчальну картку: "+displayPersonName(student.name));
   candidate.append(link);
  }else candidate.textContent=candidateName;
- card.append(title,candidate,councilMembership(members));
+ card.append(title,candidate);
  return card;
 }
 function openCouncilDetails(defense,members){
