@@ -705,7 +705,7 @@ function indexCouncilRegistry({period,defenses,persons,participation}){
   const defense=byId.get(item.defense_id),role=councilRoles[item.role];
   if(key&&defense&&role)addCouncilRecord(members,key,{defense,role});
  }
- return {candidates,members};
+ return {candidates,members,defenses};
 }
 function loadCouncilRegistry(){
  if(!councilRecords)councilRecords=(async()=>{
@@ -926,6 +926,26 @@ function renderCouncilArchive(list){
   list.append(link);
  });
 }
+function renderCurrentCouncils(workspace){
+ const label=el("label","Пошук за ПІБ, номером ради або спеціальністю");
+ const search=el("input");search.type="search";search.value=workspaceQuery;label.append(search);
+ const list=el("div");list.className="council-profile";
+ list.append(el("p","Завантаження реєстру…"));
+ workspace.append(label,list);
+ loadCouncilRegistry().then(({defenses})=>{
+  const update=()=>{
+   const query=normalizeTitle(workspaceQuery);
+   const matches=defenses.filter(defense=>normalizeTitle([
+    defense.candidate_display||defense.candidate,defense.council,defense.specialty
+   ].join(" ")).includes(query));
+   list.replaceChildren();
+   appendCouncilGroup(list,"Разові ради · 2026 · "+matches.length,matches.map(defense=>({defense})),true);
+   if(!matches.length)list.append(el("p","Разових рад за цими умовами не знайдено"));
+  };
+  search.oninput=()=>{workspaceQuery=search.value;update();};
+  update();
+ }).catch(()=>list.replaceChildren(el("p","Не вдалося завантажити реєстр разових рад")));
+}
 function renderWorkspace(){
  const workspace=$("departmentWorkspace");
  const archiveParent=archiveSections[rosterCourse];
@@ -948,6 +968,7 @@ function renderWorkspace(){
   const item=el("p");
   item.append(link);
   workspace.replaceChildren(item,archiveButton);
+  if(rosterCourse==="councils")renderCurrentCouncils(workspace);
   return;
  }
  const list=el("div");
