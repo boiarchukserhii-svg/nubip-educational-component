@@ -184,9 +184,6 @@ details{margin-top:12px}
 .pilot-archive-switcher button span{display:block}
 @media(max-width:520px){.pilot-archive-switcher{grid-template-columns:repeat(2,minmax(0,1fr))}}
 button.pilot-status:hover{background:#dcecff;color:#15447f}
-.official-councils-button{display:inline-block;padding:9px 13px;border-radius:8px;background:#195bb5;color:#fff;text-decoration:none;font-weight:650}
-.official-councils-button:hover{background:#15447f;color:#fff}
-.official-councils-button:focus-visible{outline:3px solid #719ee5;outline-offset:2px}
 .department-service-group h3{margin:16px 0 8px}
 .department-service-links{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr));gap:8px;list-style:none;padding:0}
 .department-service-links a{display:flex;align-items:center;height:100%;padding:9px 12px;background:#e9f1fc;color:#15447f;border-radius:8px;text-decoration:none;font-weight:650}
@@ -443,10 +440,6 @@ const attestationLinks={
  doctoralStudents:{
   title:"Докторантура на сайті НУБіП України",
   url:"https://nubip.edu.ua/vstup-do-doktorantury"
- },
- doctoralCouncils:{
-  title:"Спеціалізовані вчені ради з присудження ступеня доктора наук на сайті НУБіП України",
-  url:"https://nubip.edu.ua/doktorski-spetsializovani-vcheni-rady"
  },
  expertise:{
   title:"Положення НУБіП про атестацію здобувачів ступеня доктора філософії (PDF)",
@@ -1305,10 +1298,6 @@ const doctoralCouncilRecords=[
  ["20","1693","2025-12-23","2028-12-23",["08.00.06 · Економіка природокористування й охорони довкілля"],"ЄВСЮКОВ Тарас Олексійович"]
 ];
 function renderDoctoralCouncils(workspace){
- const official=el("a",attestationLinks.doctoralCouncils.title);
- official.className="official-councils-button";
- official.href=attestationLinks.doctoralCouncils.url;official.target="_blank";official.rel="noopener";
- const source=el("p");source.append(official);
  const today=kyivCalendar.format(new Date());
  const grid=el("div");grid.className="council-cards";
  const records=[...doctoralCouncilRecords].sort((a,b)=>Number(Boolean(b[1]))-Number(Boolean(a[1])));
@@ -1340,11 +1329,11 @@ function renderDoctoralCouncils(workspace){
   if(status)card.append(el("p",status));
   grid.append(card);
  }
- workspace.replaceChildren(grid,source);
+ workspace.replaceChildren(grid);
 }
 const departmentServices=[
  ["Наші застосунки",[["Аспіранти НУБіП України","https://boiarchukserhii-svg.github.io/aspirantura-nubip/"],["Наукові керівники аспірантів НУБіП України","https://boiarchukserhii-svg.github.io/naukovi-kerivnyky-nubip/"],["Вибір освітніх компонентів 2026","https://boiarchukserhii-svg.github.io/nubip-electives-2026/"],["Разові ради НУБіП України","https://boiarchukserhii-svg.github.io/nubip-council-members/"],["Захисти дисертацій — НУБіП України","https://boiarchukserhii-svg.github.io/nubip-defenses/"],["Захисти дисертацій НУБіП України (2026)","https://boiarchukserhii-svg.github.io/nubip-defenses-dashboard/"],["Педагогічне навантаження (аспірантура) - НУБіП України","https://boiarchukserhii-svg.github.io/phd-teaching-load/"],["Навантаження - варіант розрахунку","https://boiarchukserhii-svg.github.io/phd-teaching-load-variant/"],["Документи здобувачів","https://boiarchukserhii-svg.github.io/zdobuvachi-documents/"],["Наукові журнали НУБіП України","https://boiarchukserhii-svg.github.io/nubip-scientific-journals/"],["Відділ аспірантури, докторантури та атестації наукових кадрів","https://boiarchukserhii-svg.github.io/nubip-postgraduate-office/"]]],
- ["Офіційні ресурси",[["Сторінка відділу","https://nubip.edu.ua/department/viddil-aspirantury-doktorantury-ta-atestatsiyi-naukovykh-kadriv"],["Нормативно-правова база","https://nubip.edu.ua/normatyvno-pravova-baza-2"],["Шаблони документів","https://nubip.edu.ua/shablony-dokumentiv-0"],["Замовлення довідок","https://nubip.edu.ua/zamovlennya-dovidok"]]]
+ ["Офіційні ресурси",[["Спеціалізовані вчені ради з присудження ступеня доктора наук на сайті НУБіП України","https://nubip.edu.ua/doktorski-spetsializovani-vcheni-rady"],["Сторінка відділу","https://nubip.edu.ua/department/viddil-aspirantury-doktorantury-ta-atestatsiyi-naukovykh-kadriv"],["Нормативно-правова база","https://nubip.edu.ua/normatyvno-pravova-baza-2"],["Шаблони документів","https://nubip.edu.ua/shablony-dokumentiv-0"],["Замовлення довідок","https://nubip.edu.ua/zamovlennya-dovidok"]]]
 ];
 function renderDepartmentServices(workspace){
  workspace.replaceChildren(...departmentServices.map(([title,entries])=>{
