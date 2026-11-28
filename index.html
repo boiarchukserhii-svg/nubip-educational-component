@@ -1136,9 +1136,6 @@ function renderCouncilArchive(list){
   list.replaceChildren(entries);
  }).catch(()=>{
   message.textContent="Не вдалося завантажити перелік архівних років";
-  const link=el("a","Відкрити застосунок «Разові ради НУБіП України»");
-  link.href=councilDirectory;
-  list.append(link);
  });
 }
 let councilReturnFocus=null;
