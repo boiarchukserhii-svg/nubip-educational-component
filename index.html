@@ -141,6 +141,11 @@ details{margin-top:12px}
 .council-card dl{margin:8px 0 0}
 .council-card dt{font-weight:650;margin-block-start:8px}
 .council-card dd{margin:2px 0 0;overflow-wrap:anywhere}
+.home-sections{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+.home-column{display:grid;grid-template-rows:repeat(2,1fr);gap:12px;min-width:0}
+.home-card{min-height:100px;text-align:left;border:1px solid #dce6f1;border-inline-start:3px solid #72a1d1;background:#fff;line-height:1.35;overflow-wrap:anywhere}
+.home-card:hover{background:#edf5ff;border-color:#72a1d1}
+@container (max-width:580px){.home-sections{grid-template-columns:1fr}.home-card{min-height:58px}}
 </style></head><body>
 <section aria-label="Збереження даних" class="toolbar">
  <button id="cloudLogin" type="button" disabled>Увійти через Google</button>
@@ -150,8 +155,8 @@ details{margin-top:12px}
  <span id="cloudStatus" role="status">Підключення синхронізації…</span>
 </section>
 <header><p>НУБіП України</p><h1>Підготовка та атестація наукових кадрів</h1></header>
-<main><div class="layout"><aside><nav class="course-nav" aria-label="Розділи застосунку"><section class="course-nav-group" aria-labelledby="navStudents"><h2 id="navStudents">Аспіранти</h2>
-<button type="button" data-roster-course="1" aria-pressed="true">Аспіранти 1 курсу</button>
+<main><div class="layout"><aside><nav class="course-nav" aria-label="Розділи застосунку"><button type="button" data-roster-course="home" aria-pressed="true">Головна</button><section class="course-nav-group" aria-labelledby="navStudents"><h2 id="navStudents">Аспіранти</h2>
+<button type="button" data-roster-course="1" aria-pressed="false">Аспіранти 1 курсу</button>
 <button type="button" data-roster-course="2" aria-pressed="false">Аспіранти 2 курсу</button>
 <button type="button" data-roster-course="3" aria-pressed="false">Аспіранти 3 курсу</button>
 <button type="button" data-roster-course="4" aria-pressed="false">Аспіранти 4 курсу</button>
@@ -275,7 +280,7 @@ function downloadEducationWorkbook(period,rows,filters){
 </script><script>"use strict";
 const $=id=>document.getElementById(id);
 let cloudUser=null, cloudState=null, cloud=null, cloudStop=null, registryStop=null, writing=false;
-let registryLoaded=false, rosterCourse=1;
+let registryLoaded=false, rosterCourse="home";
 const dialogRevisions=new Map();
 function openDataDialog(id){
  dialogRevisions.set(id,cloudState?.revision);
@@ -368,6 +373,9 @@ const electivesFor=student=>student.cohort===2026
 const electiveKind=subject=>normalizeTitle(subject.kind)==="вибіркова";
 const planKeyFor=student=>ownKey+":"+groupKey(student);
 const workspaceNames={
+ home:"Головна",
+ doctoralStudents:"Докторанти",
+ doctoralCouncils:"Докторські спеціалізовані вчені ради",
  plans:"Навчальні плани ОНП",
  supervisors:"Наукові керівники аспірантів",
  expertise:"Експертиза дисертацій",
@@ -379,6 +387,14 @@ const workspaceNames={
 const archiveSections={supervisorsArchive:"supervisors",expertiseArchive:"expertise",councilsArchive:"councils"};
 const councilDirectory="https://boiarchukserhii-svg.github.io/nubip-council-members/";
 const attestationLinks={
+ doctoralStudents:{
+  title:"Докторантура на сайті НУБіП України",
+  url:"https://nubip.edu.ua/vstup-do-doktorantury"
+ },
+ doctoralCouncils:{
+  title:"Спеціалізовані вчені ради з присудження ступеня доктора наук на сайті НУБіП України",
+  url:"https://www.nubip.edu.ua/news/ministerstvo-osvity-i-nauky-ukrayiny-utvorylo-spetsializovani-vcheni-rady-z-prysudzhennya"
+ },
  expertise:{
   title:"Положення НУБіП про атестацію здобувачів ступеня доктора філософії (PDF)",
   url:"https://nubip.edu.ua/sites/default/files/rich_text_files/"+encodeURIComponent("Положення про атестацію здобувачів ступеня доктора філософії (редакція від 23.12.2025).pdf")
@@ -1019,8 +1035,25 @@ function renderCurrentCouncils(workspace){
   update();
  }).catch(()=>list.replaceChildren(el("p","Не вдалося завантажити реєстр разових рад")));
 }
+function renderHome(workspace){
+ const grid=el("div");grid.className="home-sections";
+ const columns=[
+  [[1,"Аспіранти"],["doctoralStudents",workspaceNames.doctoralStudents]],
+  [["supervisors","Наукові керівники"],["expertise",workspaceNames.expertise]],
+  [["councils",workspaceNames.councils],["doctoralCouncils",workspaceNames.doctoralCouncils]]
+ ];
+ for(const entries of columns){
+  const column=el("div");column.className="home-column";
+  for(const [section,label] of entries){
+   const tile=button(label,()=>openRosterSection(section));tile.className="home-card";column.append(tile);
+  }
+  grid.append(column);
+ }
+ workspace.replaceChildren(grid);
+}
 function renderWorkspace(){
  const workspace=$("departmentWorkspace");
+ if(rosterCourse==="home"){renderHome(workspace);return;}
  const archiveParent=archiveSections[rosterCourse];
  if(archiveParent&&rosterCourse!=="supervisorsArchive"){
   const content=el("div");
@@ -1040,7 +1073,7 @@ function renderWorkspace(){
   link.rel="noopener";
   const item=el("p");
   item.append(link);
-  workspace.replaceChildren(item,archiveButton);
+  workspace.replaceChildren(...[item,archiveButton].filter(Boolean));
   if(rosterCourse==="councils")renderCurrentCouncils(workspace);
   return;
  }
