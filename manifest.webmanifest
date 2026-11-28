@@ -1,7 +1,7 @@
 {
   "id": "/nubip-educational-component/",
   "name": "Підготовка та атестація наукових кадрів",
-  "short_name": "Атестація",
+  "short_name": "Підготовка та атестація наукових кадрів",
   "lang": "uk",
   "start_url": "./",
   "scope": "./",
