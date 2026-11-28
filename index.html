@@ -186,6 +186,9 @@ details{margin-top:12px}
 .pilot-archive-switcher button span{display:block}
 @media(max-width:520px){.pilot-archive-switcher{grid-template-columns:repeat(2,minmax(0,1fr))}}
 button.pilot-status:hover{background:#dcecff;color:#15447f}
+.official-councils-button{display:inline-block;padding:9px 13px;border-radius:8px;background:#195bb5;color:#fff;text-decoration:none;font-weight:650}
+.official-councils-button:hover{background:#15447f;color:#fff}
+.official-councils-button:focus-visible{outline:3px solid #719ee5;outline-offset:2px}
 </style></head><body>
 <section aria-label="Збереження даних" class="toolbar">
  <button id="cloudLogin" type="button" disabled>Увійти через Google</button>
@@ -1302,6 +1305,7 @@ const doctoralCouncilRecords=[
 ];
 function renderDoctoralCouncils(workspace){
  const official=el("a",attestationLinks.doctoralCouncils.title);
+ official.className="official-councils-button";
  official.href=attestationLinks.doctoralCouncils.url;official.target="_blank";official.rel="noopener";
  const source=el("p");source.append(official);
  const today=kyivCalendar.format(new Date());
@@ -1310,7 +1314,7 @@ function renderDoctoralCouncils(workspace){
   ["На перереєстрації",record=>!record[1]],
   ["Інші строки повноважень",record=>record[2]&&(today<record[2]||today>record[3])]
  ];
- workspace.replaceChildren(source);
+ workspace.replaceChildren();
  for(const [label,filter] of sections){
   const records=doctoralCouncilRecords.filter(filter);
   if(!records.length)continue;
@@ -1330,6 +1334,7 @@ function renderDoctoralCouncils(workspace){
   }
   workspace.append(el("h3",label+" · "+records.length),grid);
  }
+ workspace.append(source);
 }
 function renderWorkspace(){
  const workspace=$("departmentWorkspace");
