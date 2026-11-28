@@ -153,6 +153,15 @@ details{margin-top:12px}
 .home-caption>span{display:block}
 .council-card .council-open.council-highlight{background:#eee3fa;color:#59367c;border:1px solid #ad83c7;border-radius:8px;padding:4px 10px}
 .council-card:hover .council-open.council-highlight,.council-card .council-highlight:focus-visible{background:#e4d2f5}
+#supervisorPilot{width:min(800px,calc(100% - 24px));max-width:none}
+.pilot-heading{display:flex;align-items:center;gap:12px}.pilot-heading h2{margin:0}
+#pilotTabs{display:flex;flex-wrap:wrap;gap:6px;margin-block:14px}
+#pilotTabs button[aria-pressed=true]{background:#dcecff;color:#15447f}
+.pilot-list{list-style:none;padding:0;margin:0}
+.pilot-list li{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;padding:9px 0;border-block-end:1px solid #dce6f1}
+.pilot-list li:last-child{border-block-end:0}
+.pilot-list .pilot-code{background:#eee3fa;color:#59367c;border:1px solid #ad83c7;align-self:flex-start}
+.pilot-list .pilot-person{padding:0;background:none;text-decoration:underline;text-align:left}
 </style></head><body>
 <section aria-label="Збереження даних" class="toolbar">
  <button id="cloudLogin" type="button" disabled>Увійти через Google</button>
@@ -194,6 +203,7 @@ details{margin-top:12px}
 <div class="field-row toolbar"><label>Рік навчання<select id="courseYear"><option>1</option><option>2</option><option>3</option><option>4</option></select></label><label>Півріччя<select id="courseTerm"><option>1</option><option>2</option></select></label><label>Кредити ЄКТС<input id="courseCredits" type="number" min="0.01" step="0.01" required></label><label>Форма контролю<select id="courseControl" required><option value="" disabled>Не зазначено</option><option>Екзамен</option><option>Залік</option><option>Диференційований залік</option><option>Інше</option></select></label><label>Тип дисципліни<select id="courseKind" required><option value="" disabled>Не зазначено</option><option>Обов’язкова</option><option>Вибіркова</option></select></label></div>
 <p id="planError" role="alert" class="error"></p><div class="toolbar"><button class="primary">Зберегти дисципліну</button><button type="button" id="removeCourse" hidden>Видалити дисципліну</button></div></form></dialog>
 <dialog id="councilDetails" aria-labelledby="councilDetailsTitle"><div class="dialog-head"><h2 id="councilDetailsTitle"></h2><button type="button" data-close="councilDetails" aria-label="Закрити">✕</button></div><div id="councilDetailsBody"></div></dialog>
+<dialog id="supervisorPilot" aria-labelledby="pilotName"><div class="dialog-head"><div class="pilot-heading"><span class="student-icon" aria-hidden="true"></span><div><h2 id="pilotName"></h2><div id="pilotCount" class="muted"></div></div></div><button type="button" data-close="supervisorPilot" aria-label="Закрити">✕</button></div><nav id="pilotTabs" aria-label="Розділи картки керівника"></nav><div id="pilotContent"></div></dialog>
 <dialog id="supervisorRoster" aria-labelledby="supervisorRosterTitle"><div class="dialog-head"><h2 id="supervisorRosterTitle"></h2><button type="button" data-close="supervisorRoster" aria-label="Закрити">✕</button></div><ul id="supervisorRosterStudents"></ul><section id="supervisorCouncils" class="council-profile" hidden></section><section class="council-profile"><h3>Участь у докторських спеціалізованих вчених радах · 2026</h3><p>Реєстр участі ще не підключено</p></section><section class="council-profile"><h3>Участь в експертизах дисертацій · 2026</h3><p>Реєстр експертиз ще не підключено</p></section></dialog>
 <dialog id="supervisorStudent" aria-labelledby="supervisorStudentTitle"><div class="dialog-head"><h2 id="supervisorStudentTitle"></h2><button type="button" data-close="supervisorStudent" aria-label="Закрити">✕</button></div><dl id="supervisorStudentFacts" class="profile-fields"></dl><section id="shortStudentCouncils" class="council-profile" hidden></section><button id="supervisorOpenProfile" type="button">Відкрити повну картку</button></dialog>
 <dialog id="electivePicker" aria-labelledby="electivePickerTitle"><form id="electivePickerForm"><div class="dialog-head"><h2 id="electivePickerTitle">Вибіркова дисципліна</h2><button type="button" data-close="electivePicker" aria-label="Закрити">✕</button></div><label>Дисципліна<select id="electiveOption" required></select></label><p id="electivePickerError" class="error" role="alert"></p><button class="primary">Підтвердити вибір</button></form></dialog>
@@ -836,6 +846,51 @@ function showSupervisorCouncils(name,members){
   else content.append(el("h3",title),el("p","Записів у реєстрі немає"));
  });
 }
+function openSupervisorPilot(name,members){
+ $("pilotName").textContent=name;
+ $("pilotCount").textContent="Аспіранти · "+members.length;
+ const content=$("pilotContent");
+ const sections=[
+  ["Аспіранти","Аспіранти"],
+  ["Разові ради","Участь у разових спеціалізованих вчених радах · 2026"],
+  ["Докторські ради","Участь у докторських спеціалізованих вчених радах · 2026"],
+  ["Експертизи","Участь в експертизах дисертацій · 2026"]
+ ];
+ const tabs=sections.map(([label],index)=>button(label,()=>select(index),false));
+ function select(index){
+  tabs.forEach((tab,position)=>tab.setAttribute("aria-pressed",String(position===index)));
+  const panel=el("section");
+  panel.append(el("h3",sections[index][1]));
+  content.replaceChildren(panel);
+  if(index===0){
+   const list=el("ul");list.className="pilot-list";
+   for(const student of [...members].sort((a,b)=>rosterCollator.compare(a.name,b.name))){
+    const row=el("li"),details=el("div");
+    const link=button(student.name,()=>showSupervisorStudent(student));link.className="pilot-person";
+    details.append(link,el("div",[student.program,student.status].filter(Boolean).join(" · ")));
+    row.append(details);list.append(row);
+   }
+   panel.append(list);
+  }else if(index===1){
+   const status=el("p","Завантаження реєстру…");panel.append(status);
+   loadCouncilRegistry().then(registry=>{
+    const entries=registry.members.get(councilNameKey(name))??[];
+    if(!entries.length){status.textContent="Записів у реєстрі немає";return;}
+    const list=el("ul");list.className="pilot-list";
+    for(const {defense,role} of [...entries].sort((a,b)=>b.defense.date.localeCompare(a.defense.date))){
+     const row=el("li"),details=el("div");
+     const code=button(defense.council,()=>openCouncilDetails(defense,registry.membersByDefense.get(defense.defense_id)??[]));code.className="pilot-code";
+     details.append(el("strong",defense.candidate_display||defense.candidate),el("div",[dateLabel(defense.date),role].join(" · ")));
+     row.append(code,details);list.append(row);
+    }
+    status.replaceWith(list);
+   }).catch(()=>{status.textContent="Не вдалося завантажити реєстр разових рад";});
+  }else panel.append(el("p",index===2?"Реєстр участі ще не підключено":"Реєстр експертиз ще не підключено"));
+ }
+ $("pilotTabs").replaceChildren(...tabs);
+ select(0);
+ $("supervisorPilot").showModal();
+}
 function showSupervisorStudent(student){
  supervisorStudentId=student.id;
  renderSupervisorStudent(student);
@@ -859,6 +914,7 @@ $("supervisorOpenProfile").onclick=()=>{
  const student=students.find(item=>item.id===supervisorStudentId);
  $("supervisorStudent").close();
  $("supervisorRoster").close();
+ $("supervisorPilot").close();
  if(!student)return;
  selectStudent(student);render();$("name").focus();
 };
@@ -882,6 +938,7 @@ function renderSupervisors(list,query,archive){
   if(!matches.length)continue;
   const ordered=[...matches].sort((a,b)=>rosterCollator.compare(a.name,b.name));
   const card=personCard(name,"Аспіранти · "+matches.length,()=>{
+   if(normalizeTitle(name)==="гулак олена василівна"){openSupervisorPilot(name,members);return;}
    $("supervisorRosterTitle").textContent=name;
    $("supervisorRosterStudents").replaceChildren(...ordered.map(student=>{
     const item=el("li");item.append(button(student.name,()=>showSupervisorStudent(student)));return item;
