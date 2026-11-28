@@ -1,7 +1,7 @@
 {
   "id": "/nubip-educational-component/",
-  "name": "Освітня складова аспірантів НУБіП",
-  "short_name": "Освітня складова",
+  "name": "Підготовка та атестація наукових кадрів",
+  "short_name": "Атестація",
   "lang": "uk",
   "start_url": "./",
   "scope": "./",
