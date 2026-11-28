@@ -972,6 +972,7 @@ function renderCouncilArchive(list){
   list.append(link);
  });
 }
+let councilReturnFocus=null;
 function councilCard(defense,members,student){
  const card=el("article");card.className="workspace-card council-card";
  const title=el("h3"), details=button(defense.council,()=>openCouncilDetails(defense,members));
@@ -981,7 +982,8 @@ function councilCard(defense,members,student){
  const candidateName=defense.candidate_display||defense.candidate;
  const candidate=el("p");candidate.className="candidate-name";
  if(student){
-  const link=button(candidateName,()=>openStudent(student));link.className="council-student";
+  const link=button(candidateName,()=>{councilReturnFocus=link.id;openStudent(student);});link.className="council-student";
+  link.id="council-student-"+defense.defense_id;
   link.setAttribute("aria-label","Відкрити навчальну картку: "+student.name);
   candidate.append(link);
  }else candidate.textContent=candidateName;
@@ -1036,6 +1038,10 @@ function renderCurrentCouncils(workspace){
   };
   search.oninput=()=>{workspaceQuery=search.value;update();};
   update();
+  if(list.isConnected&&councilReturnFocus){
+   $(councilReturnFocus)?.focus();
+   councilReturnFocus=null;
+  }
  }).catch(()=>list.replaceChildren(el("p","Не вдалося завантажити реєстр разових рад")));
 }
 function homeIcon(section){
@@ -1184,9 +1190,9 @@ function render(){
  $("departmentWorkspace").hidden=!workspace||Boolean(selected);
  $("studentDirectory").hidden=workspace||Boolean(selected);
  $("directoryTools").hidden=workspace||Boolean(selected);
- $("backToHome").hidden=rosterCourse==="home";
+ $("backToHome").hidden=rosterCourse==="home"||Boolean(selected);
  $("backToDirectory").hidden=!selected;
- $("backToDirectory").textContent=workspace?"До розділу «"+workspaceNames[rosterCourse]+"»":"До карток аспірантів";
+ $("backToDirectory").textContent=rosterCourse==="councils"?"Назад до разових рад":workspace?"Назад до розділу «"+workspaceNames[rosterCourse]+"»":"Назад до списку аспірантів";
  if(!selected){
   if(workspace){$("name").textContent=workspaceNames[rosterCourse]+(rosterCourse==="plans"?" · "+academicYearLabel(planAcademicYear):"");renderWorkspace();return;}
   $("name").textContent=rosterCourse==="archive"?"Архів аспірантів":"Аспіранти "+rosterCourse+" курсу";
@@ -1417,6 +1423,7 @@ $("backToDirectory").onclick=()=>{
 };
 $("search").oninput=render;
 function openRosterSection(section){
+ councilReturnFocus=null;
  rosterCourse=section;
  workspaceQuery="";
  for(const item of document.querySelectorAll("[data-roster-course]"))item.setAttribute("aria-pressed",String(item.dataset.rosterCourse===String(section)));
