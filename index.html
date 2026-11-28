@@ -138,7 +138,7 @@ details{margin-top:12px}
 <button type="button" data-roster-course="2" aria-pressed="false">Аспіранти 2 курсу</button>
 <button type="button" data-roster-course="3" aria-pressed="false">Аспіранти 3 курсу</button>
 <button type="button" data-roster-course="4" aria-pressed="false">Аспіранти 4 курсу</button>
-<button id="archiveToggle" type="button" data-roster-course="archive" aria-pressed="false">Архів</button>
+<button id="archiveToggle" type="button" data-roster-course="archive" aria-pressed="false">Архів аспірантів</button>
 </section>
 <section class="course-nav-group" aria-labelledby="navPlans"><h2 id="navPlans">Навчальні плани</h2>
 <select id="planAcademicYear" aria-label="Навчальний рік планів ОНП"><option value="">Оберіть навчальний рік</option></select>
@@ -148,7 +148,6 @@ details{margin-top:12px}
 <button type="button" data-roster-course="supervisors" aria-pressed="false">Наукові керівники</button>
 <button type="button" data-roster-course="expertise" aria-pressed="false">Експертиза дисертацій</button>
 <button type="button" data-roster-course="councils" aria-pressed="false">Разові спеціалізовані вчені ради</button>
-<button type="button" data-roster-course="supervisorsArchive" aria-pressed="false">Архів</button>
 </section>
 </nav></aside>
 <section aria-labelledby="name"><button id="backToDirectory" type="button" hidden>До карток аспірантів</button><h2 id="name" tabindex="-1"></h2><div id="directoryTools" class="directory-tools"><label>Пошук за ПІБ<input id="search" type="search"></label><button id="openRosterFilters" type="button" aria-haspopup="dialog">Фільтри</button></div><div id="studentDirectory"></div><div id="departmentWorkspace" hidden></div><div id="studentProfile" hidden><dl id="profile" class="profile-fields"></dl><div class="diploma-block" id="profileDiploma" hidden><h3>Диплом доктора філософії</h3><dl id="profileDiplomaDetails" class="profile-fields"></dl></div><details id="studyHistory"><summary>Історія навчання</summary><ol id="studyHistoryList"></ol></details><div id="years" class="toolbar" role="group" aria-label="Рік навчання"></div><div id="yearContent" hidden><div class="toolbar" aria-label="Навчальний план"><button id="chooseElective" type="button" aria-haspopup="dialog">Обрати вибіркову дисципліну</button><button id="addCourse" class="primary" type="button">Додати дисципліну</button></div><div class="academic-schedule" aria-labelledby="scheduleTitle"><h3 id="scheduleTitle">Графік освітнього процесу</h3><label>Форма навчання<select id="studyMode"><option value="fullTime">Денна</option><option value="partTime">Заочна</option></select></label><ul id="scheduleDates"></ul><button id="editSchedule" type="button" hidden>Внести графік півріччя</button><p><a href="https://nubip.edu.ua/hrafik-osvitnoho-protsesu-6" target="_blank" rel="noopener">Офіційний графік НУБіП на 2026–2027 н. р.</a></p></div><h3>Дисципліни</h3><div id="courses"></div></div><p id="notice" role="status"></p></div></section></div>
@@ -355,8 +354,12 @@ const workspaceNames={
  supervisors:"Наукові керівники аспірантів",
  expertise:"Експертиза дисертацій",
  councils:"Разові спеціалізовані вчені ради",
- supervisorsArchive:"Архів наукових керівників"
+ supervisorsArchive:"Архів наукових керівників",
+ expertiseArchive:"Архів експертиз",
+ councilsArchive:"Архів разових рад"
 };
+const archiveSections={supervisorsArchive:"supervisors",expertiseArchive:"expertise",councilsArchive:"councils"};
+const councilDirectory="https://boiarchukserhii-svg.github.io/nubip-council-members/";
 const attestationLinks={
  expertise:{
   title:"Положення НУБіП про атестацію здобувачів ступеня доктора філософії (PDF)",
@@ -364,7 +367,7 @@ const attestationLinks={
  },
  councils:{
   title:"Відкрити застосунок «Разові ради НУБіП України»",
-  url:"https://boiarchukserhii-svg.github.io/nubip-council-members/"
+  url:councilDirectory
  }
 };
 let workspaceQuery="",planEditorGroup=null,catalogDraftName="",supervisorStudentId;
@@ -790,8 +793,46 @@ function fillProgramPlan(details,student){
  details.append(el("h3","Вибіркові дисципліни"),electives);
  if(!electives.childElementCount)electives.append(el("li","Дисциплін ще не додано"));
 }
+function renderCouncilArchive(list){
+ const url=new URL("periods.json",councilDirectory);
+ const message=el("p","Завантаження архіву…");
+ message.setAttribute("role","status");
+ list.replaceChildren(message);
+ fetch(url).then(response=>{
+  if(!response.ok)throw Error("Council archive request failed");
+  return response.json();
+ }).then(({current,years})=>{
+  const calendarYear=Number(kyivCalendar.format(new Date()).slice(0,4));
+  const archived=Object.keys(years).map(Number).filter(year=>Number.isInteger(year)&&year<current&&year<calendarYear).sort((a,b)=>b-a);
+  if(!archived.length){message.textContent="Архівних років поки немає";return;}
+  const entries=el("ul");
+  for(const year of archived){
+   const item=el("li"), link=el("a",String(year)), destination=new URL(councilDirectory);
+   destination.searchParams.set("year",String(year));
+   link.href=destination.href;
+   item.append(link);entries.append(item);
+  }
+  list.replaceChildren(entries);
+ }).catch(()=>{
+  message.textContent="Не вдалося завантажити перелік архівних років";
+  const link=el("a","Відкрити застосунок «Разові ради НУБіП України»");
+  link.href=councilDirectory;
+  list.append(link);
+ });
+}
 function renderWorkspace(){
  const workspace=$("departmentWorkspace");
+ const archiveParent=archiveSections[rosterCourse];
+ if(archiveParent&&rosterCourse!=="supervisorsArchive"){
+  const content=el("div");
+  workspace.replaceChildren(button("До розділу «"+workspaceNames[archiveParent]+"»",()=>openRosterSection(archiveParent)),content);
+  if(rosterCourse==="councilsArchive")renderCouncilArchive(content);
+  else content.append(el("p","Архівних записів про експертизи поки немає"));
+  return;
+ }
+ const archive=Object.keys(archiveSections).find(key=>archiveSections[key]===rosterCourse);
+ const archiveButton=archive?button(workspaceNames[archive],()=>openRosterSection(archive)):
+  archiveParent?button("До списку наукових керівників",()=>openRosterSection(archiveParent)):null;
  const resource=attestationLinks[rosterCourse];
  if(resource){
   const link=el("a",resource.title);
@@ -800,7 +841,7 @@ function renderWorkspace(){
   link.rel="noopener";
   const item=el("p");
   item.append(link);
-  workspace.replaceChildren(item);
+  workspace.replaceChildren(item,archiveButton);
   return;
  }
  const list=el("div");
@@ -813,7 +854,7 @@ function renderWorkspace(){
   else renderSupervisors(list,query,rosterCourse==="supervisorsArchive");
  };
  search.oninput=()=>{workspaceQuery=search.value;update();};
- workspace.replaceChildren(label,list);update();
+ workspace.replaceChildren(...[archiveButton,label,list].filter(Boolean));update();
 }
 function availableElectives(){
  const names=new Set(electivesFor(selected).map(normalizeTitle));
@@ -853,7 +894,7 @@ function render(){
  $("backToDirectory").textContent=workspace?"До розділу «"+workspaceNames[rosterCourse]+"»":"До карток аспірантів";
  if(!selected){
   if(workspace){$("name").textContent=workspaceNames[rosterCourse]+(rosterCourse==="plans"?" · "+academicYearLabel(planAcademicYear):"");renderWorkspace();return;}
-  $("name").textContent=rosterCourse==="archive"?"Архів":"Аспіранти "+rosterCourse+" курсу";
+  $("name").textContent=rosterCourse==="archive"?"Архів аспірантів":"Аспіранти "+rosterCourse+" курсу";
   return;
  }
  $("name").textContent=selected.name;
@@ -1081,7 +1122,7 @@ $("search").oninput=render;
 function openRosterSection(section){
  rosterCourse=section;
  workspaceQuery="";
- for(const item of document.querySelectorAll("[data-roster-course]"))item.setAttribute("aria-pressed",String(item.dataset.rosterCourse===String(section)));
+ for(const item of document.querySelectorAll("[data-roster-course]"))item.setAttribute("aria-pressed",String(item.dataset.rosterCourse===String(archiveSections[section]??section)));
  rosterFilters={specialty:"",program:""};
  selectStudent(null);
  refreshRosterFilters();
