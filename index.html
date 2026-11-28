@@ -1309,32 +1309,35 @@ function renderDoctoralCouncils(workspace){
  official.href=attestationLinks.doctoralCouncils.url;official.target="_blank";official.rel="noopener";
  const source=el("p");source.append(official);
  const today=kyivCalendar.format(new Date());
- const sections=[
-  ["Діючі ради",record=>record[2]&&record[2]<=today&&(!record[3]||today<=record[3])],
-  ["На перереєстрації",record=>!record[1]],
-  ["Інші строки повноважень",record=>record[2]&&(today<record[2]||record[3]&&today>record[3])]
- ];
- workspace.replaceChildren();
- for(const [label,filter] of sections){
-  const records=doctoralCouncilRecords.filter(filter);
-  if(!records.length)continue;
-  const grid=el("div");grid.className="council-cards";
-  for(const [number,order,start,end,specialties,chair] of records){
-   const card=el("article");card.className="workspace-card council-card";
-   const title=el("h3","Д 26.004."+number);
-   const list=el("ul");list.append(...specialties.map(specialty=>el("li",specialty)));
-   card.append(title,list);
-   if(order)card.append(el("p",end?"Повноваження · "+dateLabel(start)+" – "+dateLabel(end):"Утворено "+dateLabel(start)),el("p","Наказ МОН № "+order));
-   if(chair)card.append(el("p","Голова ради · "+chair));
-   const link=el("a",["02","11"].includes(number)?"Склад ради на сайті НУБіП":"Відомості про раду та її склад");
-   const path=["02","11"].includes(number)?"sklad-spetsializovanoyi-vchenoyi-rady-d-":"spetsializovana-vchena-rada-d-";
-   link.href="https://nubip.edu.ua/"+path+"26004"+number;
-   link.target="_blank";link.rel="noopener";card.append(link);
-   grid.append(card);
-  }
-  workspace.append(el("h3",label+" · "+records.length),grid);
+ const grid=el("div");grid.className="council-cards";
+ const records=[...doctoralCouncilRecords].sort((a,b)=>Number(Boolean(b[1]))-Number(Boolean(a[1])));
+ for(const [number,order,start,end,specialties,chair] of records){
+  const code="Д 26.004."+number;
+  const status=!order?"На перереєстрації":today<start?"Повноваження ще не почалися":end&&today>end?"Строк повноважень завершився":"";
+  const path=["02","11"].includes(number)?"sklad-spetsializovanoyi-vchenoyi-rady-d-":"spetsializovana-vchena-rada-d-";
+  const url="https://nubip.edu.ua/"+path+"26004"+number;
+  const card=el("article");card.className="workspace-card council-card";
+  const heading=el("h3");
+  const open=button(code,()=>{
+   $("councilDetailsTitle").textContent=code;
+   const body=$("councilDetailsBody");
+   const list=el("ul");list.append(...specialties.map(value=>el("li",value)));
+   body.replaceChildren(el("h3","Спеціальності"),list);
+   if(status)body.append(el("p",status));
+   if(order)body.append(el("p","Наказ МОН № "+order),el("p",end?"Повноваження · "+dateLabel(start)+" – "+dateLabel(end):"Утворено "+dateLabel(start)));
+   if(chair)body.append(el("p","Голова ради · "+chair));
+   const link=el("a","Відомості про склад ради на сайті НУБіП");
+   link.href=url;link.target="_blank";link.rel="noopener";
+   body.append(link);
+   $("councilDetails").showModal();
+  });
+  open.className="council-open council-highlight";
+  open.setAttribute("aria-haspopup","dialog");heading.append(open);
+  card.append(heading,el("div",specialties.map(value=>value.split(" · ")[0]).join(" · ")));
+  if(status)card.append(el("p",status));
+  grid.append(card);
  }
- workspace.append(source);
+ workspace.replaceChildren(grid,source);
 }
 function renderWorkspace(){
  const workspace=$("departmentWorkspace");
