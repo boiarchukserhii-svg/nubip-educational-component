@@ -159,10 +159,12 @@ details{margin-top:12px}
 .pilot-heading{display:flex;align-items:center;gap:12px}.pilot-heading h2{margin:0}
 #pilotTabs{display:flex;flex-wrap:wrap;gap:6px;margin-block:14px}
 #pilotTabs button[aria-pressed=true]{background:#dcecff;color:#15447f}
-.pilot-list{list-style:none;padding:0;margin:0}
-.pilot-list li{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;padding:9px 0;border-block-end:1px solid #dce6f1}
-.pilot-list li:last-child{border-block-end:0}
-.pilot-list .pilot-code{background:#eee3fa;color:#59367c;border:1px solid #ad83c7;align-self:flex-start}
+.pilot-list{display:grid;gap:8px;list-style:none;padding:0;margin:0}
+.pilot-list li,#pilotContent section p{padding:9px 12px;border:1px solid #dce6f1;border-radius:8px;background:#fff}
+.pilot-list li{display:flex;flex-wrap:wrap;align-items:flex-start;gap:8px 12px}
+.pilot-list li>div{flex:1 1 180px;min-width:0;overflow-wrap:anywhere}
+.pilot-list .pilot-code{display:inline-block;background:#eee3fa;color:#59367c;border:1px solid #ad83c7;border-radius:8px;padding:4px 10px;font-weight:650}
+.pilot-list button.pilot-code:hover{background:#e4d2f5}
 .pilot-list .pilot-person{padding:0;background:none;text-decoration:underline;text-align:left}
 </style></head><body>
 <section aria-label="Збереження даних" class="toolbar">
@@ -869,8 +871,11 @@ function openSupervisorProfile(name,members){
    for(const student of [...members].sort((a,b)=>rosterCollator.compare(a.name,b.name))){
     const row=el("li"),details=el("div");
     const link=button(displayPersonName(student.name),()=>showSupervisorStudent(student));link.className="pilot-person";
-    details.append(link,el("div",[student.program,student.status].filter(Boolean).join(" · ")));
-    row.append(details);list.append(row);
+    const status=el("span",student.status||"Статус не зазначено");
+    status.className="pilot-code";
+    details.append(link);
+    if(student.program)details.append(el("div",student.program));
+    row.append(status,details);list.append(row);
    }
    panel.append(list);
   }else if(index===1||index===4||archived){
