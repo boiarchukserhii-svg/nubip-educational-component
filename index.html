@@ -161,7 +161,7 @@ details{margin-top:12px}
 #pilotContent{flex:1;min-height:0;overflow:auto;overscroll-behavior:contain}
 .pilot-heading{display:flex;align-items:center;gap:12px}.pilot-heading h2{margin:0}
 .pilot-controls{flex:none;display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px 16px;margin-block:10px 12px}
-#pilotTabs{display:grid;grid-auto-flow:column;grid-template-columns:repeat(4,minmax(88px,1fr)) minmax(148px,1.35fr) minmax(72px,1fr);gap:4px;width:100%;overflow-x:auto}
+#pilotTabs{display:grid;grid-auto-flow:column;grid-template-columns:minmax(98px,1fr) minmax(124px,1fr) minmax(88px,1fr) minmax(148px,1.35fr) minmax(72px,1fr);gap:4px;width:100%;overflow-x:auto}
 #pilotTabs button{padding:4px;min-height:44px;line-height:1.2;font-size:.875rem}
 #pilotTabs button span{display:block;white-space:nowrap}
 .pilot-switcher{display:flex;flex-wrap:wrap;gap:4px}
@@ -181,10 +181,10 @@ details{margin-top:12px}
 .pilot-status{background:#eef2f6;color:#435167;font-size:.875rem}
 .pilot-list button.pilot-code:hover{background:#e4d2f5}
 .pilot-list .pilot-person{padding:0;background:none;text-decoration:underline;text-align:left}
-.pilot-archive-switcher{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));width:100%}
+.pilot-archive-switcher{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));width:100%}
 .pilot-archive-switcher button{min-width:0;height:40px;padding:3px 4px;font-size:.875rem;line-height:1.15;overflow-wrap:anywhere}
 .pilot-archive-switcher button span{display:block}
-@media(max-width:520px){.pilot-archive-switcher{grid-template-columns:repeat(6,minmax(0,1fr))}.pilot-archive-switcher button{grid-column:span 2}.pilot-archive-switcher button:nth-child(n+4){grid-column:span 3}}
+@media(max-width:520px){.pilot-archive-switcher{grid-template-columns:repeat(2,minmax(0,1fr))}}
 </style></head><body>
 <section aria-label="Збереження даних" class="toolbar">
  <button id="cloudLogin" type="button" disabled>Увійти через Google</button>
@@ -870,16 +870,16 @@ function openSupervisorProfile(name,members,allMembers){
  const currentYear=Number(kyivCalendar.format(new Date()).slice(0,4));
  const sections=[
   ["Аспіранти","і докторанти"],
-  ["Разові","ради"],
-  ["Докторські","ради"],
+  ["Спеціалізовані","вчені ради"],
   ["Експертизи","дисертацій"],
   ["Захисти аспірантів","і докторантів"],
   ["Архів"]
  ];
  const studentTypes=["Аспіранти","Докторанти"];
- const archivedTypes=["Захисти","Разові ради","Докторські ради","Експертизи дисертацій","Аспіранти"];
+ const councilTypes=["Разові ради","Докторські ради"];
+ const archivedTypes=["Захисти","Спеціалізовані вчені ради","Експертизи дисертацій","Аспіранти"];
  const attestationTitles=["Участь у разових спеціалізованих вчених радах","Участь у докторських спеціалізованих вчених радах","Участь в експертизах дисертацій"];
- let active=null,archiveChoice=0;
+ let active=null,archiveChoice=0,councilChoice=0;
  const choices=[0,0,0,0,0,0];
  function studentRows(records,label){
   const list=el("ul");list.className="pilot-list";
@@ -902,8 +902,9 @@ function openSupervisorProfile(name,members,allMembers){
  function renderPanel(){
   tabs.forEach((tab,index)=>tab.setAttribute("aria-pressed",String(index===active)));
   if(active===null)return;
-  const archived=active===5;
-  const section=archived?[4,1,2,3][archiveChoice]:active;
+  const archived=active===4;
+  const councils=archived?archiveChoice===1:active===1;
+  const section=councils?1+councilChoice:archived?[4,1,3,-1][archiveChoice]:[0,1,3,4][active];
   const choice=choices[section],year=currentYear-Number(archived);
   const panel=el("section"),switcher=el("div");
   switcher.className="pilot-switcher";
@@ -912,12 +913,18 @@ function openSupervisorProfile(name,members,allMembers){
   if(archived)switcher.classList.add("pilot-archive-switcher");
   if(archived)switcher.append(...archivedTypes.map((label,index)=>{
    const tab=button(label,()=>{archiveChoice=index;renderPanel();},index===archiveChoice);
-   if(index===1||index===2){
+   if(index===1){
     tab.setAttribute("aria-label",label);
-    tab.replaceChildren(...label.split(" ").map(line=>el("span",line)));
+    tab.replaceChildren(el("span","Спеціалізовані"),el("span","вчені ради"));
    }
    return tab;
   }));
+  if(councils){
+   const types=el("div");types.className="pilot-switcher";
+   types.setAttribute("role","group");types.setAttribute("aria-label","Вид ради");
+   types.append(...councilTypes.map((label,index)=>button(label,()=>{councilChoice=index;renderPanel();},index===councilChoice)));
+   panel.append(types);
+  }
   if(section===0||section===4){
    const types=el("div");types.className="pilot-switcher";
    types.setAttribute("role","group");types.setAttribute("aria-label","Категорія здобувачів");
@@ -931,7 +938,7 @@ function openSupervisorProfile(name,members,allMembers){
    panel.append(studentRows(members));
    return;
   }
-  if(archived&&archiveChoice===4){
+  if(archived&&archiveChoice===3){
    panel.append(el("h3","Аспіранти"));
    const status=el("p","Завантаження реєстру…");panel.append(status);
    Promise.all([loadCouncilRegistry(currentYear),loadCouncilRegistry(currentYear-1)]).then(registries=>{
