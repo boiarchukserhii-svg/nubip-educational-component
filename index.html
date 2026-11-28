@@ -124,6 +124,9 @@ details{margin-top:12px}
 .workspace-card li{margin-block:5px}
 .workspace-card li button{margin-inline-start:8px}
 #supervisorRosterStudents{display:grid;gap:6px}
+ .council-profile{margin-block:12px}
+.council-profile h3{font-size:1rem;margin-block:8px}
+.council-profile li+li{margin-block-start:8px}
 </style></head><body>
 <section aria-label="Збереження даних" class="toolbar">
  <button id="cloudLogin" type="button" disabled>Увійти через Google</button>
@@ -150,7 +153,7 @@ details{margin-top:12px}
 <button type="button" data-roster-course="councils" aria-pressed="false">Разові спеціалізовані вчені ради</button>
 </section>
 </nav></aside>
-<section aria-labelledby="name"><button id="backToDirectory" type="button" hidden>До карток аспірантів</button><h2 id="name" tabindex="-1"></h2><div id="directoryTools" class="directory-tools"><label>Пошук за ПІБ<input id="search" type="search"></label><button id="openRosterFilters" type="button" aria-haspopup="dialog">Фільтри</button></div><div id="studentDirectory"></div><div id="departmentWorkspace" hidden></div><div id="studentProfile" hidden><dl id="profile" class="profile-fields"></dl><div class="diploma-block" id="profileDiploma" hidden><h3>Диплом доктора філософії</h3><dl id="profileDiplomaDetails" class="profile-fields"></dl></div><details id="studyHistory"><summary>Історія навчання</summary><ol id="studyHistoryList"></ol></details><div id="years" class="toolbar" role="group" aria-label="Рік навчання"></div><div id="yearContent" hidden><div class="toolbar" aria-label="Навчальний план"><button id="chooseElective" type="button" aria-haspopup="dialog">Обрати вибіркову дисципліну</button><button id="addCourse" class="primary" type="button">Додати дисципліну</button></div><div class="academic-schedule" aria-labelledby="scheduleTitle"><h3 id="scheduleTitle">Графік освітнього процесу</h3><label>Форма навчання<select id="studyMode"><option value="fullTime">Денна</option><option value="partTime">Заочна</option></select></label><ul id="scheduleDates"></ul><button id="editSchedule" type="button" hidden>Внести графік півріччя</button><p><a href="https://nubip.edu.ua/hrafik-osvitnoho-protsesu-6" target="_blank" rel="noopener">Офіційний графік НУБіП на 2026–2027 н. р.</a></p></div><h3>Дисципліни</h3><div id="courses"></div></div><p id="notice" role="status"></p></div></section></div>
+<section aria-labelledby="name"><button id="backToDirectory" type="button" hidden>До карток аспірантів</button><h2 id="name" tabindex="-1"></h2><div id="directoryTools" class="directory-tools"><label>Пошук за ПІБ<input id="search" type="search"></label><button id="openRosterFilters" type="button" aria-haspopup="dialog">Фільтри</button></div><div id="studentDirectory"></div><div id="departmentWorkspace" hidden></div><div id="studentProfile" hidden><dl id="profile" class="profile-fields"></dl><div class="diploma-block" id="profileDiploma" hidden><h3>Диплом доктора філософії</h3><dl id="profileDiplomaDetails" class="profile-fields"></dl></div><section id="studentCouncils" class="council-profile" hidden></section><details id="studyHistory"><summary>Історія навчання</summary><ol id="studyHistoryList"></ol></details><div id="years" class="toolbar" role="group" aria-label="Рік навчання"></div><div id="yearContent" hidden><div class="toolbar" aria-label="Навчальний план"><button id="chooseElective" type="button" aria-haspopup="dialog">Обрати вибіркову дисципліну</button><button id="addCourse" class="primary" type="button">Додати дисципліну</button></div><div class="academic-schedule" aria-labelledby="scheduleTitle"><h3 id="scheduleTitle">Графік освітнього процесу</h3><label>Форма навчання<select id="studyMode"><option value="fullTime">Денна</option><option value="partTime">Заочна</option></select></label><ul id="scheduleDates"></ul><button id="editSchedule" type="button" hidden>Внести графік півріччя</button><p><a href="https://nubip.edu.ua/hrafik-osvitnoho-protsesu-6" target="_blank" rel="noopener">Офіційний графік НУБіП на 2026–2027 н. р.</a></p></div><h3>Дисципліни</h3><div id="courses"></div></div><p id="notice" role="status"></p></div></section></div>
 <footer class="site-footer"><span>© Сергій БОЯРЧУК, 2026</span><a href="https://nubip.edu.ua/department/viddil-aspirantury-doktorantury-ta-atestatsiyi-naukovykh-kadriv">Відділ аспірантури, докторантури та атестації наукових кадрів</a></footer>
 </main>
 <dialog id="rosterFilters" aria-labelledby="rosterFiltersTitle"><div class="dialog-head"><h2 id="rosterFiltersTitle">Фільтри</h2><button type="button" data-close="rosterFilters" aria-label="Закрити">✕</button></div><div class="roster-filters"><label>Спеціальність<select id="specialtyFilter"></select></label><label>ОНП<select id="programFilter"></select></label></div><div class="toolbar"><button id="resetRosterFilters" type="button">Скинути</button><button id="applyRosterFilters" class="primary" type="button">Застосувати</button></div></dialog>
@@ -161,8 +164,8 @@ details{margin-top:12px}
 <label>Назва дисципліни<input id="courseName" required maxlength="200"></label>
 <div class="field-row toolbar"><label>Рік навчання<select id="courseYear"><option>1</option><option>2</option><option>3</option><option>4</option></select></label><label>Півріччя<select id="courseTerm"><option>1</option><option>2</option></select></label><label>Кредити ЄКТС<input id="courseCredits" type="number" min="0.01" step="0.01" required></label><label>Форма контролю<select id="courseControl" required><option value="" disabled>Не зазначено</option><option>Екзамен</option><option>Залік</option><option>Диференційований залік</option><option>Інше</option></select></label><label>Тип дисципліни<select id="courseKind" required><option value="" disabled>Не зазначено</option><option>Обов’язкова</option><option>Вибіркова</option></select></label></div>
 <p id="planError" role="alert" class="error"></p><div class="toolbar"><button class="primary">Зберегти дисципліну</button><button type="button" id="removeCourse" hidden>Видалити дисципліну</button></div></form></dialog>
-<dialog id="supervisorRoster" aria-labelledby="supervisorRosterTitle"><div class="dialog-head"><h2 id="supervisorRosterTitle"></h2><button type="button" data-close="supervisorRoster" aria-label="Закрити">✕</button></div><ul id="supervisorRosterStudents"></ul></dialog>
-<dialog id="supervisorStudent" aria-labelledby="supervisorStudentTitle"><div class="dialog-head"><h2 id="supervisorStudentTitle"></h2><button type="button" data-close="supervisorStudent" aria-label="Закрити">✕</button></div><dl id="supervisorStudentFacts" class="profile-fields"></dl><button id="supervisorOpenProfile" type="button">Відкрити повну картку</button></dialog>
+<dialog id="supervisorRoster" aria-labelledby="supervisorRosterTitle"><div class="dialog-head"><h2 id="supervisorRosterTitle"></h2><button type="button" data-close="supervisorRoster" aria-label="Закрити">✕</button></div><ul id="supervisorRosterStudents"></ul><section id="supervisorCouncils" class="council-profile" hidden></section></dialog>
+<dialog id="supervisorStudent" aria-labelledby="supervisorStudentTitle"><div class="dialog-head"><h2 id="supervisorStudentTitle"></h2><button type="button" data-close="supervisorStudent" aria-label="Закрити">✕</button></div><dl id="supervisorStudentFacts" class="profile-fields"></dl><section id="shortStudentCouncils" class="council-profile" hidden></section><button id="supervisorOpenProfile" type="button">Відкрити повну картку</button></dialog>
 <dialog id="electivePicker" aria-labelledby="electivePickerTitle"><form id="electivePickerForm"><div class="dialog-head"><h2 id="electivePickerTitle">Вибіркова дисципліна</h2><button type="button" data-close="electivePicker" aria-label="Закрити">✕</button></div><label>Дисципліна<select id="electiveOption" required></select></label><p id="electivePickerError" class="error" role="alert"></p><button class="primary">Підтвердити вибір</button></form></dialog>
 <dialog id="scheduleDialog" aria-labelledby="scheduleEditTitle"><form id="scheduleForm"><div class="dialog-head"><h2 id="scheduleEditTitle"></h2><button type="button" data-close="scheduleDialog" aria-label="Закрити">✕</button></div><p>Внесіть дати із затвердженого графіка. Для кожного періоду можна залишити обидві дати порожніми.</p><div class="stack" id="scheduleFields"></div><p id="scheduleError" role="alert" class="error"></p><button class="primary">Зберегти графік</button></form></dialog><script>"use strict";
 
@@ -681,6 +684,98 @@ function renderStudyHistory(history=[]){
  }));
  if(!entries.length)$("studyHistoryList").append(el("li","У реєстрі немає записів"));
 }
+const councilRoles={chair:"Голова ради",reviewer:"Рецензент"};
+const councilNameKey=value=>normalizeTitle(value).replace(/['’ʼ]/g,"").replace(/[‐‑–]/g,"-");
+let councilRecords;
+function addCouncilRecord(index,key,record){
+ if(!index.has(key))index.set(key,[]);
+ index.get(key).push(record);
+}
+function indexCouncilRegistry({period,defenses,persons,participation}){
+ if(period!==2026)throw Error("Unexpected council registry period");
+ const candidates=new Map(),members=new Map();
+ const byId=new Map(defenses.map(defense=>[defense.defense_id,defense]));
+ const people=new Map(persons.map(person=>[person.person_id,person.name]));
+ for(const defense of defenses){
+  const key=councilNameKey(defense.candidate_display||defense.candidate);
+  if(key)addCouncilRecord(candidates,key,defense);
+ }
+ for(const item of participation){
+  const key=councilNameKey(people.get(item.person_id));
+  const defense=byId.get(item.defense_id),role=councilRoles[item.role];
+  if(key&&defense&&role)addCouncilRecord(members,key,{defense,role});
+ }
+ return {candidates,members};
+}
+function loadCouncilRegistry(){
+ if(!councilRecords)councilRecords=(async()=>{
+  const read=async file=>{
+   const response=await fetch(new URL(file,councilDirectory));
+   if(!response.ok)throw Error("Council registry request failed");
+   return response.json();
+  };
+  const {years}=await read("periods.json");
+  const file=years?.[2026];
+  if(typeof file!=="string"||!/^[-\w]+\.json$/.test(file))throw Error("Invalid council registry file");
+  return indexCouncilRegistry(await read(file));
+ })().catch(error=>{councilRecords=null;throw error;});
+ return councilRecords;
+}
+function councilsForStudent(index,student){
+ const card=registryStudents.get(student.id)??student;
+ const key=councilNameKey(card.name);
+ const ambiguous=students.some(other=>other.id!==student.id&&councilNameKey((registryStudents.get(other.id)??other).name)===key);
+ return ambiguous?[]:index.candidates.get(key)??[];
+}
+function appendCouncilGroup(target,title,entries,showCandidate){
+ if(!entries.length)return;
+ const list=el("ul");
+ const seen=new Set();
+ for(const {defense,role} of [...entries].sort((a,b)=>b.defense.date.localeCompare(a.defense.date))){
+  const {defense_id,date,council,topic,source_url}=defense;
+  const key=JSON.stringify([defense_id,role]);
+  if(seen.has(key))continue;
+  seen.add(key);
+  const item=el("li");
+  const label=[showCandidate&&(defense.candidate_display||defense.candidate),council,dateLabel(date),role].filter(Boolean).join(" · ");
+  try {
+   const source=new URL(source_url);
+   if(source.protocol!=="https:"||source.hostname!=="nubip.edu.ua")throw Error("Unexpected council source");
+   const link=el("a",label);link.href=source.href;link.target="_blank";link.rel="noopener";
+   item.append(link);
+  }catch {item.append(el("span",label));}
+  if(topic)item.append(el("div",topic));
+  list.append(item);
+ }
+ target.append(el("h3",title),list);
+}
+function populateCouncilProfile(id,renderEntries){
+ const target=$(id),content=el("div");
+ target.hidden=true;
+ target.replaceChildren(content);
+ loadCouncilRegistry().then(index=>{
+  if(content.parentElement!==target)return;
+  renderEntries(content,index);
+  target.hidden=!content.childElementCount;
+ }).catch(()=>{
+  if(content.parentElement!==target)return;
+  content.textContent="Не вдалося завантажити дані разових рад";
+  target.hidden=false;
+ });
+}
+function showStudentCouncils(id,student){
+ populateCouncilProfile(id,(content,index)=>{
+  const entries=councilsForStudent(index,student).map(defense=>({defense}));
+  appendCouncilGroup(content,"Разові ради · 2026",entries,false);
+ });
+}
+function showSupervisorCouncils(name,members){
+ populateCouncilProfile("supervisorCouncils",(content,index)=>{
+  const supervised=members.flatMap(student=>councilsForStudent(index,student)).map(defense=>({defense}));
+  appendCouncilGroup(content,"Разові ради аспірантів · 2026",supervised,true);
+  appendCouncilGroup(content,"Участь керівника в разових радах · 2026",index.members.get(councilNameKey(name))??[],true);
+ });
+}
 function showSupervisorStudent(student){
  supervisorStudentId=student.id;
  renderSupervisorStudent(student);
@@ -693,6 +788,7 @@ function renderSupervisorStudent(student){
   card.history?.find(entry=>/^зарахован|^зарахування/iu.test(entry.action??""));
  const order=[enrollment?.orderNumber&&"№ "+enrollment.orderNumber,enrollment?.orderDate&&dateLabel(enrollment.orderDate)].filter(Boolean).join(" · ");
  $("supervisorStudentTitle").textContent=card.name;
+ showStudentCouncils("shortStudentCouncils",student);
  $("supervisorStudentFacts").replaceChildren(...[
   ["Період навчання",[card.start,card.end].filter(Boolean).map(dateLabel).join(" – ")],
   ["Наказ про зарахування",order],
@@ -730,6 +826,7 @@ function renderSupervisors(list,query,archive){
    $("supervisorRosterStudents").replaceChildren(...ordered.map(student=>{
     const item=el("li");item.append(button(student.name,()=>showSupervisorStudent(student)));return item;
    }));
+   showSupervisorCouncils(name,ordered);
    $("supervisorRoster").showModal();
   });
   card.setAttribute("aria-haspopup","dialog");
@@ -898,6 +995,7 @@ function render(){
   return;
  }
  $("name").textContent=selected.name;
+ showStudentCouncils("studentCouncils",selected);
  const card=registryStudents.get(selected.id)??selected;
  const archived=isArchived(selected);
  $("addCourse").hidden=archived;
