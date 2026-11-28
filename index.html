@@ -42,7 +42,9 @@ section,aside{min-width:0;background:white;border:1px solid #dce6f1;border-radiu
 .course-nav-group+.course-nav-group{border-block-start:1px solid #dce6f1;padding-block-start:12px;margin-block-start:4px}
 .course-nav-group h2{font-size:1rem;margin:0}
 .course-nav-group select{width:100%}
-#archiveToggle{margin-top:8px}
+.course-nav button.archive-nav{margin-inline-start:12px;background:#f0f2f5;color:#435167;border-inline-start:3px solid transparent}
+.course-nav button.archive-nav:hover{background:#e3e8ef}
+.course-nav button.archive-nav[aria-pressed=true]{background:#e3e8ef;border-inline-start-color:#195bb5;color:#15447f}
 .directory-tools{display:flex;align-items:end;gap:8px;margin-bottom:16px}
 .directory-tools label{flex:1}
 #studyHistory summary{cursor:pointer;font-weight:650}
@@ -163,7 +165,7 @@ details{margin-top:12px}
 <button type="button" data-roster-course="2" aria-pressed="false">Аспіранти 2 курсу</button>
 <button type="button" data-roster-course="3" aria-pressed="false">Аспіранти 3 курсу</button>
 <button type="button" data-roster-course="4" aria-pressed="false">Аспіранти 4 курсу</button>
-<button id="archiveToggle" type="button" data-roster-course="archive" aria-pressed="false">Архів аспірантів</button>
+<button id="archiveToggle" class="archive-nav" type="button" data-roster-course="archive" aria-pressed="false">Архів аспірантів</button>
 </section>
 <section class="course-nav-group" aria-labelledby="navPlans"><h2 id="navPlans">Навчальні плани</h2>
 <select id="planAcademicYear" aria-label="Навчальний рік планів ОНП"><option value="">Оберіть навчальний рік</option></select>
@@ -171,8 +173,11 @@ details{margin-top:12px}
 <section class="course-nav-group" aria-labelledby="navAttestation">
 <h2 id="navAttestation">Підготовка та атестація наукових кадрів</h2>
 <button type="button" data-roster-course="supervisors" aria-pressed="false">Наукові керівники</button>
+<button class="archive-nav" type="button" data-roster-course="supervisorsArchive" aria-pressed="false">Архів наукових керівників</button>
 <button type="button" data-roster-course="expertise" aria-pressed="false">Експертиза дисертацій</button>
+<button class="archive-nav" type="button" data-roster-course="expertiseArchive" aria-pressed="false">Архів експертиз</button>
 <button type="button" data-roster-course="councils" aria-pressed="false">Разові спеціалізовані вчені ради</button>
+<button class="archive-nav" type="button" data-roster-course="councilsArchive" aria-pressed="false">Архів разових рад</button>
 </section>
 </nav></aside>
 <section aria-labelledby="name"><button id="backToDirectory" type="button" hidden>До карток аспірантів</button><h2 id="name" tabindex="-1"></h2><div id="directoryTools" class="directory-tools"><label>Пошук за ПІБ<input id="search" type="search"></label><button id="openRosterFilters" type="button" aria-haspopup="dialog">Фільтри</button></div><div id="studentDirectory"></div><div id="departmentWorkspace" hidden></div><div id="studentProfile" hidden><dl id="profile" class="profile-fields"></dl><div class="diploma-block" id="profileDiploma" hidden><h3>Диплом доктора філософії</h3><dl id="profileDiplomaDetails" class="profile-fields"></dl></div><section id="studentCouncils" class="council-profile" hidden></section><details id="studyHistory"><summary>Історія навчання</summary><ol id="studyHistoryList"></ol></details><div id="years" class="toolbar" role="group" aria-label="Рік навчання"></div><div id="yearContent" hidden><div class="toolbar" aria-label="Навчальний план"><button id="chooseElective" type="button" aria-haspopup="dialog">Обрати вибіркову дисципліну</button><button id="addCourse" class="primary" type="button">Додати дисципліну</button></div><div class="academic-schedule" aria-labelledby="scheduleTitle"><h3 id="scheduleTitle">Графік освітнього процесу</h3><label>Форма навчання<select id="studyMode"><option value="fullTime">Денна</option><option value="partTime">Заочна</option></select></label><ul id="scheduleDates"></ul><button id="editSchedule" type="button" hidden>Внести графік півріччя</button><p><a href="https://nubip.edu.ua/hrafik-osvitnoho-protsesu-6" target="_blank" rel="noopener">Офіційний графік НУБіП на 2026–2027 н. р.</a></p></div><h3>Дисципліни</h3><div id="courses"></div></div><p id="notice" role="status"></p></div></section></div>
@@ -387,7 +392,6 @@ const workspaceNames={
  expertiseArchive:"Архів експертиз",
  councilsArchive:"Архів разових рад"
 };
-const archiveSections={supervisorsArchive:"supervisors",expertiseArchive:"expertise",councilsArchive:"councils"};
 const councilDirectory="https://boiarchukserhii-svg.github.io/nubip-council-members/";
 const attestationLinks={
  doctoralStudents:{
@@ -1113,19 +1117,13 @@ function renderHome(workspace){
 function renderWorkspace(){
  const workspace=$("departmentWorkspace");
  if(rosterCourse==="home"){renderHome(workspace);return;}
- const archiveParent=archiveSections[rosterCourse];
- if(archiveParent&&rosterCourse!=="supervisorsArchive"){
-  const content=el("div");
-  workspace.replaceChildren(button("До розділу «"+workspaceNames[archiveParent]+"»",()=>openRosterSection(archiveParent)),content);
-  if(rosterCourse==="councilsArchive")renderCouncilArchive(content);
-  else content.append(el("p","Архівних записів про експертизи поки немає"));
+ if(rosterCourse==="councilsArchive"){renderCouncilArchive(workspace);return;}
+ if(rosterCourse==="expertiseArchive"){
+  workspace.replaceChildren(el("p","Архівних записів про експертизи поки немає"));
   return;
  }
- const archive=Object.keys(archiveSections).find(key=>archiveSections[key]===rosterCourse);
- const archiveButton=archive?button(workspaceNames[archive],()=>openRosterSection(archive)):
-  archiveParent?button("До списку наукових керівників",()=>openRosterSection(archiveParent)):null;
  if(rosterCourse==="councils"){
-  workspace.replaceChildren(archiveButton);
+  workspace.replaceChildren();
   renderCurrentCouncils(workspace);
   return;
  }
@@ -1137,7 +1135,7 @@ function renderWorkspace(){
   link.rel="noopener";
   const item=el("p");
   item.append(link);
-  workspace.replaceChildren(...[item,archiveButton].filter(Boolean));
+  workspace.replaceChildren(item);
   return;
  }
  const list=el("div");
@@ -1150,7 +1148,7 @@ function renderWorkspace(){
   else renderSupervisors(list,query,rosterCourse==="supervisorsArchive");
  };
  search.oninput=()=>{workspaceQuery=search.value;update();};
- workspace.replaceChildren(...[archiveButton,label,list].filter(Boolean));update();
+ workspace.replaceChildren(label,list);update();
 }
 function availableElectives(){
  const names=new Set(electivesFor(selected).map(normalizeTitle));
@@ -1419,7 +1417,7 @@ $("search").oninput=render;
 function openRosterSection(section){
  rosterCourse=section;
  workspaceQuery="";
- for(const item of document.querySelectorAll("[data-roster-course]"))item.setAttribute("aria-pressed",String(item.dataset.rosterCourse===String(archiveSections[section]??section)));
+ for(const item of document.querySelectorAll("[data-roster-course]"))item.setAttribute("aria-pressed",String(item.dataset.rosterCourse===String(section)));
  rosterFilters={specialty:"",program:""};
  selectStudent(null);
  refreshRosterFilters();
