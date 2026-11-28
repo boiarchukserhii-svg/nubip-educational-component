@@ -591,7 +591,8 @@ function personCard(name,subtitle,click){
  fullName.append(el("span",surname),el("span",givenName??""),el("span",patronymic.join(" ")));
  const caption=el("span",subtitle);
  caption.className="student-card-mode";
- text.append(fullName,caption);
+ text.append(fullName);
+ if(subtitle)text.append(caption);
  card.append(icon,text);
  return card;
 }
@@ -1000,9 +1001,12 @@ function openSupervisorProfile(name,members,allMembers){
   const isDefense=section===4;
   const title=isDefense?"Захисти "+(choice?"докторантів":"аспірантів"):attestationTitles[section-1];
   panel.append(el("h3",title+" · "+year));
+  if(section===2){
+   renderDoctoralMembership(panel,name,year);
+   return;
+  }
   if(isDefense?choice===1:section!==1){
-   panel.append(el("p",isDefense?"Реєстр захистів докторантів ще не підключено":
-    section===2?"Реєстр участі ще не підключено":"Реєстр експертиз ще не підключено"));
+   panel.append(el("p",isDefense?"Реєстр захистів докторантів ще не підключено":"Реєстр експертиз ще не підключено"));
    return;
   }
   const status=el("p","Завантаження реєстру…");panel.append(status);
@@ -1093,6 +1097,13 @@ function renderSupervisors(list,query,archive){
 }
 function renderAcademicStaff(workspace){
  const groups=supervisorGroups(councilNameKey);
+ for(const [number,order] of doctoralCouncilRecords){
+  if(!order)continue;
+  for(const [name] of doctoralCouncilMembers[number]){
+   const key=councilNameKey(name);
+   if(!groups.has(key))groups.set(key,{name,students:[]});
+  }
+ }
  const label=el("label","Пошук за ПІБ");
  const search=el("input");search.type="search";search.value=workspaceQuery;label.append(search);
  const status=el("p","Завантаження реєстру разових рад…");status.setAttribute("role","status");
@@ -1105,7 +1116,7 @@ function renderAcademicStaff(workspace){
   for(const [key,{name,students:allMembers}] of [...groups].sort((a,b)=>rosterCollator.compare(a[1].name,b[1].name))){
    if(!key.includes(query))continue;
    const members=allMembers.filter(student=>!isArchived(registryStudents.get(student.id)??student));
-   const card=personCard(name,allMembers.length?"Аспіранти · "+members.length:"Участь у разових радах",()=>openSupervisorProfile(name,members,allMembers));
+   const card=personCard(name,"",()=>openSupervisorProfile(name,members,allMembers));
    card.setAttribute("aria-haspopup","dialog");
    cards.append(card);
   }
@@ -1705,38 +1716,65 @@ function openDoctoralCouncilDefenses(number){
  dialog.showModal();
  dialog.scrollTop=0;
 }
+function doctoralCouncilStatus([,order,start,end],today){
+ return !order?"На перереєстрації":today<start?"Повноваження ще не почалися":end&&today>end?"Строк повноважень завершився":"";
+}
+function openDoctoralCouncilDetails(record){
+ const [number,order,start,end,specialties]=record;
+ const code="Д 26.004."+number;
+ const status=doctoralCouncilStatus(record,kyivCalendar.format(new Date()));
+ $("councilDetailsTitle").textContent=code;
+ const body=$("councilDetailsBody");
+ const list=el("ul");list.append(...specialties.map(value=>el("li",value)));
+ body.replaceChildren(el("h3","Спеціальності"),list);
+ if(status)body.append(el("p",status));
+ if(order)body.append(el("p","Наказ МОН № "+order),el("p",end?"Повноваження · "+dateLabel(start)+" – "+dateLabel(end):"Утворено "+dateLabel(start)));
+ const leadership=el("ul");
+ for(const [name,,,role] of doctoralCouncilMembers[number].filter(member=>member[3]<3)){
+  const item=el("li");
+  item.append(el("strong",councilLeadershipRoles[role])," · "+displayPersonName(name));
+  leadership.append(item);
+ }
+ const composition=button("Склад спеціалізованої вченої ради",()=>openDoctoralCouncilComposition(number,status));
+ composition.className="primary";
+ composition.setAttribute("aria-haspopup","dialog");
+ const defenses=button("Захист дисертацій у спеціалізованій вченій раді",()=>openDoctoralCouncilDefenses(number));
+ defenses.setAttribute("aria-haspopup","dialog");
+ const actions=el("div");actions.className="doctoral-council-actions";
+ actions.append(composition,defenses);
+ body.append(el("h3","Керівництво ради"),leadership,actions);
+ $("councilDetails").showModal();
+}
+function renderDoctoralMembership(panel,name,year){
+ const key=councilNameKey(name);
+ const lastDay=year+"-12-31",firstDay=year+"-01-01";
+ const today=kyivCalendar.format(new Date());
+ const cutoff=today<lastDay?today:lastDay;
+ const list=el("ul");list.className="pilot-list";
+ for(const record of doctoralCouncilRecords){
+  const [number,order,start,end]=record;
+  if(!order||!start||start>cutoff||(end&&end<firstDay))continue;
+  const member=doctoralCouncilMembers[number].find(([person])=>councilNameKey(person)===key);
+  if(!member)continue;
+  const code=button("Д 26.004."+number,()=>openDoctoralCouncilDetails(record));code.className="pilot-code";
+  code.setAttribute("aria-haspopup","dialog");
+  const row=el("li");
+  row.append(code,el("strong",councilLeadershipRoles[member[3]]??"Член ради"));
+  list.append(row);
+ }
+ panel.append(list.childElementCount?list:el("p","Записів про членство в докторських радах за цей рік немає"));
+}
 function renderDoctoralCouncils(workspace){
  const today=kyivCalendar.format(new Date());
  const grid=el("div");grid.className="council-cards";
  const records=[...doctoralCouncilRecords].sort((a,b)=>Number(Boolean(b[1]))-Number(Boolean(a[1])));
- for(const [number,order,start,end,specialties] of records){
+ for(const record of records){
+  const [number,order,start,end,specialties]=record;
   const code="Д 26.004."+number;
-  const status=!order?"На перереєстрації":today<start?"Повноваження ще не почалися":end&&today>end?"Строк повноважень завершився":"";
+  const status=doctoralCouncilStatus(record,today);
   const card=el("article");card.className="workspace-card council-card";
   const heading=el("h3");
-  const open=button(code,()=>{
-   $("councilDetailsTitle").textContent=code;
-   const body=$("councilDetailsBody");
-   const list=el("ul");list.append(...specialties.map(value=>el("li",value)));
-   body.replaceChildren(el("h3","Спеціальності"),list);
-   if(status)body.append(el("p",status));
-   if(order)body.append(el("p","Наказ МОН № "+order),el("p",end?"Повноваження · "+dateLabel(start)+" – "+dateLabel(end):"Утворено "+dateLabel(start)));
-   const leadership=el("ul");
-   for(const [name,,,role] of doctoralCouncilMembers[number].filter(member=>member[3]<3)){
-    const item=el("li");
-    item.append(el("strong",councilLeadershipRoles[role])," · "+displayPersonName(name));
-    leadership.append(item);
-   }
-   const composition=button("Склад спеціалізованої вченої ради",()=>openDoctoralCouncilComposition(number,status));
-   composition.className="primary";
-   composition.setAttribute("aria-haspopup","dialog");
-   const defenses=button("Захист дисертацій у спеціалізованій вченій раді",()=>openDoctoralCouncilDefenses(number));
-   defenses.setAttribute("aria-haspopup","dialog");
-   const actions=el("div");actions.className="doctoral-council-actions";
-   actions.append(composition,defenses);
-   body.append(el("h3","Керівництво ради"),leadership,actions);
-   $("councilDetails").showModal();
-  });
+  const open=button(code,()=>openDoctoralCouncilDetails(record));
   open.className="council-open council-highlight";
   open.setAttribute("aria-haspopup","dialog");heading.append(open);
   const codes=el("div");codes.className="doctoral-specialty-codes";
