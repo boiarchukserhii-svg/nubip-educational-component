@@ -2,7 +2,7 @@
 
 const home = new URL("./", self.location.href);
 const prefix = "nubip-educational-component-app-";
-const cacheName = prefix + "v1";
+const cacheName = prefix + "v2";
 const assetUrls = ["education-install.js", "education-sync.js", "manifest.webmanifest",
   "education-192.png", "education-512.png"].map(path => new URL(path, home).href);
 
@@ -25,7 +25,7 @@ self.addEventListener("activate", event => {
 
 async function networkFirst(request, cacheKey) {
   try {
-    const response = await fetch(request);
+    const response = await fetch(request, {cache: "no-cache"});
     if (response.ok && !response.redirected) {
       try { await (await caches.open(cacheName)).put(cacheKey, response.clone()); } catch {}
     }
