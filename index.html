@@ -95,6 +95,8 @@ input,select{min-width:0;width:100%;padding:8px;border:1px solid #cbd9e9;border-
 .doctoral-council-actions{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
 .doctoral-composition-cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,195px),1fr));gap:8px;list-style:none;margin:12px 0;padding:0}
 .doctoral-composition-cards .student-card{border-radius:8px;font-weight:600}
+.doctoral-composition-cards.npp-doctoral-defenses .student-card-name{grid-template-rows:repeat(3,minmax(1.35em,auto)) auto auto;align-content:start}
+.npp-doctoral-defenses .student-card-text>button{justify-self:start;margin-top:5px;padding:4px 8px}
 .doctoral-composition-cards .student-icon{width:26px;height:26px;border-radius:6px}
 .doctoral-composition-cards .student-icon::before{width:6px;height:6px;top:5px;left:10px}
 .doctoral-composition-cards .student-icon::after{width:12px;height:8px;top:13px;left:7px}
@@ -1745,12 +1747,14 @@ function openDoctoralCouncilDetails(record){
  body.append(el("h3","Керівництво ради"),leadership,actions);
  $("councilDetails").showModal();
 }
+const doctoralExclusionsKey="nubip-doctoral-participation-exclusions-v1";
 function renderDoctoralMembership(panel,name,year){
  const key=councilNameKey(name);
  const lastDay=year+"-12-31",firstDay=year+"-01-01";
  const today=kyivCalendar.format(new Date());
  const cutoff=today<lastDay?today:lastDay;
  const list=el("ul");list.className="pilot-list";
+ const defenses=[];
  for(const record of doctoralCouncilRecords){
   const [number,order,start,end]=record;
   if(!order||!start||start>cutoff||(end&&end<firstDay))continue;
@@ -1761,8 +1765,45 @@ function renderDoctoralMembership(panel,name,year){
   const row=el("li");
   row.append(code,el("strong",councilLeadershipRoles[member[3]]??"Член ради"));
   list.append(row);
+  for(const candidate of new Set(doctoralCouncilDefenses[number]?.[year]??[])){
+   defenses.push({number,candidate,id:JSON.stringify([key,number,year,councilNameKey(candidate)])});
+  }
  }
  panel.append(list.childElementCount?list:el("p","Записів про членство в докторських радах за цей рік немає"));
+ if(!defenses.length)return;
+ const heading=el("h3","Здобувачі за "+year+" рік");
+ const note=el("p","Присутність НПП на окремих захистах потребує підтвердження");note.className="muted";
+ const message=el("p");message.setAttribute("role","status");
+ const cards=el("ul");cards.className="doctoral-composition-cards npp-doctoral-defenses";
+ function renderCards(){
+  cards.replaceChildren();
+  const excluded=new Set(cloudUser?readRecord(doctoralExclusionsKey)??[]:[]);
+  for(const {number,candidate,id} of defenses){
+   if(excluded.has(id))continue;
+   const card=doctoralPersonCard(candidate);
+   const details=card.querySelector(".student-card-text");
+   const council=el("span","Д 26.004."+number);council.className="muted";
+   details.append(council);
+   if(cloudUser&&cloudState){
+    const remove=button("Видалити",async()=>{
+     if(!cloudUser||!cloudState)return;
+     if(!confirm("Видалити "+displayPersonName(candidate)+" з картки цього НПП?"))return;
+     remove.disabled=true;
+     try {
+      const latest=readRecord(doctoralExclusionsKey)??[];
+      await writeRecord(doctoralExclusionsKey,[...new Set([...latest,id])]);
+      renderCards();
+     }catch(error){message.textContent=syncError(error);remove.disabled=false;}
+    });
+    remove.setAttribute("aria-label","Видалити з картки НПП: "+displayPersonName(candidate));
+    details.append(remove);
+   }
+   cards.append(card);
+  }
+  if(!cards.childElementCount)cards.append(el("li","Записів для відображення немає"));
+ }
+ renderCards();
+ panel.append(heading,note,message,cards);
 }
 function renderDoctoralCouncils(workspace){
  const today=kyivCalendar.format(new Date());
