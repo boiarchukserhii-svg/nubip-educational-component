@@ -149,6 +149,9 @@ details{margin-top:12px}
 .council-card .council-student{position:relative;z-index:1;text-decoration:underline}
 .council-card{margin:0;min-width:0}
 .council-card h3{margin:0 0 6px}
+.council-card .council-student{max-width:100%}
+.council-card .council-candidate-lines{grid-template-rows:repeat(3,minmax(1.35em,auto))}
+.council-card .council-candidate-lines>span{white-space:normal;overflow-wrap:anywhere}
 .council-card .candidate-name{margin:0;font-weight:650}
 .home-sections{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
 .home-column{display:grid;grid-template-rows:repeat(2,1fr);gap:12px;min-width:0}
@@ -1149,12 +1152,15 @@ function councilCard(defense,members,student){
  title.append(details);
  const candidateName=displayPersonName(defense.candidate_display||defense.candidate);
  const candidate=el("p");candidate.className="candidate-name";
+ const fullName=el("span");fullName.className="student-card-name council-candidate-lines";
+ const [surname,givenName,...patronymic]=candidateName.split(/\s+/);
+ fullName.append(el("span",surname),el("span",givenName||""),el("span",patronymic.join(" ")));
  if(student){
-  const link=button(candidateName,()=>{councilReturnFocus=link.id;openStudent(student);});link.className="council-student";
+  const link=button("",()=>{councilReturnFocus=link.id;openStudent(student);});link.className="council-student";
   link.id="council-student-"+defense.defense_id;
   link.setAttribute("aria-label","Відкрити навчальну картку: "+displayPersonName(student.name));
-  candidate.append(link);
- }else candidate.textContent=candidateName;
+  link.append(fullName);candidate.append(link);
+ }else candidate.append(fullName);
  card.append(title,candidate);
  return card;
 }
