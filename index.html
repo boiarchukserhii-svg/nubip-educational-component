@@ -146,6 +146,9 @@ details{margin-top:12px}
 .home-card{min-height:100px;text-align:left;border:1px solid #dce6f1;border-inline-start:3px solid #72a1d1;background:#fff;line-height:1.35;overflow-wrap:anywhere}
 .home-card:hover{background:#edf5ff;border-color:#72a1d1}
 @container (max-width:580px){.home-sections{grid-template-columns:1fr}.home-card{min-height:58px}}
+.council-directory-button{display:inline-block;padding:9px 13px;border-radius:8px;background:#195bb5;color:#fff;text-decoration:none;font-weight:650}
+.council-directory-button:hover{background:#15447f;color:#fff}
+.council-directory-button:focus-visible{outline:3px solid #719ee5;outline-offset:2px}
 </style></head><body>
 <section aria-label="Збереження даних" class="toolbar">
  <button id="cloudLogin" type="button" disabled>Увійти через Google</button>
@@ -1074,7 +1077,11 @@ function renderWorkspace(){
   const item=el("p");
   item.append(link);
   workspace.replaceChildren(...[item,archiveButton].filter(Boolean));
-  if(rosterCourse==="councils")renderCurrentCouncils(workspace);
+  if(rosterCourse==="councils"){
+   link.className="council-directory-button";
+   renderCurrentCouncils(workspace);
+   workspace.append(item);
+  }
   return;
  }
  const list=el("div");
