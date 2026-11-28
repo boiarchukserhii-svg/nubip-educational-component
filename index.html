@@ -1282,10 +1282,60 @@ function renderHome(workspace){
  }
  workspace.replaceChildren(grid);
 }
+const doctoralCouncilRecords=[
+ ["01","1693","2025-12-23","2028-12-23",["08.00.03 · Економіка й управління господарством","08.00.08 · Гроші, фінанси та кредит"],"КВАША Сергій Миколайович"],
+ ["02",null,null,null,["03.00.20 · Біотехнологія","03.00.16 · Екологія","06.01.11 · Фітопатологія"]],
+ ["03",null,null,null,["03.00.04 · Біохімія","03.00.13 · Фізіологія людини і тварин","16.00.01 · Діагностика й терапія тварин"]],
+ ["05","439","2026-03-11","2029-03-11",["06.02.02 · Годівля тварин і технологія кормів","06.02.04 · Технологія виробництва продукції тваринництва"],"СИЧОВ Михайло Юрійович"],
+ ["06",null,null,null,["05.05.05 · Піднімально-транспортні машини","05.05.11 · Механізація сільськогосподарського виробництва"]],
+ ["07",null,null,null,["05.09.03 · Електротехнічні комплекси й системи","05.13.07 · Автоматизація керування"]],
+ ["08","439","2026-03-11","2027-03-11",["03.00.01 · Радіобіологія","03.00.04 · Біохімія"],"КАЛАЧНЮК Лілія Григорівна"],
+ ["09","439","2026-03-11","2029-03-11",["06.03.01 · Лісові культури та фітомеліорація","06.03.02 · Лісовпорядкування й таксація","06.03.03 · Лісознавство й лісівництво"],"ВАСИЛИШИН Роман Дмитрович"],
+ ["10","439","2026-03-11","2029-03-11",["06.01.03 · Агроґрунтознавство й агрофізика","06.01.09 · Рослинництво"],"КАЛЕНСЬКА Світлана Михайлівна"],
+ ["11",null,null,null,["05.01.01 · Прикладна геометрія й інженерна графіка","05.23.01 · Будівельні конструкції, будівлі та споруди"]],
+ ["13","1693","2025-12-23","2028-12-23",["03.00.20 · Біотехнологія","05.18.12 · Обладнання та процеси харчових, мікробіологічних і фармацевтичних виробництв"],"БАЛЬ-ПРИЛИПКО Лариса Вацлавівна"],
+ ["14","439","2026-03-11","2029-03-11",["16.00.02 · Патологія, онкологія й морфологія тварин","16.00.03 · Ветеринарна мікробіологія та інфекційні хвороби","16.00.11 · Паразитологія"],"МАЛЮК Микола Олексійович"],
+ ["16","1693","2025-12-23","2028-12-23",["12.00.06 · Земельне, аграрне, екологічне та природоресурсне право","12.00.07 · Адміністративне, фінансове й інформаційне право"],"ЛАДИЧЕНКО Віктор Валерійович"],
+ ["17","717","2026-05-01","2029-05-01",["08.00.04 · Економіка та управління підприємствами","08.00.09 · Бухгалтерський облік, аналіз і аудит"],"ВДОВЕНКО Наталія Михайлівна"],
+ ["18",null,null,null,["13.00.02 · Методика навчання сільськогосподарських дисциплін","13.00.04 · Теорія і методика професійної освіти","13.00.07 · Теорія і методика виховання"]],
+ ["20","1693","2025-12-23","2028-12-23",["08.00.06 · Економіка природокористування й охорони довкілля"],"ЄВСЮКОВ Тарас Олексійович"]
+];
+function renderDoctoralCouncils(workspace){
+ const official=el("a",attestationLinks.doctoralCouncils.title);
+ official.href=attestationLinks.doctoralCouncils.url;official.target="_blank";official.rel="noopener";
+ const source=el("p");source.append(official);
+ const today=kyivCalendar.format(new Date());
+ const sections=[
+  ["Діючі ради",record=>record[2]&&record[2]<=today&&today<=record[3]],
+  ["На перереєстрації",record=>!record[1]],
+  ["Інші строки повноважень",record=>record[2]&&(today<record[2]||today>record[3])]
+ ];
+ workspace.replaceChildren(source);
+ for(const [label,filter] of sections){
+  const records=doctoralCouncilRecords.filter(filter);
+  if(!records.length)continue;
+  const grid=el("div");grid.className="council-cards";
+  for(const [number,order,start,end,specialties,chair] of records){
+   const card=el("article");card.className="workspace-card council-card";
+   const title=el("h3","Д 26.004."+number);
+   const list=el("ul");list.append(...specialties.map(specialty=>el("li",specialty)));
+   card.append(title,list);
+   if(order)card.append(el("p","Повноваження · "+dateLabel(start)+" – "+dateLabel(end)),el("p","Наказ МОН № "+order));
+   if(chair)card.append(el("p","Голова ради · "+chair));
+   const link=el("a",["02","11"].includes(number)?"Склад ради на сайті НУБіП":"Відомості про раду та її склад");
+   const path=["02","11"].includes(number)?"sklad-spetsializovanoyi-vchenoyi-rady-d-":"spetsializovana-vchena-rada-d-";
+   link.href="https://nubip.edu.ua/"+path+"26004"+number;
+   link.target="_blank";link.rel="noopener";card.append(link);
+   grid.append(card);
+  }
+  workspace.append(el("h3",label+" · "+records.length),grid);
+ }
+}
 function renderWorkspace(){
  const workspace=$("departmentWorkspace");
  if(rosterCourse==="home"){renderHome(workspace);return;}
  if(rosterCourse==="councilsArchive"){renderCouncilArchive(workspace);return;}
+ if(rosterCourse==="doctoralCouncils"){renderDoctoralCouncils(workspace);return;}
  if(rosterCourse==="doctoralCouncilsArchive"){
   workspace.replaceChildren(el("p","Реєстр архівних докторських рад ще не підключено"));
   return;
