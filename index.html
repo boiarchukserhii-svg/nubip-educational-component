@@ -154,6 +154,9 @@ details{margin-top:12px}
 .council-card .council-open.council-highlight{background:#eee3fa;color:#59367c;border:1px solid #ad83c7;border-radius:8px;padding:4px 10px}
 .council-card:hover .council-open.council-highlight,.council-card .council-highlight:focus-visible{background:#e4d2f5}
 #supervisorPilot{width:min(800px,calc(100% - 24px));max-width:none}
+#supervisorPilot[open]{display:flex;flex-direction:column;height:min(520px,calc(100dvh - 32px));box-sizing:border-box;overflow:hidden}
+#supervisorPilot .dialog-head,#pilotTabs{flex:none}
+#pilotContent{flex:1;min-height:0;overflow:auto;overscroll-behavior:contain}
 .pilot-heading{display:flex;align-items:center;gap:12px}.pilot-heading h2{margin:0}
 #pilotTabs{display:flex;flex-wrap:wrap;gap:6px;margin-block:14px}
 #pilotTabs button[aria-pressed=true]{background:#dcecff;color:#15447f}
