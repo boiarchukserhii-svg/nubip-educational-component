@@ -852,11 +852,11 @@ function openSupervisorProfile(name,members,allMembers){
  $("pilotCount").textContent="Аспіранти · "+members.length;
  const content=$("pilotContent");
  const sections=[
-  ["Аспіранти","Аспіранти"],
+  ["Аспіранти і докторанти","Аспіранти і докторанти"],
   ["Разові ради","Участь у разових спеціалізованих вчених радах"],
   ["Докторські ради","Участь у докторських спеціалізованих вчених радах"],
   ["Експертизи","Участь в експертизах дисертацій"],
-  ["Захисти аспірантів","Захисти аспірантів наукового керівника"],
+  ["Захисти аспірантів і докторантів","Захисти аспірантів і докторантів"],
   ["Архів","Архів"]
  ];
  const tabs=sections.map(([label],index)=>button(label,()=>select(index),false));
@@ -880,11 +880,13 @@ function openSupervisorProfile(name,members,allMembers){
     if(student.program)details.append(el("div",student.program));
     row.append(status,details);list.append(row);
    }
-   panel.append(list);
+   panel.append(el("h4","Аспіранти"),list,el("h4","Докторанти"),el("p","Реєстр докторантів ще не підключено"));
   }else if(index===1||index===4||archived){
    const councils=el("div");
    if(archived)councils.append(el("h4",sections[1][1]));
+   if(index===4)councils.append(el("h4","Аспіранти"));
    const status=el("p","Завантаження реєстру…");councils.append(status);panel.append(councils);
+   if(index===4)panel.append(el("h4","Докторанти"),el("p","Реєстр захистів докторантів ще не підключено"));
    if(archived)panel.append(el("h4",sections[2][1]),el("p","Реєстр участі ще не підключено"),el("h4",sections[3][1]),el("p","Реєстр експертиз ще не підключено"));
    loadCouncilRegistry(year).then(registry=>{
     if(!registry){status.textContent="Реєстр за "+year+" рік ще не підключено";return;}
@@ -919,7 +921,7 @@ function openSupervisorProfile(name,members,allMembers){
     const entries=index===4?defenses:participation;
     if(entries.length)status.replaceWith(rows(entries));
     else status.textContent=index===4?"Записів про захисти аспірантів у реєстрі немає":"Записів про участь у реєстрі немає";
-    if(archived)councils.append(el("h4",sections[4][1]),defenses.length?rows(defenses):el("p","Записів про захисти аспірантів у реєстрі немає"));
+    if(archived)councils.append(el("h4","Захисти аспірантів"),defenses.length?rows(defenses):el("p","Записів про захисти аспірантів у реєстрі немає"));
    }).catch(()=>{status.textContent="Не вдалося завантажити реєстр разових рад";});
   }else panel.append(el("p",index===2?"Реєстр участі ще не підключено":"Реєстр експертиз ще не підключено"));
  }
