@@ -2193,18 +2193,18 @@ function openDoctoralCouncilDefenses(number){
  const body=$("doctoralCouncilDefensesBody");
  body.replaceChildren(el("p","Д 26.004."+number));
  const records=doctoralCouncilDefenses[number];
- const years=[...new Set([...Object.keys(records||{}),...doctoralDefenseAnnouncements2026.filter(([c,,,degree])=>c===number&&/^доктор /i.test(degree)).map(([,date])=>date.slice(0,4))])].sort((a,b)=>b-a);
+ const years=[...new Set([...Object.keys(records||{}),...doctoralDefenseAnnouncements2026.filter(([c,,,degree])=>c===number&&/^(?:доктор|кандидат) /i.test(degree)).map(([,date])=>date.slice(0,4))])].sort((a,b)=>b-a);
  if(!years.length)body.append(el("p",records?"У переліку ради поки немає записів":"Дані про захисти цієї ради поки не завантажено"));
  for(const year of years){
   const list=el("ul");list.className="doctoral-composition-cards";
   const names=new Map((records?.[year]??[]).map(name=>[councilNameKey(name),name]));
   for(const [c,date,name,degree] of doctoralDefenseAnnouncements2026){
-   if(c===number&&date.startsWith(year+"-")&&/^доктор /i.test(degree))names.set(councilNameKey(name),name);
+   if(c===number&&date.startsWith(year+"-")&&/^(?:доктор|кандидат) /i.test(degree))names.set(councilNameKey(name),name);
   }
   for(const name of names.values()){
    const card=doctoralPersonCard(name);
    const announcement=doctoralDefenseAnnouncements2026.find(([c,date,candidate,degree])=>
-    c===number&&date.startsWith(year+"-")&&councilNameKey(candidate)===councilNameKey(name)&&/^доктор /i.test(degree));
+    c===number&&date.startsWith(year+"-")&&councilNameKey(candidate)===councilNameKey(name)&&/^(?:доктор|кандидат) /i.test(degree));
    if(announcement){
     const details=button("Захист дисертації",()=>openRatingDoctoralDefense(number,year,name));
     details.setAttribute("aria-haspopup","dialog");
