@@ -2205,7 +2205,7 @@ function openDoctoralCouncilDefenses(number){
    const card=doctoralPersonCard(name);
    const announcement=doctoralDefenseAnnouncements2026.find(([c,date,candidate,degree])=>
     c===number&&date.startsWith(year+"-")&&councilNameKey(candidate)===councilNameKey(name)&&/^(?:доктор|кандидат) /i.test(degree));
-   if(announcement){
+   if(year==="2026"||announcement){
     const details=button("Захист дисертації",()=>openRatingDoctoralDefense(number,year,name));
     details.setAttribute("aria-haspopup","dialog");
     details.setAttribute("aria-label","Захист дисертації · "+displayPersonName(name));
