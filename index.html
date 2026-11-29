@@ -263,6 +263,13 @@ button.pilot-status:hover{background:#dcecff;color:#15447f}
  .site-footer #cloudLogout{width:100%;margin-inline-start:0}
 }
 #cloudPanel:not(:has(button:not([hidden]),#cloudStatus:not(:empty))){display:none}
+.supervisor-mobile-given-names{display:none}
+@media(max-width:850px){
+ .active-supervisor-cards .student-card-name{grid-template-rows:repeat(2,1.35em)}
+ .active-supervisor-cards .student-card-name>span:nth-child(2),
+ .active-supervisor-cards .student-card-name>span:nth-child(3){display:none}
+ .active-supervisor-cards .supervisor-mobile-given-names{display:block}
+}
 </style></head><body>
 <section id="cloudPanel" aria-label="Збереження даних" class="toolbar">
  <button id="cloudLogin" type="button" disabled>Увійти через Google</button>
@@ -1179,7 +1186,7 @@ function supervisorGroups(nameKey){
 }
 function renderSupervisors(list,query,archive){
  const groups=supervisorGroups(normalizeTitle),cards=el("div");
- cards.className="student-cards supervisor-cards";
+ cards.className=archive?"student-cards supervisor-cards":"student-cards supervisor-cards active-supervisor-cards";
  for(const {name,students:allMembers} of [...groups.values()].sort((a,b)=>rosterCollator.compare(a.name,b.name))){
   const members=allMembers.filter(student=>isArchived(registryStudents.get(student.id)??student)===archive);
   const matches=normalizeTitle(name).includes(query)?members:members.filter(student=>normalizeTitle(student.name).includes(query));
@@ -1189,6 +1196,13 @@ function renderSupervisors(list,query,archive){
    else openActiveSupervisor(name,members,allMembers);
   });
   card.setAttribute("aria-haspopup","dialog");
+  if(!archive){
+   const fullName=card.querySelector(".student-card-name");
+   const [,givenName,patronymic]=fullName.children;
+   const mobileName=el("span",[givenName.textContent,patronymic.textContent].filter(Boolean).join(" "));
+   mobileName.className="supervisor-mobile-given-names";
+   fullName.append(mobileName);
+  }
   cards.append(card);
  }
  list.append(cards.childElementCount?cards:el("p","Наукових керівників за цими умовами не знайдено"));
