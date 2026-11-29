@@ -294,7 +294,7 @@ button.pilot-status:hover{background:#dcecff;color:#15447f}
 @container (max-width:420px){.accreditation-cards{grid-template-columns:minmax(0,1fr)}}
 .accreditation-tile{display:grid;grid-template-rows:1fr auto;justify-items:start;border-radius:8px}
 .accreditation-heading{display:grid;grid-template-columns:minmax(44px,1fr) minmax(0,6fr) minmax(44px,1fr);align-items:start;gap:6px;width:100%}
-.accreditation-heading strong{grid-column:2;margin-block-start:1lh;text-align:center;overflow-wrap:anywhere}
+.accreditation-heading strong{grid-column:2;margin-block-start:2lh;text-align:center;overflow-wrap:anywhere}
 .accreditation-heading .accreditation-code{justify-self:start}
 .accreditation-heading-lines strong{grid-column:1/-1;margin-block-start:0}
 .accreditation-heading-lines strong span{display:block}
@@ -2797,6 +2797,10 @@ function openAccreditationProjectGroup(program){
  dialog.showModal();
 }
 const accreditationTitleLines=new Map([
+ ["Професійна освіта",["Професійна","освіта"]],
+ ["Галузеве машинобудування",["Галузеве","машинобудування"]],
+ ["Лісове господарство",["Лісове","господарство"]],
+ ["Садово-паркове господарство",["Садово-паркове","господарство"]],
  ["Освітні, педагогічні науки",["Освітні,","педагогічні науки"]],
  ["Економіка підприємств та галузей національного господарства",["Економіка підприємств","та галузей національного господарства"]],
  ["Облік і оподаткування",["Облік","і оподаткування"]],
