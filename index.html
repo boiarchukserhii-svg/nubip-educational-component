@@ -111,6 +111,9 @@ input,select{min-width:0;width:100%;padding:8px;border:1px solid #cbd9e9;border-
 }
 .doctoral-composition-cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,195px),1fr));gap:8px;list-style:none;margin:12px 0;padding:0}
 .doctoral-composition-cards .student-card{border-radius:8px;font-weight:600}
+.doctoral-composition-cards .doctoral-defense-card{display:grid;grid-template-columns:auto minmax(0,1fr);align-content:start}
+.doctoral-defense-card>button{grid-column:1/-1;justify-self:start;padding:4px 8px;text-align:left;white-space:normal}
+
 .doctoral-composition-cards.npp-doctoral-defenses .student-card-name{grid-template-rows:repeat(3,minmax(1.35em,auto)) auto;align-content:start}
 .npp-doctoral-defenses .student-card-text>button{justify-self:start;margin-top:5px;padding:4px 8px}
 .doctoral-composition-cards .student-icon{width:26px;height:26px;border-radius:6px}
@@ -2206,6 +2209,7 @@ function openDoctoralCouncilDefenses(number){
     const details=button("Захист дисертації",()=>openRatingDoctoralDefense(number,year,name));
     details.setAttribute("aria-haspopup","dialog");
     details.setAttribute("aria-label","Захист дисертації · "+displayPersonName(name));
+    card.classList.add("doctoral-defense-card");
     card.append(details);
    }
    list.append(card);
