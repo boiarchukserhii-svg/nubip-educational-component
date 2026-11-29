@@ -2895,19 +2895,6 @@ function renderAccreditation(workspace){
  workspace.replaceChildren(cards);
 }
 const doctoralRosterKey="nubip-doctoral-roster-v1";
-const doctoralRosterFields=["id","personId","name","status","statusSince","start","end","department","specialty","funding","form"];
-function readDoctoralImport(fileText){
- const rows=JSON.parse(fileText);
- if(!Array.isArray(rows)||!rows.length)throw Error("Оберіть підготовлений JSON-файл докторантів");
- const ids=new Set();
- return rows.map(row=>{
-  if(!row||!doctoralRosterFields.every(key=>typeof row[key]==="string")||!/^\d+$/.test(row.id)||!row.name.trim()||ids.has(row.id)){
-   throw Error("У файлі є неповні картки або повторюються ID");
-  }
-  ids.add(row.id);
-  return Object.fromEntries(doctoralRosterFields.map(key=>[key,row[key]]));
- });
-}
 function openDoctoralStudent(card){
  const dialog=$("doctoralStudentDetails"),body=$("doctoralStudentDetailsBody");
  $("doctoralStudentDetailsTitle").textContent=displayPersonName(card.name);
@@ -2942,29 +2929,6 @@ function renderDoctoralStudents(workspace,section){
  const roster=cloudUser?(readRecord(doctoralRosterKey)??[]):[];
  const archive=section==="doctoralStudentsArchive";
  const active=roster.filter(card=>!["Завершено навчання","Відраховано із ЗО"].includes(card.status));
- const toolbar=el("div");toolbar.className="toolbar";
- for(const key of ["doctoralStudents","doctoralYear1","doctoralYear2","doctoralStudentsArchive"]){
-  if(key!==section)toolbar.append(button(key==="doctoralStudents"?"Усі докторанти":workspaceNames[key],()=>openRosterSection(key)));
- }
- const status=el("p");status.setAttribute("role","status");
- if(section==="doctoralStudents"&&cloudUser&&cloudState){
-  const input=el("input");input.type="file";input.accept=".json,application/json";input.hidden=true;
-  const importButton=button("Імпортувати докторантів",()=>input.click());
-  input.onchange=async()=>{
-   const file=input.files[0];
-   if(!file)return;
-   importButton.disabled=true;
-   try{
-    const incoming=readDoctoralImport(await file.text());
-    const latest=new Map((readRecord(doctoralRosterKey)??[]).map(card=>[card.id,card]));
-    for(const card of incoming)latest.set(card.id,{...card,year:latest.get(card.id)?.year??null});
-    await writeRecord(doctoralRosterKey,[...latest.values()]);
-    renderDoctoralStudents(workspace,section);
-   }catch(error){status.textContent=syncError(error);}
-   finally{input.value="";importButton.disabled=false;}
-  };
-  toolbar.append(importButton,input);
- }
  const year=section==="doctoralYear1"?1:section==="doctoralYear2"?2:null;
  const directory=el("div");directory.className="directory-course";
  const label=el("label","Пошук за ПІБ"),search=el("input");search.type="search";label.append(search);
@@ -2972,14 +2936,15 @@ function renderDoctoralStudents(workspace,section){
   .sort((a,b)=>rosterCollator.compare(a.name,b.name));
  function update(){
   const query=searchableName(search.value.trim());
-  const groups=new Map();
-  for(const student of source){
-   if(!searchableName(student.name).includes(query))continue;
-   const specialty=student.specialty||"Спеціальність не зазначено";
-   if(!groups.has(specialty))groups.set(specialty,[]);
-   groups.get(specialty).push(student);
-  }
-  directory.replaceChildren(...[...groups].sort(([a],[b])=>rosterCollator.compare(a,b)).map(([specialty,students])=>{
+  const matches=source.filter(student=>searchableName(student.name).includes(query));
+  function specialtyGroups(students){
+   const groups=new Map();
+   for(const student of students){
+    const specialty=student.specialty||"Спеціальність не зазначено";
+    if(!groups.has(specialty))groups.set(specialty,[]);
+    groups.get(specialty).push(student);
+   }
+   return [...groups].sort(([a],[b])=>rosterCollator.compare(a,b)).map(([specialty,students])=>{
    const group=el("div");group.className="directory-specialty";
    const block=el("div");block.className="directory-program";
    const cards=el("div");cards.className="student-cards";
@@ -2992,11 +2957,22 @@ function renderDoctoralStudents(workspace,section){
    block.append(cards);
    group.append(el("h3",specialty),block);
    return group;
-  }));
-  if(!groups.size)directory.append(el("p",year&&!source.length?"На цей рік навчання картки ще не призначено":"За цими умовами докторантів не знайдено"));
+   });
+  }
+  if(section==="doctoralStudents"){
+   const years=[[1,"1 рік навчання"],[2,"2 рік навчання"],[null,"Рік навчання не зазначено"]];
+   directory.replaceChildren(...years.flatMap(([number,title])=>{
+    const students=matches.filter(student=>(student.year??null)===number);
+    if(!students.length)return [];
+    const part=el("section");part.className="directory-course";
+    part.append(el("h3",title),...specialtyGroups(students));
+    return [part];
+   }));
+  }else directory.replaceChildren(...specialtyGroups(matches));
+  if(!matches.length)directory.append(el("p",year&&!source.length?"На цей рік навчання картки ще не призначено":"За цими умовами докторантів не знайдено"));
  }
  search.oninput=update;
- workspace.replaceChildren(toolbar,label,status,directory);
+ workspace.replaceChildren(label,directory);
  update();
 }
 function renderWorkspace(){
