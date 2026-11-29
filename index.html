@@ -173,10 +173,9 @@ details{margin-top:12px}
 @media(min-width:851px){
  .home-sections{grid-auto-flow:column;grid-template-rows:repeat(3,1fr)}
  .home-card.home-rating{grid-row:3}
- .home-sections .home-card{position:relative;min-height:106px;padding:28px 8px 7px;gap:0;font-size:17px}
+ .home-sections .home-card{position:relative;min-height:106px;padding:8px;gap:0;font-size:17px}
  .home-card .home-icon{position:absolute;inset-block-start:5px;inset-inline-start:6px;width:36px;height:27px}
  .home-card .home-caption{max-width:100%;line-height:1.2}
- .home-card.home-student-tile{padding-block:10px 16px}
 }
 .home-card{min-height:100px;text-align:left;border:1px solid #dce6f1;border-inline-start:3px solid #72a1d1;background:#fff;line-height:1.35;overflow-wrap:anywhere}
 .home-card:hover{background:#edf5ff;border-color:#72a1d1}
@@ -1545,7 +1544,9 @@ function homeCaption(section,label){
   ratingIndicators:["Показники","рейтингу"]
  }[section];
  const desktop=el("span");desktop.className="home-caption-desktop";
- if(["supervisors","expertise","councils","accreditation"].includes(section)){
+ if(section==="academicStaff"){
+  desktop.append(...["Науково-","педагогічні","працівники"].map(line=>el("span",line)));
+ }else if(["supervisors","expertise","councils","accreditation"].includes(section)){
   desktop.append(...mobileLines.map(line=>el("span",line)));
  }else if(section==="doctoralCouncils"){
   desktop.append(el("span",label.slice(0,-" вчені ради".length)),el("span","вчені ради"));
