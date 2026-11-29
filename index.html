@@ -1220,12 +1220,15 @@ $("supervisorOpenProfile").onclick=()=>{
  if(!student)return;
  selectStudent(student);render();$("name").focus();
 };
+function supervisorNames(card){
+ return String(card.supervisor??"").split(/[;\n]+/).map(name=>name.replace(/\s+/g," ").trim()).filter(Boolean);
+}
 function supervisorGroups(nameKey){
  const groups=new Map();
  for(const student of students){
   const card=registryStudents.get(student.id)??student;
   const seen=new Set();
-  for(const name of String(card.supervisor??"").split(/[;\n]+/).map(name=>name.replace(/\s+/g," ").trim()).filter(Boolean)){
+  for(const name of supervisorNames(card)){
    const key=nameKey(name);
    if(seen.has(key))continue;
    seen.add(key);
@@ -2248,7 +2251,7 @@ function renderDoctoralCouncils(workspace){
  workspace.replaceChildren(grid);
 }
 const ratingCriteria=[
- [18,"Керівництво здобувачами освіти ОС «Доктор філософії»",[["Керівництво за умови виконання аспірантом індивідуального плану","50 год"],["Додатково за кожного аспіранта-іноземця","50 год"]]],
+ [18,"Керівництво здобувачами освіти ОС «Доктор філософії»",[["Керівництво за умови виконання аспірантом індивідуального плану","50 год"],["Подвійне керівництво за умови виконання індивідуального плану","25 год кожному керівнику"],["Додатково за кожного аспіранта-іноземця","50 год"]]],
  [19,"Наукове консультування докторантів (2 роки)",[["За умови виконання докторантом індивідуального плану","75 год щороку на докторанта"]]],
  [24,"Захист дисертації за фактом",[["Докторська дисертація","400 год"],["Дисертація доктора філософії (PhD)","300 год"]]],
  [25,"Керівництво (консультування) дисертацією, виконаною у НУБіП України, у разі її захисту у спеціалізованій вченій раді",[["Докторська дисертація","300 год"],["Дисертація доктора філософії (PhD)","150 год"]]],
@@ -2398,10 +2401,11 @@ function staffRatingRecords(staff,year,registry,today,approvals,excluded,experti
     defense.date?.startsWith(year+"-")&&defense.date<=today);
    const supervisionId=JSON.stringify([year,key,18,student.id]);
    const activeThisYear=year===Number(today.slice(0,4))&&!isArchived(card);
+   const supervisorCount=new Set(supervisorNames(card).map(councilNameKey)).size;
    if(activeThisYear||defenses.length||approvals[supervisionId]===true){
     records.set(supervisionId,{
      label:"П. 18 · "+studentName+" · виконання індивідуального плану",
-     point:18,studentName,action:"Аспірант",open:()=>showSupervisorStudent(student),hours:50,condition:"Аспірант виконав індивідуальний план"
+     point:18,studentName,action:"Аспірант",open:()=>showSupervisorStudent(student),hours:supervisorCount===2?25:50,condition:"Аспірант виконав індивідуальний план"
     });
    }
    for(const defense of defenses){
