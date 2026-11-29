@@ -76,7 +76,10 @@ section,aside{min-width:0;background:white;border:1px solid #dce6f1;border-radiu
 .card-navigation{margin-bottom:12px}
 .card-navigation:not(:has(>button:not([hidden]))){display:none}
 .dialog-navigation{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:6px}
-.dialog-navigation button{white-space:nowrap}
+:is(.dialog-navigation,.card-navigation):has(> button:not([hidden]) ~ button:not([hidden])){
+ display:inline-grid;grid-template-columns:repeat(2,minmax(0,1fr));width:fit-content;max-width:100%;min-width:0;align-items:stretch
+}
+:is(.dialog-navigation,.card-navigation)>button{min-width:0;min-height:44px;white-space:normal;overflow-wrap:anywhere;text-align:center}
 .profile-fields{display:grid;grid-template-columns:max-content 1fr;gap:6px 12px;margin:12px 0 16px}
 .profile-fields dt{font-weight:650}
 .profile-fields dd{margin:0;overflow-wrap:anywhere}
