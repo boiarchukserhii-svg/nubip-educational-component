@@ -292,8 +292,9 @@ button.pilot-status:hover{background:#dcecff;color:#15447f}
 
 .accreditation-cards{grid-auto-rows:1fr}
 .accreditation-tile{display:grid;grid-template-rows:1fr auto;justify-items:start;border-radius:8px}
-.accreditation-heading{display:grid;grid-template-columns:auto minmax(0,1fr);align-items:start;gap:8px;width:100%}
-.accreditation-heading strong{text-align:center;overflow-wrap:anywhere}
+.accreditation-heading{display:grid;grid-template-columns:minmax(44px,1fr) minmax(0,6fr) minmax(44px,1fr);align-items:start;gap:6px;width:100%}
+.accreditation-heading strong{grid-column:2;text-align:center;overflow-wrap:anywhere}
+.accreditation-heading .accreditation-code{justify-self:start}
 .accreditation-code{background:#dcecff;color:#15447f;border:1px solid #a9c9e8;border-radius:8px;padding:4px 10px;font-size:.875rem;font-weight:650}
 .accreditation-tile .accreditation-status{justify-self:end;align-self:end;white-space:normal;text-align:center}
 .accreditation-tile .accreditation-status:hover{background:#e5d4f6}
