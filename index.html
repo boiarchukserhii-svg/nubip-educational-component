@@ -286,6 +286,7 @@ button.pilot-status:hover{background:#dcecff;color:#15447f}
 .accreditation-resource{text-decoration:none}
 .rating-criterion .profile-fields{margin-block:10px 0}
 .rating-criterion .profile-fields dd{font-weight:650}
+.rating-point{flex:none;padding:4px 8px;border-radius:6px;background:#e9f1fc;color:#15447f;font-weight:650;white-space:nowrap}
 </style></head><body>
 <section id="cloudPanel" aria-label="Збереження даних" class="toolbar">
  <button id="cloudLogin" type="button" disabled>Увійти через Google</button>
@@ -2261,7 +2262,7 @@ function renderRatingIndicators(workspace){
    if(!isArchived(card)){
     records.set(JSON.stringify([year,key,18,student.id]),{
      label:"П. 18 · "+studentName+" · виконання індивідуального плану",
-     hours:50,condition:"Аспірант виконав індивідуальний план"
+     point:18,studentName,hours:50,condition:"Аспірант виконав індивідуальний план"
     });
    }
    if(registry){
@@ -2269,7 +2270,7 @@ function renderRatingIndicators(workspace){
      if(!defense.date?.startsWith(year+"-")||defense.date>today)continue;
      records.set(JSON.stringify([year,key,25,defense.defense_id]),{
       label:"П. 25 · "+defense.council+" · "+studentName,
-      hours:150,condition:"Дисертацію виконано в НУБіП, захист відбувся, керівництво підтверджено"
+      point:25,studentName,hours:150,condition:"Дисертацію виконано в НУБіП, захист відбувся, керівництво підтверджено"
      });
     }
    }
@@ -2286,7 +2287,7 @@ function renderRatingIndicators(workspace){
     if(excluded.has(id))continue;
     records.set(JSON.stringify([year,key,32,id]),{
      label:"П. 32 · Д 26.004."+number+" · "+displayPersonName(candidate),
-     hours:role===3?10:50,
+     point:32,studentName:displayPersonName(candidate),hours:role===3?10:50,
      condition:(councilLeadershipRoles[role]??"Член ради")+" · підтвердження участі в захисті"
     });
    }
@@ -2296,13 +2297,16 @@ function renderRatingIndicators(workspace){
   pending.className=approved.className="pilot-list";
   const message=el("p");message.setAttribute("role","status");
   let approvedHours=0;
-  for(const [id,{label,hours,condition}] of records){
+  for(const [id,{label,hours,condition,point,studentName}] of records){
    const row=el("li"),description=el("div");
-   description.append(el("strong",label),el("div",condition));
-   row.append(description,el("strong",hours+" год"));
    if(approvals[id]===true){
+    const code=el("span","П. "+point);code.className="rating-point";
+    description.append(el("strong",studentName));
+    row.append(code,description,el("strong",hours+" год"));
     approvedHours+=hours;approved.append(row);continue;
    }
+   description.append(el("strong",label),el("div",condition));
+   row.append(description,el("strong",hours+" год"));
    if(cloudUser&&cloudState){
     const approve=button("Затвердити",async()=>{
      if(!cloudUser||!cloudState)return;
@@ -2320,7 +2324,7 @@ function renderRatingIndicators(workspace){
    }
    pending.append(row);
   }
-  if(approved.childElementCount)breakdown.append(el("h3","Затверджено · "+approvedHours+" год"),approved);
+  if(approved.childElementCount)breakdown.append(approved);
   if(pending.childElementCount)breakdown.append(el("h3","Потребує перевірки"),pending,message);
   return approvedHours;
  };
