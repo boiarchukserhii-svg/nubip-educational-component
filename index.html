@@ -1027,7 +1027,7 @@ function openSupervisorProfile(name,members,allMembers){
   ["Захисти аспірантів","і докторантів"],
   ["Архів"]
  ];
- const ownDefenses=staffOwnDefenses(name);
+ const ownDefenses=staffOwnDefenses(name).filter(defense=>Number(defense.year)===currentYear);
  const studentTypes=["Аспіранти","Докторанти"];
  const councilTypes=["Разові ради","Докторські ради"];
  const archivedTypes=["Аспіранти","Спеціалізовані вчені ради","Експертиза дисертацій","Захисти"];
