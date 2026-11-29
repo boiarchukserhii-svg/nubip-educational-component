@@ -2805,7 +2805,8 @@ function renderAccreditation(workspace){
   details.setAttribute("aria-label",status+" · "+program.name);
   const heading=el("div");heading.className="accreditation-heading";
   const code=el("span",program.code);code.className="accreditation-code";
-  heading.append(code,el("strong",program.name));
+  const title=program.name.replace(/(^|[\s(«])((?:і|й|та|або|чи|але|проте|зате|однак|щоб|що|як|якщо|бо|коли|ніби|мов|немов|ні|ані))\s+(?=\S)/giu,"$1$2\u00a0");
+  heading.append(code,el("strong",title));
   tile.append(heading,details);
   cards.append(tile);
  }
