@@ -247,8 +247,9 @@ button.pilot-status:hover{background:#dcecff;color:#15447f}
  .staff-card-with-defense .student-card{padding-inline-end:55px}
 }
 .site-footer #cloudLogout{margin-inline-start:12px;vertical-align:middle}
+#cloudPanel:not(:has(button:not([hidden]),#cloudStatus:not(:empty))){display:none}
 </style></head><body>
-<section aria-label="Збереження даних" class="toolbar">
+<section id="cloudPanel" aria-label="Збереження даних" class="toolbar">
  <button id="cloudLogin" type="button" disabled>Увійти через Google</button>
  <button id="cloudImport" type="button" hidden>Перенести дані з цього браузера</button>
  <button id="installEducation" type="button" hidden>Встановити застосунок</button>
