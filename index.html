@@ -2479,8 +2479,15 @@ function staffRatingRecords(staff,year,registry,today,approvals,excluded,experti
   });
  }
  for(const program of accreditationPrograms){
-  if(program.accreditationYear!==year||councilNameKey(program.guarantor)!==key)continue;
+  if(councilNameKey(program.guarantor)!==key)continue;
   const programName="ОНП «"+program.name+"»";
+  if(program.projectGroupYears?.includes(year)){
+   records.set(JSON.stringify([year,key,60,program.programId]),{
+    point:60,studentName:programName,action:"Гарант",
+    open:()=>openAccreditationProgram(program),hours:125,automaticallyCredited:true
+   });
+  }
+  if(program.accreditationYear!==year)continue;
   records.set(JSON.stringify([year,key,86,program.programId]),{
    point:86,studentName:programName,label:"П. 86 · "+programName,action:"Гарант",
    open:()=>openAccreditationProgram(program),hours:200,
@@ -2529,7 +2536,7 @@ function renderRatingIndicators(workspace){
   const profiles=directory.map(staff=>{
    const records=staffRatingRecords(staff,year,registry,today,approvals,excluded,expertise);
    const once=ratingOnceEntries(registry,staff,year,today);
-   const total=once.length*32+[...records].reduce((sum,[id,record])=>sum+(approvals[id]===true?record.hours:0),0);
+   const total=once.length*32+[...records].reduce((sum,[id,record])=>sum+((record.automaticallyCredited||approvals[id]===true)?record.hours:0),0);
    return {staff,records,once,total};
   });
   const selected=profiles.find(profile=>councilNameKey(profile.staff.name)===ratingStaffKey);
@@ -2555,16 +2562,17 @@ function renderRatingIndicators(workspace){
    [25,{title:"Керівництво захищеними здобувачами",rows:[],hours:0}],
    [31,{title:"Експертиза дисертацій",rows:[],hours:0}],
    [32,{title:"Робота у спеціалізованих вчених радах",rows:[],hours:onceHours}],
+   [60,{title:"Робота у проєктних групах з розроблення ОНП",rows:[],hours:0}],
    [86,{title:"Акредитація ОНП",rows:[],hours:0}]]);
   const message=el("p");message.setAttribute("role","status");
-  for(const [id,{label,hours,condition,point,studentName,action,open,defense}] of records){
+  for(const [id,{label,hours,condition,point,studentName,action,open,defense,automaticallyCredited}] of records){
    const group=groups.get(point);
    const row=el("li"),description=el("div");
    const link=button(action,open??(()=>openDissertationExpertise(defense,year,directory)));link.className="pilot-code";link.setAttribute("aria-haspopup","dialog");
-   description.append(point===86?el("strong",studentName):ratingActivityName(studentName));
+   description.append((point===60||point===86)?el("strong",studentName):ratingActivityName(studentName));
    const value=el("strong",hours+" год");value.className="rating-hours";
    row.append(link,description,value);
-   if(approvals[id]===true){
+   if(automaticallyCredited||approvals[id]===true){
     group.hours+=hours;
    }else{
     description.append(el("div","Потребує перевірки"));
@@ -2644,6 +2652,7 @@ const accreditationPrograms=[
   status:"Акредитовано",
   programId:"48374",
   guarantor:"Полунін Олексій Васильович",
+  projectGroupYears:[2026],
   accreditationYear:2026,
   validUntil:"2031-07-01",
   projectGroup:[]
