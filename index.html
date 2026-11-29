@@ -169,11 +169,9 @@ details{margin-top:12px}
 .council-card .council-candidate-lines{grid-template-rows:repeat(3,minmax(1.35em,auto))}
 .council-card .council-candidate-lines>span{white-space:normal;overflow-wrap:anywhere}
 .council-card .candidate-name{margin:0;font-weight:650}
-.home-sections{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
-.home-column{display:grid;grid-template-rows:repeat(2,1fr);gap:12px;min-width:0}
+.home-sections{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
 .home-card{min-height:100px;text-align:left;border:1px solid #dce6f1;border-inline-start:3px solid #72a1d1;background:#fff;line-height:1.35;overflow-wrap:anywhere}
 .home-card:hover{background:#edf5ff;border-color:#72a1d1}
-@container (max-width:580px){.home-sections{grid-template-columns:1fr}.home-card{min-height:58px}}
 .home-card{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:5px;text-align:center}
 .home-icon{width:64px;height:48px;flex:none}
 .home-caption span{display:block}
@@ -182,10 +180,8 @@ details{margin-top:12px}
  .home-caption:has(.home-caption-mobile) .home-caption-desktop{display:none}
  .home-caption .home-caption-mobile{display:block}
 }
-.home-extra{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin-top:12px}
-.home-extra .home-card{background:#f2eafa;border-color:#d9c5eb;border-inline-start-color:#ad83c7}
-.home-extra .home-card:hover{background:#ebdef7;border-color:#ad83c7}
-@container (max-width:420px){.home-extra{grid-template-columns:1fr}}
+.home-card.home-rating{grid-column:1/-1;background:#f2eafa;border-color:#d9c5eb;border-inline-start-color:#ad83c7}
+.home-card.home-rating:hover{background:#ebdef7;border-color:#ad83c7}
 .council-card .council-open.council-highlight{font-size:.875rem;background:#eee3fa;color:#59367c;border:1px solid #ad83c7;border-radius:8px;padding:4px 10px}
 .council-card:hover .council-open.council-highlight,.council-card .council-highlight:focus-visible{background:#e4d2f5}
 #supervisorProfile{width:min(800px,calc(100% - 24px));max-width:none}
@@ -239,8 +235,6 @@ button.pilot-status:hover{background:#dcecff;color:#15447f}
  .course-nav{padding:8px 4px 4px}
  .course-nav :is(button,select),.directory-tools button,.card-navigation button{min-height:44px}
  .home-sections{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
- .home-column{display:contents}
- .home-extra{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-top:8px}
  .home-card{min-height:88px;padding:7px 5px}
  .home-icon{width:48px;height:36px}
  input,select,textarea{font-size:16px}
@@ -544,6 +538,7 @@ const workspaceNames={
  plans:"Навчальні плани ОНП",
  academicStaff:"Науково-педагогічні працівники",
  ratingIndicators:"Показники рейтингу",
+ accreditation:"Акредитація освітньо-наукових програм",
  supervisors:"Наукові керівники аспірантів",
  expertise:"Експертиза дисертацій",
  councils:"Разові спеціалізовані вчені ради",
@@ -554,6 +549,7 @@ const workspaceNames={
 };
 const councilDirectory="https://boiarchukserhii-svg.github.io/nubip-council-members/";
 const attestationLinks={
+ accreditation:{title:"Матеріали з акредитації на сайті НУБіП",url:"https://nubip.edu.ua/akredytatsiya-osvitno-naukovykh-prohram"},
  expertise:{
   title:"Положення НУБіП про атестацію здобувачів ступеня доктора філософії (PDF)",
   url:"https://nubip.edu.ua/sites/default/files/rich_text_files/"+encodeURIComponent("Положення про атестацію здобувачів ступеня доктора філософії (редакція від 23.12.2025).pdf")
@@ -1459,6 +1455,9 @@ function homeIcon(section){
   person(24,13,1.2);page(32,22,17,19);
  }else if(section==="supervisors"){
   person(23,12);person(41,12);book(32,27);
+ }else if(section==="accreditation"){
+  page(19,7,26,34);
+  path([25,28],[30,33],[39,24]);
  }else if(section==="academicStaff"){
   person(18,13);person(32,10,1.12);person(46,13);
   page(24,29,16,13);
@@ -1487,6 +1486,7 @@ function homeCaption(section,label){
  const caption=el("span");caption.className="home-caption";
  const mobileLines={
   supervisors:["Наукові","керівники"],
+  accreditation:["Акредитація","освітньо-наукових","програм"],
   councils:["Разові","спеціалізовані","вчені ради"],
   doctoralCouncils:["Докторські","спеціалізовані","вчені ради"],
   ratingIndicators:["Показники","рейтингу"]
@@ -1505,29 +1505,16 @@ function homeCaption(section,label){
 }
 function renderHome(workspace){
  const grid=el("div");grid.className="home-sections";
- const columns=[
-  [[1,"Аспіранти"],["doctoralStudents",workspaceNames.doctoralStudents]],
-  [["supervisors","Наукові керівники"],["expertise",workspaceNames.expertise]],
-  [["councils",workspaceNames.councils],["doctoralCouncils",workspaceNames.doctoralCouncils]]
- ];
- for(const entries of columns){
-  const column=el("div");column.className="home-column";
-  for(const [section,label] of entries){
-   const tile=button("",()=>openRosterSection(section));tile.className="home-card";
-   tile.setAttribute("aria-label",label);
-   tile.append(homeIcon(section),homeCaption(section,label));
-   column.append(tile);
-  }
-  grid.append(column);
- }
- const extra=el("div");extra.className="home-extra";
- for(const section of ["academicStaff","ratingIndicators"]){
+ const sections=[1,"doctoralStudents","accreditation","supervisors","councils","doctoralCouncils","expertise","academicStaff","ratingIndicators"];
+ for(const section of sections){
+  const label=section===1?"Аспіранти":section==="supervisors"?"Наукові керівники":workspaceNames[section];
   const tile=button("",()=>openRosterSection(section));tile.className="home-card";
-  const label=workspaceNames[section];
+  if(section==="ratingIndicators")tile.classList.add("home-rating");
   tile.setAttribute("aria-label",label);
-  tile.append(homeIcon(section),homeCaption(section,label));extra.append(tile);
+  tile.append(homeIcon(section),homeCaption(section,label));
+  grid.append(tile);
  }
- workspace.replaceChildren(grid,extra);
+ workspace.replaceChildren(grid);
 }
 const doctoralCouncilDefenses={
  "11":{"2025":["Воліна Тетяна Миколаївна"]},
