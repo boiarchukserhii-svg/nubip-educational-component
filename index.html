@@ -1354,9 +1354,12 @@ function councilCard(defense,members,student){
  title.append(details);
  const candidateName=displayPersonName(defense.candidate_display||defense.candidate);
  const candidate=el("p");candidate.className="candidate-name";
- const fullName=el("span");fullName.className="student-card-name council-candidate-lines";
+ const fullName=el("span");fullName.className="student-card-name council-candidate-lines compact-mobile-name";
  const [surname,givenName,...patronymic]=candidateName.split(/\s+/);
  fullName.append(el("span",surname),el("span",givenName||""),el("span",patronymic.join(" ")));
+ const mobileName=el("span",[givenName,...patronymic].filter(Boolean).join(" "));
+ mobileName.className="mobile-given-names";
+ fullName.append(mobileName);
  candidate.append(fullName);
  card.append(title,candidate);
  if(student){
