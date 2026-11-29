@@ -163,7 +163,12 @@ details{margin-top:12px}
 @container (max-width:580px){.home-sections{grid-template-columns:1fr}.home-card{min-height:58px}}
 .home-card{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:5px;text-align:center}
 .home-icon{width:64px;height:48px;flex:none}
-.home-caption>span{display:block}
+.home-caption span{display:block}
+.home-caption .home-caption-mobile{display:none}
+@media(max-width:850px){
+ .home-caption:has(.home-caption-mobile) .home-caption-desktop{display:none}
+ .home-caption .home-caption-mobile{display:block}
+}
 .home-extra{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin-top:12px}
 .home-extra .home-card{background:#f2eafa;border-color:#d9c5eb;border-inline-start-color:#ad83c7}
 .home-extra .home-card:hover{background:#ebdef7;border-color:#ad83c7}
@@ -1440,6 +1445,26 @@ function homeIcon(section){
  }
  return icon;
 }
+function homeCaption(section,label){
+ const caption=el("span");caption.className="home-caption";
+ const mobileLines={
+  supervisors:["Наукові","керівники"],
+  councils:["Разові","спеціалізовані","вчені ради"],
+  doctoralCouncils:["Докторські","спеціалізовані","вчені ради"],
+  ratingIndicators:["Показники","рейтингу"]
+ }[section];
+ const desktop=el("span");desktop.className="home-caption-desktop";
+ if(section==="councils"||section==="doctoralCouncils"){
+  desktop.append(el("span",label.slice(0,-" вчені ради".length)),el("span","вчені ради"));
+ }else desktop.textContent=label;
+ caption.append(desktop);
+ if(mobileLines){
+  const mobile=el("span");mobile.className="home-caption-mobile";
+  mobile.append(...mobileLines.map(line=>el("span",line)));
+  caption.append(mobile);
+ }
+ return caption;
+}
 function renderHome(workspace){
  const grid=el("div");grid.className="home-sections";
  const columns=[
@@ -1451,13 +1476,8 @@ function renderHome(workspace){
   const column=el("div");column.className="home-column";
   for(const [section,label] of entries){
    const tile=button("",()=>openRosterSection(section));tile.className="home-card";
-   const caption=el("span");
-   const council=section==="councils"||section==="doctoralCouncils";
-   if(council)caption.append(el("span",label.slice(0,-" вчені ради".length)),el("span","вчені ради"));
-   else caption.textContent=label;
-   caption.className="home-caption";
    tile.setAttribute("aria-label",label);
-   tile.append(homeIcon(section),caption);
+   tile.append(homeIcon(section),homeCaption(section,label));
    column.append(tile);
   }
   grid.append(column);
@@ -1465,8 +1485,9 @@ function renderHome(workspace){
  const extra=el("div");extra.className="home-extra";
  for(const section of ["academicStaff","ratingIndicators"]){
   const tile=button("",()=>openRosterSection(section));tile.className="home-card";
-  const label=el("span",workspaceNames[section]);label.className="home-caption";
-  tile.append(homeIcon(section),label);extra.append(tile);
+  const label=workspaceNames[section];
+  tile.setAttribute("aria-label",label);
+  tile.append(homeIcon(section),homeCaption(section,label));extra.append(tile);
  }
  workspace.replaceChildren(grid,extra);
 }
