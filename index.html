@@ -2982,6 +2982,7 @@ function openDoctoralStudent(card){
   ["Період навчання",dateLabel(card.start)+" – "+dateLabel(card.end)],
   ["Форма навчання",card.form],["Структурний підрозділ",card.department],
   ["Спеціальність",card.specialty],["Фінансування",card.funding],
+  ["Науковий консультант",card.consultant?displayPersonName(card.consultant):"Не зазначено"],
   ["Статус навчання",card.status],["Статус з",dateLabel(card.statusSince)]
  ])if(value)facts.append(el("dt",label),el("dd",value));
  body.replaceChildren(facts);
@@ -2991,16 +2992,19 @@ function openDoctoralStudent(card){
    const option=el("option",name);option.value=value;select.append(option);
   }
   select.value=String(card.year??"");label.append(select);
+  const consultantLabel=el("label","ПІБ наукового консультанта"),consultant=el("input");
+  consultant.type="text";consultant.maxLength=150;consultant.value=card.consultant??"";
+  consultantLabel.append(consultant);
   const status=el("p");status.setAttribute("role","status");
   const save=button("Зберегти",async()=>{
    save.disabled=true;
    try{
     const current=readRecord(doctoralRosterKey)??[];
-    await writeRecord(doctoralRosterKey,current.map(row=>row.id===card.id?{...row,year:select.value?Number(select.value):null}:row));
+    await writeRecord(doctoralRosterKey,current.map(row=>row.id===card.id?{...row,year:select.value?Number(select.value):null,consultant:fixApostrophe(consultant.value).trim().replace(/\s+/g," ")}:row));
     dialog.close();
    }catch(error){status.textContent=syncError(error);save.disabled=false;}
   });
-  body.append(label,save,status);
+  body.append(label,consultantLabel,save,status);
  }
  dialog.showModal();
 }
