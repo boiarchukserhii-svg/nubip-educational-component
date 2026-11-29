@@ -284,6 +284,8 @@ button.pilot-status:hover{background:#dcecff;color:#15447f}
 .council-announcement:hover{background:#dcecff}
 .council-announcement:focus-visible{outline:3px solid #719ee5;outline-offset:2px}
 .accreditation-resource{text-decoration:none}
+.rating-criterion .profile-fields{margin-block:10px 0}
+.rating-criterion .profile-fields dd{font-weight:650}
 </style></head><body>
 <section id="cloudPanel" aria-label="Збереження даних" class="toolbar">
  <button id="cloudLogin" type="button" disabled>Увійти через Google</button>
@@ -2216,6 +2218,28 @@ function renderDoctoralCouncils(workspace){
  }
  workspace.replaceChildren(grid);
 }
+const ratingCriteria=[
+ [18,"Керівництво здобувачами освіти ОС «Доктор філософії»",[["Керівництво за умови виконання аспірантом індивідуального плану","50 год"],["Додатково за кожного аспіранта-іноземця","+50 год"]]],
+ [19,"Наукове консультування докторантів (2 роки)",[["За умови виконання докторантом індивідуального плану","75 год щороку на докторанта"]]],
+ [24,"Захист дисертації за фактом",[["Докторська дисертація","400 год"],["Дисертація доктора філософії (PhD)","300 год"]]],
+ [25,"Керівництво (консультування) дисертацією, виконаною у НУБіП України, у разі її захисту у спеціалізованій вченій раді",[["Докторська дисертація","300 год"],["Дисертація доктора філософії (PhD)","150 год"]]],
+ [31,"Робота експерта під час розгляду дисертації доктора філософії на фаховому семінарі",[["За наявності експертного висновку","10 год за дисертацію"]]],
+ [32,"Робота у спеціалізованих вчених радах та супровід попереднього розгляду",[["Разова рада НУБіП · голова","32 год за здобувача"],["Разова рада НУБіП · рецензент","32 год за здобувача"],["Докторська рада НУБіП · голова","50 год за здобувача"],["Докторська рада НУБіП · вчений секретар","50 год за здобувача"],["Докторська рада НУБіП · член ради","10 год за здобувача"],["Супровід попереднього розгляду · гарант ОНП (секретар наукової ради)","15 год за здобувача"]]],
+ [60,"Робота у проєктних групах з розроблення освітньо-наукових програм",[["Гарант ОНП","125 год"],["Члени проєктної групи","75 год на всіх"]]],
+ [86,"Акредитація та ліцензування ОНП доктора філософії",[["Гарант ОНП · рівень А і Б","200 год"],["Члени проєктної групи","100 год на всіх"]]],
+ [87,"Постакредитаційний супровід акредитованих ОНП доктора філософії",[["Гарант ОНП","125 год"],["Члени проєктної групи","125 год"]]]
+];
+function renderRatingIndicators(workspace){
+ const criteria=el("div");
+ for(const [number,title,rows] of ratingCriteria){
+  const item=el("details");item.className="workspace-card rating-criterion";
+  const summary=el("summary",number+". "+title);
+  const facts=el("dl");facts.className="profile-fields";
+  for(const [activity,hours] of rows)facts.append(el("dt",activity),el("dd",hours));
+  item.append(summary,facts);criteria.append(item);
+ }
+ workspace.replaceChildren(criteria);
+}
 function renderWorkspace(){
  const workspace=$("departmentWorkspace");
  if(rosterCourse==="home"){renderHome(workspace);return;}
@@ -2225,7 +2249,7 @@ function renderWorkspace(){
   renderAcademicStaff(workspace,rosterCourse==="academicStaffArchive");return;
  }
  if(rosterCourse==="ratingIndicators"){
-  workspace.replaceChildren(el("p","Показники та правила нарахування балів ще не налаштовано"));
+  renderRatingIndicators(workspace);
   return;
  }
  if(rosterCourse==="doctoralStudents"){
