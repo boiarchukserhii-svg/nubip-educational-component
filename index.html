@@ -572,7 +572,7 @@ const workspaceNames={
  plans:"Навчальні плани ОНП",
  academicStaff:"Науково-педагогічні працівники",
  academicStaffArchive:"Архів науково-педагогічних працівників",
- ratingIndicators:"Показники рейтингу",
+ ratingIndicators:"Показники рейтингу науково-педагогічних працівників",
  accreditation:"Акредитація освітньо-наукових програм",
  supervisors:"Наукові керівники аспірантів",
  expertise:"Експертиза дисертацій",
@@ -1541,12 +1541,12 @@ function homeCaption(section,label){
   accreditation:["Акредитація","освітньо-наукових","програм"],
   councils:["Разові","спеціалізовані","вчені ради"],
   doctoralCouncils:["Докторські","спеціалізовані","вчені ради"],
-  ratingIndicators:["Показники","рейтингу"]
+  ratingIndicators:["Показники рейтингу","науково-педагогічних працівників"]
  }[section];
  const desktop=el("span");desktop.className="home-caption-desktop";
  if(section==="academicStaff"){
   desktop.append(...["Науково-","педагогічні","працівники"].map(line=>el("span",line)));
- }else if(["supervisors","expertise","councils","accreditation"].includes(section)){
+ }else if(["supervisors","expertise","councils","accreditation","ratingIndicators"].includes(section)){
   desktop.append(...mobileLines.map(line=>el("span",line)));
  }else if(section==="doctoralCouncils"){
   desktop.append(el("span",label.slice(0,-" вчені ради".length)),el("span","вчені ради"));
