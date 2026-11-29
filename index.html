@@ -208,6 +208,38 @@ details{margin-top:12px}
 .pilot-archive-switcher button span{display:block}
 @media(max-width:520px){.pilot-archive-switcher{grid-template-columns:repeat(2,minmax(0,1fr))}}
 button.pilot-status:hover{background:#dcecff;color:#15447f}
+#mobileMenuToggle{display:none}
+@media(max-width:850px){
+ header,main{width:calc(100% - 20px)}
+ header{margin-top:10px;padding:16px}
+ main{margin-top:10px}
+ .layout{grid-template-columns:minmax(0,1fr);gap:10px}
+ .app-sidebar{padding:6px}
+ #mobileMenuToggle{display:flex;width:100%;min-height:44px;align-items:center;justify-content:space-between;text-align:start}
+ #mobileMenuToggle::after{content:"";width:8px;height:8px;border:solid currentColor;border-width:0 2px 2px 0;transform:rotate(45deg);margin-inline-end:4px}
+ #mobileMenuToggle[aria-expanded=true]::after{transform:rotate(225deg)}
+ #mobileMenuToggle[aria-expanded=false]+.course-nav{display:none}
+ .course-nav{padding:8px 4px 4px}
+ .course-nav :is(button,select),.directory-tools button,.card-navigation button{min-height:44px}
+ .home-sections{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+ .home-column{display:contents}
+ .home-extra{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-top:8px}
+ .home-card{min-height:88px;padding:7px 5px}
+ .home-icon{width:48px;height:36px}
+ input,select,textarea{font-size:16px}
+}
+@media(max-width:600px){
+ dialog{width:calc(100% - 16px);max-height:calc(100dvh - 24px);padding:12px}
+ .dialog-head{flex-wrap:wrap}
+ .dialog-navigation{justify-content:flex-start}
+ .dialog-head button,.pilot-switcher button,.pilot-list button{min-height:44px}
+ #supervisorProfile[open]{max-height:calc(100dvh - 24px)}
+ #pilotTabs{grid-auto-flow:row;grid-template-columns:repeat(2,minmax(0,1fr));overflow:visible}
+ #pilotTabs button span{white-space:normal}
+ .pilot-list li{flex-wrap:wrap}
+ .council-card .council-student,.own-defense-cap{min-width:44px;min-height:44px}
+ .staff-card-with-defense .student-card{padding-inline-end:55px}
+}
 </style></head><body>
 <section aria-label="Збереження даних" class="toolbar">
  <button id="cloudLogin" type="button" disabled>Увійти через Google</button>
@@ -217,7 +249,7 @@ button.pilot-status:hover{background:#dcecff;color:#15447f}
  <span id="cloudStatus" role="status">Підключення синхронізації…</span>
 </section>
 <header><p>НУБіП України</p><h1>Підготовка та атестація наукових кадрів</h1></header>
-<main><div class="layout"><aside><nav class="course-nav" aria-label="Розділи застосунку"><button type="button" data-roster-course="home" aria-pressed="true">Головна</button><section class="course-nav-group" aria-labelledby="navStudents"><h2 id="navStudents">Аспіранти</h2>
+<main><div class="layout"><aside class="app-sidebar"><button id="mobileMenuToggle" type="button" aria-expanded="false" aria-controls="appNavigation">Розділи застосунку</button><nav id="appNavigation" class="course-nav" aria-label="Розділи застосунку"><button type="button" data-roster-course="home" aria-pressed="true">Головна</button><section class="course-nav-group" aria-labelledby="navStudents"><h2 id="navStudents">Аспіранти</h2>
 <button type="button" data-roster-course="1" aria-pressed="false">Аспіранти 1 року навчання</button>
 <button type="button" data-roster-course="2" aria-pressed="false">Аспіранти 2 року навчання</button>
 <button type="button" data-roster-course="3" aria-pressed="false">Аспіранти 3 року навчання</button>
@@ -2272,7 +2304,13 @@ $("backToDirectory").onclick=()=>{
  ($(cardId)??$("name")).focus();
 };
 $("search").oninput=render;
+const mobileMenuToggle=$("mobileMenuToggle");
+mobileMenuToggle.onclick=()=>{
+ const expanded=mobileMenuToggle.getAttribute("aria-expanded")==="true";
+ mobileMenuToggle.setAttribute("aria-expanded",String(!expanded));
+};
 function openRosterSection(section){
+ mobileMenuToggle.setAttribute("aria-expanded","false");
  councilReturnFocus=null;
  rosterCourse=section;
  workspaceQuery="";
