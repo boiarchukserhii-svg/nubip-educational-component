@@ -41,6 +41,12 @@ section,aside{min-width:0;background:white;border:1px solid #dce6f1;border-radiu
 .course-nav-group{display:grid;gap:8px}
 .course-nav-group+.course-nav-group{border-block-start:1px solid #dce6f1;padding-block-start:12px;margin-block-start:4px}
 .course-nav-group h2{font-size:1rem;margin:0}
+.course-nav-disclosure>summary{display:flex;align-items:center;justify-content:space-between;gap:10px;min-height:44px;padding:8px 10px;border-radius:8px;background:#edf3fb;color:#182e4c;font-weight:650;cursor:pointer;list-style:none}
+.course-nav-disclosure>summary::-webkit-details-marker{display:none}
+.course-nav-disclosure>summary::after{content:"";flex:none;width:8px;height:8px;margin-inline-end:4px;border:solid currentColor;border-width:0 2px 2px 0;transform:rotate(45deg)}
+.course-nav-disclosure[open]>summary::after{transform:rotate(225deg)}
+.course-nav-disclosure>summary:focus-visible{outline:3px solid #719ee5;outline-offset:2px}
+.course-nav-items{display:grid;gap:8px;margin-top:8px}
 .course-nav-group select{width:100%}
 .course-nav button.archive-nav{margin-inline-start:12px;background:#f0f2f5;color:#435167;border-inline-start:3px solid transparent}
 .course-nav button.archive-nav:hover{background:#e3e8ef}
@@ -261,24 +267,30 @@ button.pilot-status:hover{background:#dcecff;color:#15447f}
  <span id="cloudStatus" role="status">Підключення синхронізації…</span>
 </section>
 <header><p>НУБіП України</p><h1>Підготовка та атестація наукових кадрів</h1></header>
-<main><div class="layout"><aside class="app-sidebar"><button id="mobileMenuToggle" type="button" aria-expanded="false" aria-controls="appNavigation">Розділи застосунку</button><nav id="appNavigation" class="course-nav" aria-label="Розділи застосунку"><button type="button" data-roster-course="home" aria-pressed="true">Головна</button><section class="course-nav-group" aria-labelledby="navStudents"><h2 id="navStudents">Аспіранти</h2>
+<main><div class="layout"><aside class="app-sidebar"><button id="mobileMenuToggle" type="button" aria-expanded="false" aria-controls="appNavigation">Розділи застосунку</button><nav id="appNavigation" class="course-nav" aria-label="Розділи застосунку"><button type="button" data-roster-course="home" aria-pressed="true">Головна</button><details class="course-nav-group course-nav-disclosure">
+<summary>Аспіранти</summary>
+<div class="course-nav-items">
 <button type="button" data-roster-course="1" aria-pressed="false">Аспіранти 1 року навчання</button>
 <button type="button" data-roster-course="2" aria-pressed="false">Аспіранти 2 року навчання</button>
 <button type="button" data-roster-course="3" aria-pressed="false">Аспіранти 3 року навчання</button>
 <button type="button" data-roster-course="4" aria-pressed="false">Аспіранти 4 року навчання</button>
 <button id="archiveToggle" class="archive-nav" type="button" data-roster-course="archive" aria-pressed="false">Архів аспірантів</button>
-</section>
+</div>
+</details>
 <section class="course-nav-group" aria-labelledby="navPlans"><h2 id="navPlans">Навчальні плани</h2>
 <select id="planAcademicYear" aria-label="Навчальний рік планів ОНП"><option value="">Оберіть навчальний рік</option></select>
 </section>
-<section class="course-nav-group" aria-labelledby="navDoctoralStudents">
-<h2 id="navDoctoralStudents">Докторанти</h2>
+<details class="course-nav-group course-nav-disclosure">
+<summary>Докторанти</summary>
+<div class="course-nav-items">
 <button type="button" data-roster-course="doctoralYear1" aria-pressed="false">Докторанти 1 року навчання</button>
 <button type="button" data-roster-course="doctoralYear2" aria-pressed="false">Докторанти 2 року навчання</button>
 <button class="archive-nav" type="button" data-roster-course="doctoralStudentsArchive" aria-pressed="false">Архів докторантів</button>
-</section>
-<section class="course-nav-group" aria-labelledby="navAttestation">
-<h2 id="navAttestation">Підготовка та атестація наукових кадрів</h2>
+</div>
+</details>
+<details class="course-nav-group course-nav-disclosure">
+<summary>Підготовка та атестація наукових кадрів</summary>
+<div class="course-nav-items">
 <button type="button" data-roster-course="academicStaff" aria-pressed="false">Науково-педагогічні працівники</button>
 <button type="button" data-roster-course="supervisors" aria-pressed="false">Наукові керівники</button>
 <button class="archive-nav" type="button" data-roster-course="supervisorsArchive" aria-pressed="false">Архів наукових керівників</button>
@@ -288,7 +300,8 @@ button.pilot-status:hover{background:#dcecff;color:#15447f}
 <button class="archive-nav" type="button" data-roster-course="councilsArchive" aria-pressed="false">Архів разових рад</button>
 <button type="button" data-roster-course="expertise" aria-pressed="false">Експертиза дисертацій</button>
 <button class="archive-nav" type="button" data-roster-course="expertiseArchive" aria-pressed="false">Архів експертиз</button>
-</section>
+</div>
+</details>
 </nav></aside>
 <section aria-labelledby="name"><div class="toolbar card-navigation" role="group" aria-label="Навігація картки"><button id="backToDirectory" class="primary" type="button" hidden>До карток аспірантів</button><button id="backToHome" type="button" hidden>На головну</button></div><h2 id="name" tabindex="-1"></h2><div id="directoryTools" class="directory-tools"><label>Пошук за ПІБ<input id="search" type="search"></label><button id="openRosterFilters" type="button" aria-haspopup="dialog">Фільтри</button></div><div id="studentDirectory"></div><div id="departmentWorkspace" hidden></div><div id="studentProfile" hidden><dl id="profile" class="profile-fields"></dl><section id="studentCouncils" class="council-profile" hidden></section><div class="diploma-block" id="profileDiploma" hidden><h3>Диплом доктора філософії</h3><dl id="profileDiplomaDetails" class="profile-fields"></dl></div><details id="studyHistory"><summary>Історія навчання</summary><ol id="studyHistoryList"></ol></details><div id="years" class="toolbar" role="group" aria-label="Рік навчання"></div><div id="yearContent" hidden><div class="toolbar" aria-label="Навчальний план"><button id="chooseElective" type="button" aria-haspopup="dialog">Обрати вибіркову дисципліну</button><button id="addCourse" class="primary" type="button">Додати дисципліну</button></div><div class="academic-schedule" aria-labelledby="scheduleTitle"><h3 id="scheduleTitle">Графік освітнього процесу</h3><label>Форма навчання<select id="studyMode"><option value="fullTime">Денна</option><option value="partTime">Заочна</option></select></label><ul id="scheduleDates"></ul><button id="editSchedule" type="button" hidden>Внести графік півріччя</button><p><a href="https://nubip.edu.ua/hrafik-osvitnoho-protsesu-6" target="_blank" rel="noopener">Офіційний графік НУБіП на 2026–2027 н. р.</a></p></div><h3>Дисципліни</h3><div id="courses"></div></div><p id="notice" role="status"></p></div></section></div>
 <footer class="site-footer"><span>© Сергій БОЯРЧУК, 2026</span><button id="cloudLogout" type="button" hidden>Вийти</button></footer>
