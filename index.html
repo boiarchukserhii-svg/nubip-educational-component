@@ -275,6 +275,7 @@ button.pilot-status:hover{background:#dcecff;color:#15447f}
 .council-announcement{display:inline-flex;align-items:center;justify-content:center;min-height:44px;padding:9px 13px;border-radius:8px;background:#e9f1fc;color:#15447f;font-weight:650;text-decoration:none}
 .council-announcement:hover{background:#dcecff}
 .council-announcement:focus-visible{outline:3px solid #719ee5;outline-offset:2px}
+.accreditation-resource{text-decoration:none}
 </style></head><body>
 <section id="cloudPanel" aria-label="Збереження даних" class="toolbar">
  <button id="cloudLogin" type="button" disabled>Увійти через Google</button>
@@ -308,6 +309,7 @@ button.pilot-status:hover{background:#dcecff;color:#15447f}
 <summary>Підготовка та атестація наукових кадрів</summary>
 <div class="course-nav-items">
 <button type="button" data-roster-course="academicStaff" aria-pressed="false">Науково-педагогічні працівники</button>
+<button class="archive-nav" type="button" data-roster-course="academicStaffArchive" aria-pressed="false">Архів науково-педагогічних працівників</button>
 <button type="button" data-roster-course="supervisors" aria-pressed="false">Наукові керівники</button>
 <button class="archive-nav" type="button" data-roster-course="supervisorsArchive" aria-pressed="false">Архів наукових керівників</button>
 <button type="button" data-roster-course="doctoralCouncils" aria-pressed="false">Докторські спеціалізовані вчені ради</button>
@@ -541,6 +543,7 @@ const workspaceNames={
  doctoralCouncils:"Докторські спеціалізовані вчені ради",
  plans:"Навчальні плани ОНП",
  academicStaff:"Науково-педагогічні працівники",
+ academicStaffArchive:"Архів науково-педагогічних працівників",
  ratingIndicators:"Показники рейтингу",
  accreditation:"Акредитація освітньо-наукових програм",
  supervisors:"Наукові керівники аспірантів",
@@ -1213,17 +1216,23 @@ function renderSupervisors(list,query,archive){
  }
  list.append(cards.childElementCount?cards:el("p","Наукових керівників за цими умовами не знайдено"));
 }
-function renderAcademicStaff(workspace){
+function renderAcademicStaff(workspace,archive){
  const groups=supervisorGroups(councilNameKey);
+ const today=kyivCalendar.format(new Date());
+ const year=Number(today.slice(0,4));
+ const doctoralActivity=new Set();
  for(const name of confirmedStaffDefenses2026){
   const key=councilNameKey(name);
   if(!groups.has(key))groups.set(key,{name,students:[]});
  }
- for(const [number,order] of doctoralCouncilRecords){
+ for(const record of doctoralCouncilRecords){
+  const [number,order]=record;
   if(!order)continue;
   for(const [name] of doctoralCouncilMembers[number]){
    const key=councilNameKey(name);
-   if(doctoralNubipStaff.has(key)&&!groups.has(key))groups.set(key,{name,students:[]});
+   if(!doctoralNubipStaff.has(key))continue;
+   if(!groups.has(key))groups.set(key,{name,students:[]});
+   if(doctoralCouncilInYear(record,year,today))doctoralActivity.add(key);
   }
  }
  const label=el("label","Пошук за ПІБ");
@@ -1231,14 +1240,20 @@ function renderAcademicStaff(workspace){
  const status=el("p","Завантаження реєстру разових рад…");status.setAttribute("role","status");
  const cards=el("div");cards.className="student-cards supervisor-cards";
  const empty=el("p","Працівників за цими умовами не знайдено");
- const year=Number(kyivCalendar.format(new Date()).slice(0,4));
+ let currentRegistry=null,registryFailed=false,ready=false;
  function update(){
   const query=councilNameKey(search.value);
   cards.replaceChildren();
+  empty.hidden=true;
+  if(archive&&(!ready||registryFailed))return;
   for(const [key,{name,students:allMembers}] of [...groups].sort((a,b)=>rosterCollator.compare(a[1].name,b[1].name))){
    if(!key.includes(query))continue;
    if(doctoralExternalMembers.has(key)&&!confirmedStaffDefenseKeys2026.has(key))continue;
    const members=allMembers.filter(student=>!isArchived(registryStudents.get(student.id)??student));
+   const active=members.length>0||doctoralActivity.has(key)||Boolean(currentRegistry?.members.has(key))
+    ||staffOwnDefenses(name).some(defense=>Number(defense.year)===year)
+    ||Boolean(currentRegistry&&allMembers.some(student=>councilsForStudent(currentRegistry,student).length));
+   if(active===archive)continue;
    const card=personCard(name,"",()=>openSupervisorProfile(name,members,allMembers),true);
    card.setAttribute("aria-haspopup","dialog");
    cards.append(card);
@@ -1249,6 +1264,10 @@ function renderAcademicStaff(workspace){
  workspace.replaceChildren(label,status,cards,empty);
  update();
  Promise.allSettled([loadCouncilRegistry(year),loadCouncilRegistry(year-1)]).then(results=>{
+  const current=results[0];
+  currentRegistry=current.status==="fulfilled"?current.value:null;
+  registryFailed=current.status==="rejected";
+  ready=true;
   for(const result of results){
    if(result.status!=="fulfilled"||!result.value)continue;
    const registry=result.value;
@@ -1260,7 +1279,7 @@ function renderAcademicStaff(workspace){
    }
   }
   const failed=results.some(result=>result.status==="rejected");
-  status.textContent=failed?"Частину реєстру разових рад не вдалося завантажити":"";
+  status.textContent=archive&&registryFailed?"Не вдалося перевірити активність за поточний рік":failed?"Частину реєстру разових рад не вдалося завантажити":"";
   status.hidden=!failed;
   update();
  });
@@ -2111,16 +2130,19 @@ function openDoctoralCouncilDetails(record){
  $("councilDetails").showModal();
 }
 const doctoralExclusionsKey="nubip-doctoral-participation-exclusions-v1";
+function doctoralCouncilInYear([,order,start,end],year,today){
+ const lastDay=year+"-12-31";
+ const cutoff=today<lastDay?today:lastDay;
+ return Boolean(order&&start&&start<=cutoff&&(!end||end>=year+"-01-01"));
+}
 function renderDoctoralMembership(panel,name,year){
  const key=councilNameKey(name);
- const lastDay=year+"-12-31",firstDay=year+"-01-01";
  const today=kyivCalendar.format(new Date());
- const cutoff=today<lastDay?today:lastDay;
  const list=el("ul");list.className="pilot-list";
  const defenses=[];
  for(const record of doctoralCouncilRecords){
-  const [number,order,start,end]=record;
-  if(!order||!start||start>cutoff||(end&&end<firstDay))continue;
+  const [number]=record;
+  if(!doctoralCouncilInYear(record,year,today))continue;
   const member=doctoralCouncilMembers[number].find(([person])=>councilNameKey(person)===key);
   if(!member)continue;
   const code=button("Д 26.004."+number,()=>openDoctoralCouncilDetails(record));code.className="pilot-code";
@@ -2190,7 +2212,9 @@ function renderWorkspace(){
  if(rosterCourse==="home"){renderHome(workspace);return;}
  if(rosterCourse==="councilsArchive"){renderCouncilArchive(workspace);return;}
  if(rosterCourse==="doctoralCouncils"){renderDoctoralCouncils(workspace);return;}
- if(rosterCourse==="academicStaff"){renderAcademicStaff(workspace);return;}
+ if(rosterCourse==="academicStaff"||rosterCourse==="academicStaffArchive"){
+  renderAcademicStaff(workspace,rosterCourse==="academicStaffArchive");return;
+ }
  if(rosterCourse==="ratingIndicators"){
   workspace.replaceChildren(el("p","Показники та правила нарахування балів ще не налаштовано"));
   return;
@@ -2227,6 +2251,7 @@ function renderWorkspace(){
  const resource=attestationLinks[rosterCourse];
  if(resource){
   const link=el("a",resource.title);
+  if(rosterCourse==="accreditation")link.className="accreditation-resource";
   link.href=resource.url;
   link.target="_blank";
   link.rel="noopener";
