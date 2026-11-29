@@ -981,20 +981,63 @@ function indexCouncilRegistry({period,defenses,persons,participation},year){
  }
  return {candidates,members,defenses,membersByDefense};
 }
-function loadCouncilRegistry(year=2026){
- if(councilRecords.has(year))return councilRecords.get(year);
- const pending=(async()=>{
-  const read=async file=>{
-   const response=await fetch(new URL(file,councilDirectory));
-   if(!response.ok)throw Error("Council registry request failed");
-   return response.json();
+const defenseAnnouncementsUrl="https://boiarchukserhii-svg.github.io/nubip-defenses/data.json";
+function councilAnnouncementKey(value){
+ const match=String(value??"").trim().match(/^РСВР\s*[№#]?\s*(\d+)$/iu);
+ return match?String(Number(match[1])):"";
+}
+function councilAnnouncementUrl(value){
+ try{
+  const url=new URL(value);
+  if(url.protocol==="https:"&&["nubip.edu.ua","www.nubip.edu.ua"].includes(url.hostname))
+   return "https://nubip.edu.ua"+url.pathname.replace(/\/$/,"");
+ }catch {}
+ return "";
+}
+function mergeCouncilAnnouncements(registry,items,year){
+ const defenses=registry.defenses.slice();
+ const byUrl=new Map(),byCouncil=new Map();
+ defenses.forEach((defense,index)=>{
+  const url=councilAnnouncementUrl(defense.source_url),council=councilAnnouncementKey(defense.council);
+  if(url)byUrl.set(url,index);
+  if(council&&!byCouncil.has(council))byCouncil.set(council,index);
+ });
+ for(const item of items){
+  const council=councilAnnouncementKey(item.council),url=councilAnnouncementUrl(item.url);
+  const name=String(item.person_display||item.person||"").trim();
+  if(!council||!url||!name||!/^\d{4}-\d{2}-\d{2}$/.test(item.date)||!item.date.startsWith(year+"-"))continue;
+  const index=byUrl.get(url)??byCouncil.get(council)??defenses.length;
+  const existing=defenses[index];
+  defenses[index]={
+   ...existing,defense_id:existing?.defense_id??"announcement:"+url,
+   council:"РСВР "+council,date:item.date,source_url:url,
+   candidate:item.person||name,candidate_display:existing?.candidate_display||name,
+   topic:item.topic||existing?.topic||"",specialty:item.specialty||existing?.specialty||""
   };
-  const {years}=await read("periods.json");
+  byUrl.set(url,index);byCouncil.set(council,index);
+ }
+ return {...registry,defenses};
+}
+function loadCouncilRegistry(year=2026,refresh=false){
+ if(!refresh&&councilRecords.has(year))return councilRecords.get(year);
+ const read=async url=>{
+  const response=await fetch(url,{cache:"no-cache"});
+  if(!response.ok)throw Error("Council registry request failed");
+  return response.json();
+ };
+ const main=(async()=>{
+  const {years}=await read(new URL("periods.json",councilDirectory));
   const file=years?.[year];
-  if(file===undefined)return null;
+  if(file===undefined)return {period:year,defenses:[],persons:[],participation:[]};
   if(typeof file!=="string"||!/^[-\w]+\.json$/.test(file))throw Error("Invalid council registry file");
-  return indexCouncilRegistry(await read(file),year);
- })().catch(error=>{councilRecords.delete(year);throw error;});
+  return read(new URL(file,councilDirectory));
+ })();
+ const pending=Promise.allSettled([main,read(defenseAnnouncementsUrl)]).then(([registry,announcements])=>{
+  if(registry.status==="rejected")throw registry.reason;
+  const items=announcements.status==="fulfilled"&&Array.isArray(announcements.value.items)?announcements.value.items:[];
+  const merged=mergeCouncilAnnouncements(registry.value,items,year);
+  return merged.defenses.length?indexCouncilRegistry(merged,year):null;
+ }).catch(error=>{if(councilRecords.get(year)===pending)councilRecords.delete(year);throw error;});
  councilRecords.set(year,pending);
  return pending;
 }
@@ -1049,7 +1092,7 @@ function populateCouncilProfile(id,renderEntries){
  target.hidden=true;
  target.replaceChildren(content);
  loadCouncilRegistry().then(index=>{
-  if(content.parentElement!==target)return;
+  if(content.parentElement!==target||!index)return;
   renderEntries(content,index);
   target.hidden=!content.childElementCount;
  }).catch(()=>{
@@ -1519,7 +1562,9 @@ function renderCurrentCouncils(workspace){
  const list=el("div");list.className="council-profile";
  list.append(el("p","Завантаження реєстру…"));
  workspace.append(label,list);
- loadCouncilRegistry().then(({defenses,membersByDefense})=>{
+ const councilYear=Number(kyivCalendar.format(new Date()).slice(0,4));
+ loadCouncilRegistry(councilYear,true).then(index=>{
+  const {defenses,membersByDefense}=index??{defenses:[],membersByDefense:new Map()};
   const update=()=>{
    const query=normalizeTitle(workspaceQuery);
    const matches=defenses.filter(defense=>normalizeTitle([
@@ -2463,7 +2508,7 @@ function renderDissertationExpertise(workspace){
   const directory=staffDirectory([registry]);
   const label=el("label","Пошук здобувача за ПІБ"),search=el("input");search.type="search";search.value=workspaceQuery;label.append(search);
   const cards=el("div");cards.className="student-cards supervisor-cards";
-  const records=[...registry.defenses].sort((a,b)=>rosterCollator.compare(a.candidate_display||a.candidate,b.candidate_display||b.candidate));
+  const records=registry.defenses.filter(defense=>!defense.defense_id.startsWith("announcement:")).sort((a,b)=>rosterCollator.compare(a.candidate_display||a.candidate,b.candidate_display||b.candidate));
   function update(){
    const query=councilNameKey(search.value);
    cards.replaceChildren();
