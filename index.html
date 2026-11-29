@@ -269,6 +269,9 @@ button.pilot-status:hover{background:#dcecff;color:#15447f}
  .compact-mobile-name>span:nth-child(2),
  .compact-mobile-name>span:nth-child(3){display:none}
  .compact-mobile-name>.mobile-given-names{display:block}
+ .doctoral-composition-cards .compact-mobile-name{grid-template-rows:repeat(2,minmax(1.35em,auto))}
+ .doctoral-composition-cards.npp-doctoral-defenses .compact-mobile-name{grid-template-rows:repeat(2,minmax(1.35em,auto)) auto}
+ .doctoral-specialty-codes{display:flex;gap:6px;white-space:nowrap;overflow-x:auto}
 }
 </style></head><body>
 <section id="cloudPanel" aria-label="Збереження даних" class="toolbar">
@@ -659,6 +662,12 @@ function refreshRosterFilters(){
  }
  $("openRosterFilters").textContent=rosterFilters.specialty||rosterFilters.program?"Фільтри · активні":"Фільтри";
 }
+function appendCompactMobileName(fullName,givenName,patronymic){
+ fullName.classList.add("compact-mobile-name");
+ const mobileName=el("span",[givenName,...patronymic].filter(Boolean).join(" "));
+ mobileName.className="mobile-given-names";
+ fullName.append(mobileName);
+}
 function personCard(name,subtitle,click,compactMobileName=false){
  name=displayPersonName(name);
  const card=button("",click), text=el("span"), icon=el("span"), fullName=el("span");
@@ -671,12 +680,7 @@ function personCard(name,subtitle,click,compactMobileName=false){
  text.className="student-card-text";
  fullName.className="student-card-name";
  fullName.append(el("span",surname),el("span",givenName??""),el("span",patronymic.join(" ")));
- if(compactMobileName){
-  fullName.classList.add("compact-mobile-name");
-  const mobileName=el("span",[givenName,...patronymic].filter(Boolean).join(" "));
-  mobileName.className="mobile-given-names";
-  fullName.append(mobileName);
- }
+ if(compactMobileName)appendCompactMobileName(fullName,givenName,patronymic);
  const caption=el("span",subtitle);
  caption.className="student-card-mode";
  text.append(fullName);
@@ -1231,7 +1235,7 @@ function renderAcademicStaff(workspace){
   for(const [key,{name,students:allMembers}] of [...groups].sort((a,b)=>rosterCollator.compare(a[1].name,b[1].name))){
    if(!key.includes(query))continue;
    const members=allMembers.filter(student=>!isArchived(registryStudents.get(student.id)??student));
-   const card=personCard(name,"",()=>openSupervisorProfile(name,members,allMembers));
+   const card=personCard(name,"",()=>openSupervisorProfile(name,members,allMembers),true);
    card.setAttribute("aria-haspopup","dialog");
    if(staffOwnDefenses(name).length){
     const wrapper=el("div");wrapper.className="staff-card-with-defense";
@@ -1354,12 +1358,10 @@ function councilCard(defense,members,student){
  title.append(details);
  const candidateName=displayPersonName(defense.candidate_display||defense.candidate);
  const candidate=el("p");candidate.className="candidate-name";
- const fullName=el("span");fullName.className="student-card-name council-candidate-lines compact-mobile-name";
+ const fullName=el("span");fullName.className="student-card-name council-candidate-lines";
  const [surname,givenName,...patronymic]=candidateName.split(/\s+/);
  fullName.append(el("span",surname),el("span",givenName||""),el("span",patronymic.join(" ")));
- const mobileName=el("span",[givenName,...patronymic].filter(Boolean).join(" "));
- mobileName.className="mobile-given-names";
- fullName.append(mobileName);
+ appendCompactMobileName(fullName,givenName,patronymic);
  candidate.append(fullName);
  card.append(title,candidate);
  if(student){
@@ -1898,6 +1900,7 @@ function doctoralPersonCard(name){
  const fullName=el("span");fullName.className="student-card-name student-card-text";
  const [surname,givenName,...patronymic]=displayPersonName(name).split(/\s+/);
  fullName.append(el("span",surname),el("span",givenName||""),el("span",patronymic.join(" ")));
+ appendCompactMobileName(fullName,givenName,patronymic);
  card.append(icon,fullName);
  return card;
 }
