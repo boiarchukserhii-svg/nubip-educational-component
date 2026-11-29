@@ -291,6 +291,9 @@ button.pilot-status:hover{background:#dcecff;color:#15447f}
 
 
 .accreditation-tile{display:grid;grid-template-rows:1fr auto;justify-items:start;border-radius:8px}
+.accreditation-preview-heading{display:grid;grid-template-columns:auto minmax(0,1fr);align-items:start;gap:8px;width:100%}
+.accreditation-preview-heading strong{text-align:center;overflow-wrap:anywhere}
+.accreditation-preview-code{background:#dcecff;color:#15447f;border:1px solid #a9c9e8;border-radius:8px;padding:4px 10px;font-size:.875rem;font-weight:650}
 .accreditation-tile .accreditation-status{white-space:normal;text-align:start}
 .accreditation-tile .accreditation-status:hover{background:#e5d4f6}
 
@@ -2799,7 +2802,14 @@ function renderAccreditation(workspace){
   details.className="accreditation-status";
   details.setAttribute("aria-haspopup","dialog");
   details.setAttribute("aria-label",status+" · "+program.name);
-  tile.append(el("strong",program.code+" · "+program.name),details);
+  if(program.code==="051"&&program.name==="Економіка підприємств та галузей національного господарства"){
+   const heading=el("div");heading.className="accreditation-preview-heading";
+   const code=el("span",program.code);code.className="accreditation-preview-code";
+   heading.append(code,el("strong",program.name));
+   tile.append(heading,details);
+  }else{
+   tile.append(el("strong",program.code+" · "+program.name),details);
+  }
   cards.append(tile);
  }
  workspace.replaceChildren(cards);
