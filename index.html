@@ -287,6 +287,9 @@ button.pilot-status:hover{background:#dcecff;color:#15447f}
 .rating-criterion .profile-fields{margin-block:10px 0}
 .rating-criterion .profile-fields dd{font-weight:650}
 .rating-point{flex:none;padding:4px 8px;border-radius:6px;background:#e9f1fc;color:#15447f;font-weight:650;white-space:nowrap}
+.pilot-list .rating-approved-row>div{flex:1 1 0;text-align:left}
+.rating-approved-value{display:inline-flex;align-items:center;gap:8px;flex:none}
+.rating-hours{white-space:nowrap}
 </style></head><body>
 <section id="cloudPanel" aria-label="Збереження даних" class="toolbar">
  <button id="cloudLogin" type="button" disabled>Увійти через Google</button>
@@ -2310,7 +2313,10 @@ function renderRatingIndicators(workspace){
    if(approvals[id]===true){
     const code=el("span","П. "+point);code.className="rating-point";
     description.append(el("strong",studentName));
-    row.append(code,description,el("strong",hours+" год"));
+    row.className="rating-approved-row";
+    const value=el("strong",hours+" год");value.className="rating-hours";
+    const points=el("span");points.className="rating-approved-value";points.append(code,value);
+    row.append(description,points);
     approvedHours+=hours;approved.append(row);continue;
    }
    description.append(el("strong",label),el("div",condition));
