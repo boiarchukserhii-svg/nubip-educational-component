@@ -1520,13 +1520,16 @@ function homeCaption(section,label){
  const caption=el("span");caption.className="home-caption";
  const mobileLines={
   supervisors:["Наукові","керівники"],
+  expertise:["Експертиза","дисертацій"],
   accreditation:["Акредитація","освітньо-наукових","програм"],
   councils:["Разові","спеціалізовані","вчені ради"],
   doctoralCouncils:["Докторські","спеціалізовані","вчені ради"],
   ratingIndicators:["Показники","рейтингу"]
  }[section];
  const desktop=el("span");desktop.className="home-caption-desktop";
- if(section==="councils"||section==="doctoralCouncils"){
+ if(section==="supervisors"||section==="expertise"){
+  desktop.append(...mobileLines.map(line=>el("span",line)));
+ }else if(section==="councils"||section==="doctoralCouncils"){
   desktop.append(el("span",label.slice(0,-" вчені ради".length)),el("span","вчені ради"));
  }else desktop.textContent=label;
  caption.append(desktop);
@@ -2232,7 +2235,8 @@ const ratingCriteria=[
 function renderRatingIndicators(workspace){
  const name="Мединська Наталія Василівна",year=2026;
  const key=councilNameKey(name);
- const pilot=el("details");pilot.className="workspace-card rating-criterion";
+ const pilot=el("details");pilot.className="workspace-card rating-criterion rating-pilot";
+ pilot.open=Boolean(workspace.querySelector(".rating-pilot")?.open);
  const heading=el("summary",displayPersonName(name)+" · "+year);
  const breakdown=el("div");
  const status=el("p","Завантаження даних рейтингу…");status.setAttribute("role","status");
@@ -2240,22 +2244,65 @@ function renderRatingIndicators(workspace){
  pilot.append(heading,breakdown);
  const criteria=el("details");criteria.className="workspace-card rating-criterion";
  criteria.append(el("summary","Правила нарахування"));
- const showPending=registry=>{
-  const pending=el("ul");pending.className="pilot-list";
+ const approvalKey="nubip-rating-approvals-v1";
+ const showReview=registry=>{
+  const records=new Map();
+  const today=kyivCalendar.format(new Date());
   const group=supervisorGroups(councilNameKey).get(key);
   for(const student of group?.students??[]){
    const card=registryStudents.get(student.id)??student;
-   if(!isArchived(card))pending.append(el("li","П. 18 · "+displayPersonName(card.name)+" · виконання індивідуального плану"));
+   const studentName=displayPersonName(card.name);
+   if(!isArchived(card)){
+    records.set(JSON.stringify([year,key,18,student.id]),{
+     label:"П. 18 · "+studentName+" · виконання індивідуального плану",
+     hours:50,condition:"Аспірант виконав індивідуальний план"
+    });
+   }
    if(registry){
     for(const defense of councilsForStudent(registry,student)){
-     pending.append(el("li","П. 25 · "+defense.council+" · "+displayPersonName(card.name)+" · підтвердження факту захисту й умов зарахування"));
+     if(!defense.date?.startsWith(year+"-")||defense.date>today)continue;
+     records.set(JSON.stringify([year,key,25,defense.defense_id]),{
+      label:"П. 25 · "+defense.council+" · "+studentName,
+      hours:150,condition:"Дисертацію виконано в НУБіП, захист відбувся, керівництво підтверджено"
+     });
     }
    }
   }
-  if(pending.childElementCount)breakdown.append(el("h3","Потребує перевірки"),pending);
+  const approvals=cloudUser?readRecord(approvalKey)??{}:{};
+  const pending=el("ul"),approved=el("ul");
+  pending.className=approved.className="pilot-list";
+  const message=el("p");message.setAttribute("role","status");
+  let approvedHours=0;
+  for(const [id,{label,hours,condition}] of records){
+   const row=el("li"),description=el("div");
+   description.append(el("strong",label),el("div",condition));
+   row.append(description,el("strong",hours+" год"));
+   if(approvals[id]===true){
+    approvedHours+=hours;approved.append(row);continue;
+   }
+   if(cloudUser&&cloudState){
+    const approve=button("Затвердити",async()=>{
+     if(!cloudUser||!cloudState)return;
+     if(!confirm(condition+". Зарахувати "+hours+" год?"))return;
+     approve.disabled=true;
+     try{
+      const latest=readRecord(approvalKey)??{};
+      await writeRecord(approvalKey,{...latest,[id]:true});
+     }catch(error){
+      message.textContent=syncError(error);approve.disabled=false;
+     }
+    });
+    approve.setAttribute("aria-label","Затвердити: "+label);
+    row.append(approve);
+   }
+   pending.append(row);
+  }
+  if(approved.childElementCount)breakdown.append(el("h3","Затверджено · "+approvedHours+" год"),approved);
+  if(pending.childElementCount)breakdown.append(el("h3","Потребує перевірки"),pending,message);
+  return approvedHours;
  };
  loadCouncilRegistry(year).then(registry=>{
-  if(!registry){status.textContent="Реєстр разових рад за "+year+" рік недоступний";showPending(null);return;}
+  if(!registry){status.textContent="Реєстр разових рад за "+year+" рік недоступний";showReview(null);return;}
   const today=kyivCalendar.format(new Date());
   const entries=new Map();
   for(const item of registry.members.get(key)??[]){
@@ -2265,7 +2312,7 @@ function renderRatingIndicators(workspace){
   }
   const hoursPerRole=32;
   const total=entries.size*hoursPerRole;
-  heading.textContent=displayPersonName(name)+" · "+year+" · "+total+" год";
+
   status.textContent="Підсумок за підключеними записами";
   breakdown.append(el("h3","П. 32 · Разові ради · "+total+" год"));
   const list=el("ul");list.className="pilot-list";
@@ -2277,8 +2324,9 @@ function renderRatingIndicators(workspace){
    row.append(code,description,el("strong",hoursPerRole+" год"));list.append(row);
   }
   if(list.childElementCount)breakdown.append(list);
-  showPending(registry);
- }).catch(()=>{status.textContent="Не вдалося завантажити реєстр разових рад";showPending(null);});
+  const approvedHours=showReview(registry);
+  heading.textContent=displayPersonName(name)+" · "+year+" · "+(total+approvedHours)+" год";
+ }).catch(()=>{status.textContent="Не вдалося завантажити реєстр разових рад";showReview(null);});
  for(const [number,title,rows] of ratingCriteria){
   const item=el("details");item.className="workspace-card rating-criterion";
   const summary=el("summary",number+". "+title);
