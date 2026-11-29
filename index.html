@@ -250,10 +250,9 @@ button.pilot-status:hover{background:#dcecff;color:#15447f}
  .course-nav{padding:8px 4px 4px}
  .course-nav :is(button,select),.directory-tools button,.card-navigation button{min-height:44px}
  .home-sections{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
- .home-card{position:relative;min-height:78px;padding:24px 6px 6px;gap:0}
+ .home-card{position:relative;min-height:104px;padding:6px;gap:0}
  .home-card .home-icon{position:absolute;inset-block-start:4px;inset-inline-start:5px;width:30px;height:22.5px}
  .home-card .home-caption{max-width:100%;line-height:1.2}
- .home-card.home-student-tile{padding-block:10px 16px}
  input,select,textarea{font-size:16px}
 }
 @media(max-width:600px){
@@ -1566,7 +1565,6 @@ function renderHome(workspace){
   const label=section===1?"Аспіранти":section==="supervisors"?"Наукові керівники":workspaceNames[section];
   const tile=button("",()=>openRosterSection(section));tile.className="home-card";
   if(section==="ratingIndicators")tile.classList.add("home-rating");
-  if(section===1||section==="doctoralStudents")tile.classList.add("home-student-tile");
   tile.setAttribute("aria-label",label);
   tile.append(homeIcon(section),homeCaption(section,label));
   grid.append(tile);
