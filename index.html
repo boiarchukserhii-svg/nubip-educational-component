@@ -1291,6 +1291,7 @@ function renderAcademicStaff(workspace,archive){
  const accreditationActivity=new Set();
  for(const program of accreditationPrograms){
   const name=program.guarantor;
+  if(!name)continue;
   const key=councilNameKey(name);
   if(!groups.has(key))groups.set(key,{name,students:[]});
   if(program.accreditationYear===year)accreditationActivity.add(key);
@@ -2345,6 +2346,7 @@ function staffDirectory(registries){
  };
  const guarantorKeys=new Set();
  for(const {guarantor} of accreditationPrograms){
+  if(!guarantor)continue;
   add(guarantor);
   guarantorKeys.add(councilNameKey(guarantor));
  }
@@ -2528,7 +2530,7 @@ function staffRatingRecords(staff,year,registry,today,approvals,excluded,experti
   });
  }
  for(const program of accreditationPrograms){
-  if(councilNameKey(program.guarantor)!==key)continue;
+  if(!program.guarantor||councilNameKey(program.guarantor)!==key)continue;
   const programName="ОНП «"+program.name+"»";
   if(program.projectGroupYears?.includes(year)){
    records.set(JSON.stringify([year,key,60,program.programId]),{
@@ -2699,25 +2701,64 @@ const accreditationPrograms=[
   name:"Психологія",
   code:"053",
   level:"Доктор філософії",
-  status:"Акредитовано",
   programId:"48374",
   guarantor:"Полунін Олексій Васильович",
   projectGroupYears:[2026],
   accreditationYear:2026,
   validUntil:"2031-07-01",
   projectGroup:[]
- }
+ },
+ ...[
+  ["141","Електроенергетика, електротехніка та електромеханіка","2031-07-01"],
+  ["151","Автоматизація та комп’ютерно-інтегровані технології","2031-07-01","Шворов Сергій Андрійович","36915"],
+  ["091","Біотехнології біологічних систем","2031-07-01","Прилуцька Світлана Володимирівна",null,"Біологія та біохімія"],
+  ["076","Підприємництво, торгівля та біржова діяльність","2031-07-01"],
+  ["072","Фінанси, банківська справа та страхування","2031-07-01"],
+  ["071","Облік і оподаткування","2030-07-01"],
+  ["032","Історія України","2029-07-01",null,null,"Історія та археологія"],
+  ["073","Менеджмент","2028-07-01"],
+  ["206","Садово-паркове господарство"],
+  ["102","Хімія"],
+  ["207","Водні біоресурси та аквакультура"],
+  ["204","Технології виробництва і переробки продукції тваринництва",null,"Рубан Сергій Юрійович",null,"Технологія виробництва і переробки продукції тваринництва"],
+  ["202","Захист і карантин рослин"],
+  ["101","Екологія"],
+  ["033","Філософія","2028-07-01"],
+  ["015","Професійна освіта","2028-07-01",null,null,"Професійна освіта (за спеціалізаціями)"],
+  ["091","Біологія","2028-07-01",null,null,"Біологія та біохімія"],
+  ["133","Галузеве машинобудування"],
+  ["187","Деревообробні та меблеві технології"],
+  ["011","Освітні, педагогічні науки","2027-07-01"],
+  ["081","Право"],
+  ["051","Економіка підприємств та галузей національного господарства","2027-07-01",null,null,"Економіка"],
+  ["051","Економіка природокористування та охорони навколишнього середовища","2027-07-01",null,null,"Економіка"],
+  ["212","Ветеринарна гігієна, санітарія і експертиза"],
+  ["075","Маркетинг"],
+  ["201","Агрономія"],
+  ["122","Інформаційні технології","2027-12-31",null,null,"Комп’ютерні науки"],
+  ["205","Лісове господарство"],
+  ["181","Харчові технології"],
+  ["211","Заразна патологія тварин","2027-07-01",null,null,"Ветеринарна медицина"],
+  ["211","Незаразна патологія тварин","2027-07-01",null,null,"Ветеринарна медицина"],
+  ["281","Публічне управління та адміністрування"]
+ ].map(([code,name,validUntil,guarantor,programId,specialty])=>({
+  code,name,validUntil,guarantor,programId,specialty,level:"Доктор філософії",projectGroup:[]
+ }))
 ];
+function accreditationProgramStatus(program){
+ if(!program.validUntil)return "Строк дії уточнюється";
+ return kyivCalendar.format(new Date())<=program.validUntil?"Акредитовано":"Строк акредитації завершився";
+}
 function openAccreditationProgram(program){
  $("accreditationProgramTitle").textContent=program.name;
  const fields=el("dl");fields.className="profile-fields";
  for(const [label,value] of [
-  ["Спеціальність",program.code+" · "+program.name],
+  ["Спеціальність",program.code+" · "+(program.specialty??program.name)],
   ["Рівень вищої освіти",program.level],
-  ["ID програми в ЄДЕБО",program.programId],
-  ["Статус акредитації",program.status],
-  ["Гарант ОНП",displayPersonName(program.guarantor)],
-  ["Термін дії акредитації","До "+dateLabel(program.validUntil)]
+  ["ID програми в ЄДЕБО",program.programId??"Уточнюється"],
+  ["Статус акредитації",accreditationProgramStatus(program)],
+  ["Гарант ОНП",program.guarantor?displayPersonName(program.guarantor):"Уточнюється"],
+  ["Термін дії акредитації",program.validUntil?"До "+dateLabel(program.validUntil):"Уточнюється"]
  ])fields.append(el("dt",label),el("dd",value));
  const group=button("Проєктна група",()=>openAccreditationProjectGroup(program));
  group.className="primary";
@@ -2745,7 +2786,7 @@ function renderAccreditation(workspace){
  for(const program of accreditationPrograms){
   const tile=button("",()=>openAccreditationProgram(program));tile.className="student-card accreditation-tile";
   tile.setAttribute("aria-haspopup","dialog");
-  tile.append(el("strong",program.code+" · "+program.name),el("span",program.status));
+  tile.append(el("strong",program.code+" · "+program.name),el("span",accreditationProgramStatus(program)));
   cards.append(tile);
  }
  workspace.replaceChildren(cards);
