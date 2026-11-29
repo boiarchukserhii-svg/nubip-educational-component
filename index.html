@@ -1305,7 +1305,7 @@ function renderAcademicStaff(workspace,archive){
  const doctoralActivity=new Set();
  const accreditationActivity=new Set();
  for(const program of accreditationPrograms){
-  const name=program.guarantor;
+  const name=accreditationGuarantor(program);
   if(!name)continue;
   const key=councilNameKey(name);
   if(!groups.has(key))groups.set(key,{name,students:[]});
@@ -2360,7 +2360,8 @@ function staffDirectory(registries){
   if(key&&!groups.has(key))groups.set(key,{name,students:[]});
  };
  const guarantorKeys=new Set();
- for(const {guarantor} of accreditationPrograms){
+ for(const program of accreditationPrograms){
+  const guarantor=accreditationGuarantor(program);
   if(!guarantor)continue;
   add(guarantor);
   guarantorKeys.add(councilNameKey(guarantor));
@@ -2545,7 +2546,8 @@ function staffRatingRecords(staff,year,registry,today,approvals,excluded,experti
   });
  }
  for(const program of accreditationPrograms){
-  if(!program.guarantor||councilNameKey(program.guarantor)!==key)continue;
+  const guarantor=accreditationGuarantor(program);
+  if(!guarantor||councilNameKey(guarantor)!==key)continue;
   const programName="ОНП «"+program.name+"»";
   if(program.projectGroupYears?.includes(year)){
    records.set(JSON.stringify([year,key,60,program.programId]),{
@@ -2711,6 +2713,12 @@ function renderRatingIndicators(workspace){
   catalog.replaceChildren(tools,cards);update();
  });
 }
+const accreditationGuarantorsKey="nubip-accreditation-guarantors-v1";
+const accreditationProgramKey=program=>JSON.stringify([program.code,program.name]);
+function accreditationGuarantor(program){
+ const overrides=cloudUser?readRecord(accreditationGuarantorsKey):null;
+ return overrides?.[accreditationProgramKey(program)]??program.guarantor??"";
+}
 const accreditationPrograms=[
  {
   name:"Психологія",
@@ -2764,7 +2772,8 @@ function accreditationProgramStatus(program){
  if(!program.validUntil)return "Строк дії уточнюється";
  return kyivCalendar.format(new Date())<=program.validUntil?"Акредитовано":"Строк акредитації завершився";
 }
-function openAccreditationProgram(program){
+function renderAccreditationProgram(program){
+ const guarantor=accreditationGuarantor(program);
  $("accreditationProgramTitle").textContent=program.name;
  const fields=el("dl");fields.className="profile-fields";
  for(const [label,value] of [
@@ -2772,7 +2781,7 @@ function openAccreditationProgram(program){
   ["Рівень вищої освіти",program.level],
   ["ID програми в ЄДЕБО",program.programId??"Уточнюється"],
   ["Статус акредитації",accreditationProgramStatus(program)],
-  ["Гарант ОНП",program.guarantor?displayPersonName(program.guarantor):"Уточнюється"],
+  ["Гарант ОНП",guarantor?displayPersonName(guarantor):"Уточнюється"],
   ["Термін дії акредитації",program.validUntil?"До "+dateLabel(program.validUntil):"Уточнюється"]
  ])fields.append(el("dt",label),el("dd",value));
  const group=button("Проєктна група",()=>openAccreditationProjectGroup(program));
@@ -2780,7 +2789,46 @@ function openAccreditationProgram(program){
  group.setAttribute("aria-haspopup","dialog");
  const actions=el("div");actions.className="doctoral-council-actions";
  actions.append(group);
- $("accreditationProgramBody").replaceChildren(fields,actions);
+ const body=$("accreditationProgramBody");
+ body.replaceChildren(fields,actions);
+ if(cloudUser&&cloudState){
+  const edit=button(guarantor?"Редагувати гаранта":"Додати гаранта",()=>{
+   const revision=cloudState?.revision;
+   const form=el("form");form.className="workspace-card";
+   const label=el("label","ПІБ гаранта ОНП"),input=el("input");
+   input.required=true;input.maxLength=150;input.value=guarantor;
+   label.append(input);
+   const controls=el("div");controls.className="toolbar";
+   const save=el("button","Зберегти");save.type="submit";save.className="primary";
+   controls.append(save,button("Скасувати",()=>{
+    form.remove();edit.hidden=false;edit.focus();
+   }));
+   const message=el("p");message.setAttribute("role","status");
+   form.append(label,controls,message);
+   form.onsubmit=async event=>{
+    event.preventDefault();
+    const name=fixApostrophe(input.value).trim().replace(/\s+/g," ");
+    if(!name){message.textContent="Введіть ПІБ гаранта";return;}
+    if(!cloudUser||!cloudState)return;
+    if(revision!==cloudState.revision){
+     message.textContent="Дані змінилися в іншому сеансі. Відкрийте форму знову";
+     return;
+    }
+    save.disabled=true;
+    try{
+     const current=readRecord(accreditationGuarantorsKey)??{};
+     await writeRecord(accreditationGuarantorsKey,{...current,[accreditationProgramKey(program)]:name});
+     renderAccreditationProgram(program);
+     body.querySelector("button").focus();
+    }catch(error){message.textContent=syncError(error);save.disabled=false;}
+   };
+   edit.hidden=true;body.append(form);input.focus();
+  });
+  actions.append(edit);
+ }
+}
+function openAccreditationProgram(program){
+ renderAccreditationProgram(program);
  $("accreditationProgram").showModal();
 }
 function openAccreditationProjectGroup(program){
