@@ -2394,23 +2394,24 @@ function staffRatingRecords(staff,year,registry,today,approvals,excluded,experti
   for(const student of staff.students){
    const card=registryStudents.get(student.id)??student;
    const studentName=displayPersonName(card.name);
-   if((year===Number(today.slice(0,4))&&!isArchived(card))||approvals[JSON.stringify([year,key,18,student.id])]===true){
-    records.set(JSON.stringify([year,key,18,student.id]),{
+   const defenses=(registry?councilsForStudent(registry,student):[]).filter(defense=>
+    defense.date?.startsWith(year+"-")&&defense.date<=today);
+   const supervisionId=JSON.stringify([year,key,18,student.id]);
+   const activeThisYear=year===Number(today.slice(0,4))&&!isArchived(card);
+   if(activeThisYear||defenses.length||approvals[supervisionId]===true){
+    records.set(supervisionId,{
      label:"П. 18 · "+studentName+" · виконання індивідуального плану",
      point:18,studentName,action:"Аспірант",open:()=>showSupervisorStudent(student),hours:50,condition:"Аспірант виконав індивідуальний план"
     });
    }
-   if(registry){
-    for(const defense of councilsForStudent(registry,student)){
-     if(!defense.date?.startsWith(year+"-")||defense.date>today)continue;
-     records.set(JSON.stringify([year,key,25,defense.defense_id]),{
-      label:"П. 25 · "+defense.council+" · "+studentName,
-      point:25,studentName,action:"Захист",open:()=>openCouncilDetails(defense,registry.membersByDefense.get(defense.defense_id)??[]),hours:150,condition:"Дисертацію виконано в НУБіП, захист відбувся, керівництво підтверджено"
-     });
-    }
+   for(const defense of defenses){
+    records.set(JSON.stringify([year,key,25,defense.defense_id]),{
+     label:"П. 25 · "+defense.council+" · "+studentName,
+     point:25,studentName,action:"Захист",open:()=>openCouncilDetails(defense,registry.membersByDefense.get(defense.defense_id)??[]),hours:150,condition:"Дисертацію виконано в НУБіП, захист відбувся, керівництво підтверджено"
+    });
    }
   }
-  
+
   for(const council of doctoralCouncilRecords){
    const [number]=council;
    if(!doctoralCouncilInYear(council,year,today))continue;
