@@ -2887,18 +2887,37 @@ function renderDoctoralStudents(workspace,section){
   toolbar.append(importButton,input);
  }
  const year=section==="doctoralYear1"?1:section==="doctoralYear2"?2:null;
- const cards=el("div");cards.className="student-cards";
+ const directory=el("div");directory.className="directory-course";
  const label=el("label","Пошук за ПІБ"),search=el("input");search.type="search";label.append(search);
  const source=(archive?roster.filter(card=>!active.includes(card)):active.filter(card=>!year||card.year===year))
   .sort((a,b)=>rosterCollator.compare(a.name,b.name));
  function update(){
-  const query=councilNameKey(search.value);
-  const matches=source.filter(card=>councilNameKey(card.name).includes(query));
-  cards.replaceChildren(...matches.map(card=>personCard(card.name,card.status,()=>openDoctoralStudent(card),true)));
-  if(!matches.length)cards.append(el("p",year?"На цей рік навчання картки ще не призначено":"Карток докторантів не знайдено"));
+  const query=searchableName(search.value.trim());
+  const groups=new Map();
+  for(const student of source){
+   if(!searchableName(student.name).includes(query))continue;
+   const specialty=student.specialty||"Спеціальність не зазначено";
+   if(!groups.has(specialty))groups.set(specialty,[]);
+   groups.get(specialty).push(student);
+  }
+  directory.replaceChildren(...[...groups].sort(([a],[b])=>rosterCollator.compare(a,b)).map(([specialty,students])=>{
+   const group=el("div");group.className="directory-specialty";
+   const block=el("div");block.className="directory-program";
+   const cards=el("div");cards.className="student-cards";
+   for(const student of students){
+    const subtitle=archive?student.status:student.status==="Продовжено академвідпустку"?"Академвідпустка":student.form;
+    const card=personCard(student.name,subtitle,()=>openDoctoralStudent(student),true);
+    card.setAttribute("aria-haspopup","dialog");
+    cards.append(card);
+   }
+   block.append(cards);
+   group.append(el("h3",specialty),block);
+   return group;
+  }));
+  if(!groups.size)directory.append(el("p",year&&!source.length?"На цей рік навчання картки ще не призначено":"За цими умовами докторантів не знайдено"));
  }
  search.oninput=update;
- workspace.replaceChildren(toolbar,label,status,cards);
+ workspace.replaceChildren(toolbar,label,status,directory);
  update();
 }
 function renderWorkspace(){
