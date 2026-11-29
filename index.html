@@ -263,6 +263,12 @@ button.pilot-status:hover{background:#dcecff;color:#15447f}
  .site-footer #cloudLogout{width:100%;margin-inline-start:0}
 }
 #cloudPanel:not(:has(button:not([hidden]),#cloudStatus:not(:empty))){display:none}
+@media(max-width:850px){
+ .supervisor-cards.active-supervisor-cards{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .active-supervisor-cards .student-card-name{grid-template-rows:repeat(3,minmax(1.35em,auto))}
+ .active-supervisor-cards .student-card-name>span{white-space:normal;overflow-wrap:anywhere}
+ .active-supervisor-cards .student-card-mode{white-space:normal}
+}
 </style></head><body>
 <section id="cloudPanel" aria-label="Збереження даних" class="toolbar">
  <button id="cloudLogin" type="button" disabled>Увійти через Google</button>
@@ -1179,7 +1185,7 @@ function supervisorGroups(nameKey){
 }
 function renderSupervisors(list,query,archive){
  const groups=supervisorGroups(normalizeTitle),cards=el("div");
- cards.className="student-cards supervisor-cards";
+ cards.className=archive?"student-cards supervisor-cards":"student-cards supervisor-cards active-supervisor-cards";
  for(const {name,students:allMembers} of [...groups.values()].sort((a,b)=>rosterCollator.compare(a.name,b.name))){
   const members=allMembers.filter(student=>isArchived(registryStudents.get(student.id)??student)===archive);
   const matches=normalizeTitle(name).includes(query)?members:members.filter(student=>normalizeTitle(student.name).includes(query));
