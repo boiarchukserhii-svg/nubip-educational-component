@@ -2246,8 +2246,16 @@ function renderRatingIndicators(workspace){
  },true);
  card.setAttribute("aria-controls",breakdown.id);
  card.setAttribute("aria-expanded",String(!breakdown.hidden));
+ const navigation=el("div");navigation.className="toolbar card-navigation";
+ navigation.setAttribute("role","group");navigation.setAttribute("aria-label","Навігація картки рейтингу");
+ const back=button("До показників рейтингу",()=>{
+  breakdown.hidden=true;
+  card.setAttribute("aria-expanded","false");
+  card.focus();
+ });back.className="primary";
+ navigation.append(back,button("На головну",returnHome));
  const status=el("p","Завантаження даних рейтингу…");status.setAttribute("role","status");
- breakdown.append(status);
+ breakdown.append(navigation,status);
  cards.append(card);pilot.append(cards,breakdown);
  const criteria=el("details");criteria.className="workspace-card rating-criterion";
  criteria.append(el("summary","Правила нарахування"));
