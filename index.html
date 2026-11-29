@@ -263,12 +263,12 @@ button.pilot-status:hover{background:#dcecff;color:#15447f}
  .site-footer #cloudLogout{width:100%;margin-inline-start:0}
 }
 #cloudPanel:not(:has(button:not([hidden]),#cloudStatus:not(:empty))){display:none}
-.supervisor-mobile-given-names{display:none}
+.mobile-given-names{display:none}
 @media(max-width:850px){
- .active-supervisor-cards .student-card-name{grid-template-rows:repeat(2,1.35em)}
- .active-supervisor-cards .student-card-name>span:nth-child(2),
- .active-supervisor-cards .student-card-name>span:nth-child(3){display:none}
- .active-supervisor-cards .supervisor-mobile-given-names{display:block}
+ .student-card-name.compact-mobile-name{grid-template-rows:repeat(2,1.35em)}
+ .compact-mobile-name>span:nth-child(2),
+ .compact-mobile-name>span:nth-child(3){display:none}
+ .compact-mobile-name>.mobile-given-names{display:block}
 }
 </style></head><body>
 <section id="cloudPanel" aria-label="Збереження даних" class="toolbar">
@@ -659,7 +659,7 @@ function refreshRosterFilters(){
  }
  $("openRosterFilters").textContent=rosterFilters.specialty||rosterFilters.program?"Фільтри · активні":"Фільтри";
 }
-function personCard(name,subtitle,click){
+function personCard(name,subtitle,click,compactMobileName=false){
  name=displayPersonName(name);
  const card=button("",click), text=el("span"), icon=el("span"), fullName=el("span");
  const [surname,givenName,...patronymic]=name.trim().split(/\s+/);
@@ -671,6 +671,12 @@ function personCard(name,subtitle,click){
  text.className="student-card-text";
  fullName.className="student-card-name";
  fullName.append(el("span",surname),el("span",givenName??""),el("span",patronymic.join(" ")));
+ if(compactMobileName){
+  fullName.classList.add("compact-mobile-name");
+  const mobileName=el("span",[givenName,...patronymic].filter(Boolean).join(" "));
+  mobileName.className="mobile-given-names";
+  fullName.append(mobileName);
+ }
  const caption=el("span",subtitle);
  caption.className="student-card-mode";
  text.append(fullName);
@@ -731,7 +737,7 @@ function renderDirectory(matches){
    const orderedStudents=[...program.students].sort((a,b)=>rosterCollator.compare(a.name,b.name));
    for(const student of orderedStudents){
     const subtitle=student.status==="Академічна відпустка"?"Академвідпустка":student.mode;
-    const card=personCard(student.name,subtitle,()=>openStudent(student));
+    const card=personCard(student.name,subtitle,()=>openStudent(student),true);
     card.id="student-card-"+student.id;
     card.classList.toggle("feminine-accent",accents.has(student.id));
     card.setAttribute("aria-label",[displayPersonName(student.name),student.mode,student.status==="Навчається"?"":student.status].filter(Boolean).join(", "));
@@ -1186,7 +1192,7 @@ function supervisorGroups(nameKey){
 }
 function renderSupervisors(list,query,archive){
  const groups=supervisorGroups(normalizeTitle),cards=el("div");
- cards.className=archive?"student-cards supervisor-cards":"student-cards supervisor-cards active-supervisor-cards";
+ cards.className="student-cards supervisor-cards";
  for(const {name,students:allMembers} of [...groups.values()].sort((a,b)=>rosterCollator.compare(a.name,b.name))){
   const members=allMembers.filter(student=>isArchived(registryStudents.get(student.id)??student)===archive);
   const matches=normalizeTitle(name).includes(query)?members:members.filter(student=>normalizeTitle(student.name).includes(query));
@@ -1194,15 +1200,8 @@ function renderSupervisors(list,query,archive){
   const card=personCard(name,"Аспіранти · "+(archive?matches.length:members.length),()=>{
    if(archive)openSupervisorProfile(name,members,allMembers);
    else openActiveSupervisor(name,members,allMembers);
-  });
+  },!archive);
   card.setAttribute("aria-haspopup","dialog");
-  if(!archive){
-   const fullName=card.querySelector(".student-card-name");
-   const [,givenName,patronymic]=fullName.children;
-   const mobileName=el("span",[givenName.textContent,patronymic.textContent].filter(Boolean).join(" "));
-   mobileName.className="supervisor-mobile-given-names";
-   fullName.append(mobileName);
-  }
   cards.append(card);
  }
  list.append(cards.childElementCount?cards:el("p","Наукових керівників за цими умовами не знайдено"));
