@@ -98,7 +98,14 @@ button:disabled{opacity:.55;cursor:default}
 button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid #719ee5;outline-offset:2px}
 label{display:grid;gap:4px;font-size:13px;font-weight:620}
 input,select{min-width:0;width:100%;padding:8px;border:1px solid #cbd9e9;border-radius:8px;background:white;color:inherit}
-.doctoral-council-actions{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.doctoral-council-actions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.doctoral-council-actions button{min-width:0;min-height:44px}
+.doctoral-leadership{list-style:none;padding:0}
+.doctoral-leadership li+li{margin-top:8px}
+.doctoral-leadership li>span{display:block}
+@media(max-width:470px){
+ .doctoral-council-actions{grid-template-columns:minmax(0,1fr);grid-auto-rows:1fr}
+}
 .doctoral-composition-cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,195px),1fr));gap:8px;list-style:none;margin:12px 0;padding:0}
 .doctoral-composition-cards .student-card{border-radius:8px;font-weight:600}
 .doctoral-composition-cards.npp-doctoral-defenses .student-card-name{grid-template-rows:repeat(3,minmax(1.35em,auto)) auto;align-content:start}
@@ -1944,16 +1951,16 @@ function openDoctoralCouncilDetails(record){
  body.replaceChildren(el("h3","Спеціальності"),list);
  if(status)body.append(el("p",status));
  if(order)body.append(el("p","Наказ МОН № "+order),el("p",end?"Повноваження · "+dateLabel(start)+" – "+dateLabel(end):"Утворено "+dateLabel(start)));
- const leadership=el("ul");
+ const leadership=el("ul");leadership.className="doctoral-leadership";
  for(const [name,,,role] of doctoralCouncilMembers[number].filter(member=>member[3]<3)){
   const item=el("li");
-  item.append(el("strong",councilLeadershipRoles[role])," · "+displayPersonName(name));
+  item.append(el("strong",councilLeadershipRoles[role]),el("span",displayPersonName(name)));
   leadership.append(item);
  }
  const composition=button("Склад спеціалізованої вченої ради",()=>openDoctoralCouncilComposition(number,status));
  composition.className="primary";
  composition.setAttribute("aria-haspopup","dialog");
- const defenses=button("Захист дисертацій у спеціалізованій вченій раді",()=>openDoctoralCouncilDefenses(number));
+ const defenses=button("Захист дисертацій",()=>openDoctoralCouncilDefenses(number));
  defenses.setAttribute("aria-haspopup","dialog");
  const actions=el("div");actions.className="doctoral-council-actions";
  actions.append(composition,defenses);
