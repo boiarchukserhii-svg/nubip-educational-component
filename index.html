@@ -287,11 +287,11 @@ button.pilot-status:hover{background:#dcecff;color:#15447f}
 .council-announcement{display:inline-flex;align-items:center;justify-content:center;min-height:44px;padding:9px 13px;border-radius:8px;background:#e9f1fc;color:#15447f;font-weight:650;text-decoration:none}
 .council-announcement:hover{background:#dcecff}
 .council-announcement:focus-visible{outline:3px solid #719ee5;outline-offset:2px}
-.accreditation-resource{text-decoration:none}
-.accreditation-resource:hover{text-decoration:underline}
+
+
 .accreditation-tile{display:grid;justify-items:start}
 .accreditation-tile>span{color:#276044}
-.accreditation-documents{display:grid;gap:8px;padding-inline-start:20px}
+
 .rating-criterion .profile-fields{margin-block:10px 0}
 .rating-criterion .profile-fields dd{font-weight:650}
 .rating-hours{white-space:nowrap}
@@ -374,6 +374,10 @@ button.pilot-status:hover{background:#dcecff;color:#15447f}
 <dialog id="doctoralCouncilComposition" aria-labelledby="doctoralCouncilCompositionTitle">
  <div class="dialog-head"><h2 id="doctoralCouncilCompositionTitle">Склад спеціалізованої вченої ради</h2><button type="button" class="primary" data-close="doctoralCouncilComposition">Назад до картки ради</button></div>
  <div id="doctoralCouncilCompositionBody"></div>
+</dialog>
+<dialog id="accreditationProjectGroup" aria-labelledby="accreditationProjectGroupTitle">
+ <div class="dialog-head"><h2 id="accreditationProjectGroupTitle">Проєктна група</h2><button type="button" class="primary" data-close="accreditationProjectGroup">Назад до картки ОНП</button></div>
+ <div id="accreditationProjectGroupBody"></div>
 </dialog>
 <dialog id="accreditationProgram" aria-labelledby="accreditationProgramTitle">
  <div class="dialog-head"><h2 id="accreditationProgramTitle"></h2><div class="dialog-navigation"><button type="button" class="primary" data-close="accreditationProgram">Назад</button><button type="button" data-card-home>На головну</button></div></div>
@@ -2618,16 +2622,8 @@ const accreditationPrograms=[
   status:"Акредитовано",
   programId:"48374",
   guarantor:"Полунін Олексій Васильович",
-  visit:"16–18.02.2026",
-  documents:[
-   ["Відомості про самооцінювання","Відомості"],
-   ["Наказ про призначення експертної групи","Наказ"],
-   ["Програма роботи експертної групи","Програма"],
-   ["Звіт експертної групи","Звіт"],
-   ["Висновок галузевої експертної ради","Експертний висновок"],
-   ["Рішення НАЗЯВО","Рішення"],
-   ["Сертифікат про акредитацію","Сертифікат"]
-  ]
+  validUntil:"2031-07-01",
+  projectGroup:[]
  }
 ];
 function openAccreditationProgram(program){
@@ -2639,17 +2635,28 @@ function openAccreditationProgram(program){
   ["ID програми в ЄДЕБО",program.programId],
   ["Статус акредитації",program.status],
   ["Гарант ОНП",displayPersonName(program.guarantor)],
-  ["Візит експертної групи",program.visit]
+  ["Термін дії акредитації","До "+dateLabel(program.validUntil)]
  ])fields.append(el("dt",label),el("dd",value));
- const documents=el("ul");documents.className="accreditation-documents";
- for(const [label,file] of program.documents){
-  const link=el("a",label);link.className="accreditation-resource";
-  link.href="https://nubip.edu.ua/sites/default/files/rich_text_files/"+encodeURIComponent(program.code+"_"+file+".pdf");
-  link.target="_blank";link.rel="noopener";
-  const item=el("li");item.append(link);documents.append(item);
- }
- $("accreditationProgramBody").replaceChildren(fields,el("h3","Документи акредитації"),documents);
+ const group=button("Проєктна група",()=>openAccreditationProjectGroup(program));
+ group.className="primary";
+ group.setAttribute("aria-haspopup","dialog");
+ const actions=el("div");actions.className="doctoral-council-actions";
+ actions.append(group);
+ $("accreditationProgramBody").replaceChildren(fields,actions);
  $("accreditationProgram").showModal();
+}
+function openAccreditationProjectGroup(program){
+ const dialog=$("accreditationProjectGroup");
+ const body=$("accreditationProjectGroupBody");
+ if(program.projectGroup.length){
+  const members=el("ul");members.className="doctoral-composition-cards";
+  members.append(...program.projectGroup.map(doctoralPersonCard));
+  body.replaceChildren(members);
+ }else{
+  body.replaceChildren(el("p","Склад проєктної групи ще не додано"));
+ }
+ dialog.scrollTop=0;
+ dialog.showModal();
 }
 function renderAccreditation(workspace){
  const cards=el("div");cards.className="student-cards";
