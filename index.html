@@ -247,6 +247,11 @@ button.pilot-status:hover{background:#dcecff;color:#15447f}
  .staff-card-with-defense .student-card{padding-inline-end:55px}
 }
 .site-footer #cloudLogout{margin-inline-start:12px;vertical-align:middle}
+@media(max-width:850px){
+ .site-footer{display:grid;grid-template-columns:minmax(0,1fr)}
+ .site-footer>*{min-height:44px}
+ .site-footer #cloudLogout{width:100%;margin-inline-start:0}
+}
 #cloudPanel:not(:has(button:not([hidden]),#cloudStatus:not(:empty))){display:none}
 </style></head><body>
 <section id="cloudPanel" aria-label="Збереження даних" class="toolbar">
