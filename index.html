@@ -588,7 +588,8 @@ async function writeRecord(key,value,dialogId){
 }
 const rosterScope=student=>rosterCourse==="archive"?isArchived(student):!isArchived(student)&&courseNumber(student)===rosterCourse;
 const fixApostrophe=value=>String(value??"").replace(/\x60/g,"'");
-const displayPersonName=value=>fixApostrophe(value).trim().replace(/^\S+/,surname=>surname.toLocaleUpperCase("uk"));
+const correctRegistryPersonName=value=>typeof value==="string"?value.replace(/(^|[^\p{L}])Мірошниченко(?=\s+Валентина\s+Іванівна(?:$|[^\p{L}]))/giu,"$1Мірошніченко"):value;
+const displayPersonName=value=>fixApostrophe(correctRegistryPersonName(value)).trim().replace(/^\S+/,surname=>surname.toLocaleUpperCase("uk"));
 const searchableName=value=>fixApostrophe(value).replace(/[’ʼ]/g,"'").toLocaleLowerCase("uk");
 function readSavedRoster(roster){
  return Array.isArray(roster)?roster.filter(student=>student&&Number.isInteger(student.cohort))
@@ -949,7 +950,7 @@ function renderStudyHistory(history=[]){
  if(!entries.length)$("studyHistoryList").append(el("li","У реєстрі немає записів"));
 }
 const councilRoles={chair:"Голова ради",reviewer:"Рецензент"};
-const councilNameKey=value=>normalizeTitle(value).replace(/['’ʼ]/g,"").replace(/[‐‑–]/g,"-");
+const councilNameKey=value=>normalizeTitle(correctRegistryPersonName(value)).replace(/['’ʼ]/g,"").replace(/[‐‑–]/g,"-");
 const councilRecords=new Map();
 function addCouncilRecord(index,key,record){
  if(!index.has(key))index.set(key,[]);
