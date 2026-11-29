@@ -291,6 +291,12 @@ button.pilot-status:hover{background:#dcecff;color:#15447f}
 .rating-activity-group h4{margin:10px 0 5px}
 .rating-activity-group .pilot-list .pilot-code{flex:0 0 112px;width:112px;height:44px;text-align:center;white-space:normal;line-height:1.15}
 .rating-activity-group .pilot-list li>div{flex:1 1 0}
+@media(max-width:850px){
+ .rating-activity-group .pilot-list li{display:grid;grid-template-columns:112px minmax(0,1fr) max-content;align-items:center;column-gap:8px}
+ .rating-activity-group .pilot-list li>div{min-width:0}
+ .rating-activity-group .pilot-list li>button:not(.pilot-code){grid-column:2/-1;justify-self:end}
+ .rating-activity-name{display:grid;grid-template-rows:repeat(3,minmax(1.2em,auto));line-height:1.2;overflow-wrap:anywhere}
+}
 </style></head><body>
 <section id="cloudPanel" aria-label="Збереження даних" class="toolbar">
  <button id="cloudLogin" type="button" disabled>Увійти через Google</button>
@@ -2251,6 +2257,12 @@ function openRatingDoctoralDefense(number,year,candidate){
  body.replaceChildren(el("h3",displayPersonName(candidate)),fields);
  $("councilDetails").showModal();
 }
+function ratingActivityName(name){
+ const [surname,givenName,...patronymic]=name.trim().split(/\s+/);
+ const fullName=el("strong");fullName.className="rating-activity-name";
+ fullName.append(el("span",surname)," ",el("span",givenName??"")," ",el("span",patronymic.join(" ")));
+ return fullName;
+}
 function renderRatingIndicators(workspace){
  const name="Мединська Наталія Василівна",year=2026;
  const key=councilNameKey(name);
@@ -2329,7 +2341,7 @@ function renderRatingIndicators(workspace){
    const group=groups.get(point);
    const row=el("li"),description=el("div");
    const link=button(action,open);link.className="pilot-code";link.setAttribute("aria-haspopup","dialog");
-   description.append(el("strong",studentName));
+   description.append(ratingActivityName(studentName));
    const value=el("strong",hours+" год");value.className="rating-hours";
    row.append(link,description,value);
    if(approvals[id]===true){
@@ -2390,8 +2402,9 @@ function renderRatingIndicators(workspace){
    const row=el("li"),description=el("div");
    const code=button(defense.council,()=>openCouncilDetails(defense,registry.membersByDefense.get(defense.defense_id)??[]));
    code.className="pilot-code";code.setAttribute("aria-haspopup","dialog");
-   description.append(el("strong",displayPersonName(defense.candidate_display||defense.candidate)),el("div",dateLabel(defense.date)+" · "+role));
-   row.append(code,description,el("strong",hoursPerRole+" год"));onceRows.push(row);
+   description.append(ratingActivityName(displayPersonName(defense.candidate_display||defense.candidate)),el("div",dateLabel(defense.date)+" · "+role));
+   const value=el("strong",hoursPerRole+" год");value.className="rating-hours";
+   row.append(code,description,value);onceRows.push(row);
   }
   const approvedHours=showReview(registry,onceRows,total);
   const subtitle=year+" · "+(total+approvedHours)+" год";
