@@ -1270,6 +1270,13 @@ function renderAcademicStaff(workspace,archive){
  const today=kyivCalendar.format(new Date());
  const year=Number(today.slice(0,4));
  const doctoralActivity=new Set();
+ const accreditationActivity=new Set();
+ for(const program of accreditationPrograms){
+  const name=program.guarantor;
+  const key=councilNameKey(name);
+  if(!groups.has(key))groups.set(key,{name,students:[]});
+  if(program.accreditationYear===year)accreditationActivity.add(key);
+ }
  for(const name of confirmedStaffDefenses2026){
   const key=councilNameKey(name);
   if(!groups.has(key))groups.set(key,{name,students:[]});
@@ -1297,9 +1304,9 @@ function renderAcademicStaff(workspace,archive){
   if(archive&&(!ready||registryFailed))return;
   for(const [key,{name,students:allMembers}] of [...groups].sort((a,b)=>rosterCollator.compare(a[1].name,b[1].name))){
    if(!key.includes(query))continue;
-   if(doctoralExternalMembers.has(key)&&!confirmedStaffDefenseKeys2026.has(key))continue;
+   if(doctoralExternalMembers.has(key)&&!confirmedStaffDefenseKeys2026.has(key)&&!accreditationActivity.has(key))continue;
    const members=allMembers.filter(student=>!isArchived(registryStudents.get(student.id)??student));
-   const active=members.length>0||doctoralActivity.has(key)||Boolean(currentRegistry?.members.has(key))
+   const active=members.length>0||doctoralActivity.has(key)||accreditationActivity.has(key)||Boolean(currentRegistry?.members.has(key))
     ||staffOwnDefenses(name).some(defense=>Number(defense.year)===year)
     ||Boolean(currentRegistry&&allMembers.some(student=>councilsForStudent(currentRegistry,student).length));
    if(active===archive)continue;
@@ -2622,6 +2629,7 @@ const accreditationPrograms=[
   status:"Акредитовано",
   programId:"48374",
   guarantor:"Полунін Олексій Васильович",
+  accreditationYear:2026,
   validUntil:"2031-07-01",
   projectGroup:[]
  }
