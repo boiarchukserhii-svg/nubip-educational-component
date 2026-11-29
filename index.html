@@ -387,6 +387,10 @@ button.pilot-status:hover{background:#dcecff;color:#15447f}
  <div class="dialog-head"><h2 id="dissertationExpertiseTitle"></h2><div class="dialog-navigation"><button type="button" class="primary" data-close="dissertationExpertise">Назад</button><button type="button" data-card-home>На головну</button></div></div>
  <div id="dissertationExpertiseBody"></div>
 </dialog>
+<dialog id="doctoralDefenseDetails" aria-labelledby="doctoralDefenseDetailsTitle">
+ <div class="dialog-head"><h2 id="doctoralDefenseDetailsTitle"></h2><div class="dialog-navigation"><button type="button" class="primary" data-close="doctoralDefenseDetails">Назад</button><button type="button" data-card-home>На головну</button></div></div>
+ <div id="doctoralDefenseDetailsBody"></div>
+</dialog>
 <dialog id="councilDetails" aria-labelledby="councilDetailsTitle"><div class="dialog-head"><h2 id="councilDetailsTitle"></h2><div class="dialog-navigation" role="group" aria-label="Навігація картки"><button type="button" class="primary" data-close="councilDetails">Назад</button><button type="button" data-card-home>На головну</button></div></div><div id="councilDetailsBody"></div></dialog>
 <dialog id="supervisorProfile" aria-labelledby="pilotName"><div class="dialog-head"><div class="pilot-heading"><span class="student-icon" aria-hidden="true"></span><div><h2 id="pilotName"></h2><div id="pilotCount" class="muted"></div></div></div><div class="dialog-navigation" role="group" aria-label="Навігація картки"><button type="button" class="primary" data-close="supervisorProfile">Назад</button><button type="button" data-card-home>На головну</button></div></div><div class="pilot-controls"><nav id="pilotTabs" aria-label="Розділи картки керівника"></nav></div><div id="pilotContent"></div></dialog>
 <dialog id="activeSupervisor" aria-labelledby="activeSupervisorTitle">
@@ -1063,7 +1067,9 @@ function openActiveSupervisor(name,members,allMembers){
 }
 const doctoralConsultantAssignments=[
  ["01","2026-03-06","Біляк Юлія Вікторівна","Кваша Сергій Миколайович"],
- ["01","2026-03-05","Вакуленко Віталій Леонідович",null]
+ ["01","2026-03-05","Вакуленко Віталій Леонідович",null],
+ ["08","2026-10-22","Паренюк Олена Юріївна","Гудков Ігор Миколайович"],
+ ["05","2026-11-25","Крук Ольга Павлівна","Угнівенко Анатолій Миколайович"]
 ];
 function doctoralConsultantFact(number,year,candidate){
  const assignment=doctoralConsultantAssignments.find(([council,date,name])=>
@@ -2165,7 +2171,18 @@ function openDoctoralCouncilDefenses(number){
  if(!years.length)body.append(el("p",records?"У переліку ради поки немає записів":"Дані про захисти цієї ради поки не завантажено"));
  for(const year of years){
   const list=el("ul");list.className="doctoral-composition-cards";
-  for(const name of records[year])list.append(doctoralPersonCard(name));
+  for(const name of records[year]){
+   const card=doctoralPersonCard(name);
+   const announcement=doctoralDefenseAnnouncements2026.find(([c,date,candidate,degree])=>
+    c===number&&date.startsWith(year+"-")&&councilNameKey(candidate)===councilNameKey(name)&&/^доктор /i.test(degree));
+   if(announcement){
+    const details=button("Захист дисертації",()=>openRatingDoctoralDefense(number,year,name));
+    details.setAttribute("aria-haspopup","dialog");
+    details.setAttribute("aria-label","Захист дисертації · "+displayPersonName(name));
+    card.append(details);
+   }
+   list.append(card);
+  }
   body.append(el("h3",year+" рік"),list);
  }
  dialog.showModal();
@@ -2290,8 +2307,8 @@ const ratingCriteria=[
  [87,"Постакредитаційний супровід акредитованих ОНП доктора філософії",[["Гарант ОНП","125 год"],["Члени проєктної групи","125 год"]]]
 ];
 function openRatingDoctoralDefense(number,year,candidate){
- $("councilDetailsTitle").textContent="Захист дисертації";
- const body=$("councilDetailsBody");
+ $("doctoralDefenseDetailsTitle").textContent="Захист дисертації";
+ const body=$("doctoralDefenseDetailsBody");
  const record=doctoralDefenseAnnouncements2026.find(([id,date,name])=>id===number&&date.startsWith(year+"-")&&councilNameKey(name)===councilNameKey(candidate));
  const fields=el("dl");fields.className="profile-fields";
  const details=[["Спеціалізована вчена рада","Д 26.004."+number]];
@@ -2302,7 +2319,7 @@ function openRatingDoctoralDefense(number,year,candidate){
  details.push(...doctoralConsultantFact(number,year,candidate));
  for(const [label,value] of details)if(value)fields.append(el("dt",label),el("dd",value));
  body.replaceChildren(el("h3",displayPersonName(candidate)),fields);
- $("councilDetails").showModal();
+ $("doctoralDefenseDetails").showModal();
 }
 function ratingActivityName(name){
  const [surname,givenName,...patronymic]=name.trim().split(/\s+/);
@@ -2509,8 +2526,9 @@ function staffRatingRecords(staff,year,registry,today,approvals,excluded,experti
   const programName="ОНП «"+program.name+"»";
   if(program.projectGroupYears?.includes(year)){
    records.set(JSON.stringify([year,key,60,program.programId]),{
-    point:60,studentName:programName,action:"Гарант",
-    open:()=>openAccreditationProgram(program),hours:125,automaticallyCredited:true
+    point:60,studentName:programName,label:"П. 60 · "+programName,action:"Гарант",
+    open:()=>openAccreditationProgram(program),hours:125,
+    condition:"Підтверджено роботу гаранта у проєктній групі з розроблення ОНП"
    });
   }
   if(program.accreditationYear!==year)continue;
@@ -2562,7 +2580,7 @@ function renderRatingIndicators(workspace){
   const profiles=directory.map(staff=>{
    const records=staffRatingRecords(staff,year,registry,today,approvals,excluded,expertise);
    const once=ratingOnceEntries(registry,staff,year,today);
-   const total=once.length*32+[...records].reduce((sum,[id,record])=>sum+((record.automaticallyCredited||approvals[id]===true)?record.hours:0),0);
+   const total=once.length*32+[...records].reduce((sum,[id,record])=>sum+(approvals[id]===true?record.hours:0),0);
    return {staff,records,once,total};
   });
   const selected=profiles.find(profile=>councilNameKey(profile.staff.name)===ratingStaffKey);
@@ -2591,14 +2609,14 @@ function renderRatingIndicators(workspace){
    [60,{title:"Робота у проєктних групах з розроблення ОНП",rows:[],hours:0}],
    [86,{title:"Акредитація ОНП",rows:[],hours:0}]]);
   const message=el("p");message.setAttribute("role","status");
-  for(const [id,{label,hours,condition,point,studentName,action,open,defense,automaticallyCredited}] of records){
+  for(const [id,{label,hours,condition,point,studentName,action,open,defense}] of records){
    const group=groups.get(point);
    const row=el("li"),description=el("div");
    const link=button(action,open??(()=>openDissertationExpertise(defense,year,directory)));link.className="pilot-code";link.setAttribute("aria-haspopup","dialog");
    description.append((point===60||point===86)?el("strong",studentName):ratingActivityName(studentName));
    const value=el("strong",hours+" год");value.className="rating-hours";
    row.append(link,description,value);
-   if(automaticallyCredited||approvals[id]===true){
+   if(approvals[id]===true){
     group.hours+=hours;
    }else{
     description.append(el("div","Потребує перевірки"));
