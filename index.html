@@ -2230,7 +2230,55 @@ const ratingCriteria=[
  [87,"Постакредитаційний супровід акредитованих ОНП доктора філософії",[["Гарант ОНП","125 год"],["Члени проєктної групи","125 год"]]]
 ];
 function renderRatingIndicators(workspace){
- const criteria=el("div");
+ const name="Мединська Наталія Василівна",year=2026;
+ const key=councilNameKey(name);
+ const pilot=el("details");pilot.className="workspace-card rating-criterion";
+ const heading=el("summary",displayPersonName(name)+" · "+year);
+ const breakdown=el("div");
+ const status=el("p","Завантаження даних рейтингу…");status.setAttribute("role","status");
+ breakdown.append(status);
+ pilot.append(heading,breakdown);
+ const criteria=el("details");criteria.className="workspace-card rating-criterion";
+ criteria.append(el("summary","Правила нарахування"));
+ const showPending=registry=>{
+  const pending=el("ul");pending.className="pilot-list";
+  const group=supervisorGroups(councilNameKey).get(key);
+  for(const student of group?.students??[]){
+   const card=registryStudents.get(student.id)??student;
+   if(!isArchived(card))pending.append(el("li","П. 18 · "+displayPersonName(card.name)+" · виконання індивідуального плану"));
+   if(registry){
+    for(const defense of councilsForStudent(registry,student)){
+     pending.append(el("li","П. 25 · "+defense.council+" · "+displayPersonName(card.name)+" · підтвердження факту захисту й умов зарахування"));
+    }
+   }
+  }
+  if(pending.childElementCount)breakdown.append(el("h3","Потребує перевірки"),pending);
+ };
+ loadCouncilRegistry(year).then(registry=>{
+  if(!registry){status.textContent="Реєстр разових рад за "+year+" рік недоступний";showPending(null);return;}
+  const today=kyivCalendar.format(new Date());
+  const entries=new Map();
+  for(const item of registry.members.get(key)??[]){
+   const {defense,role}=item;
+   if(!defense.date?.startsWith(year+"-")||defense.date>today)continue;
+   entries.set(JSON.stringify([defense.defense_id,role]),item);
+  }
+  const hoursPerRole=32;
+  const total=entries.size*hoursPerRole;
+  heading.textContent=displayPersonName(name)+" · "+year+" · "+total+" год";
+  status.textContent="Підсумок за підключеними записами";
+  breakdown.append(el("h3","П. 32 · Разові ради · "+total+" год"));
+  const list=el("ul");list.className="pilot-list";
+  for(const {defense,role} of [...entries.values()].sort((a,b)=>b.defense.date.localeCompare(a.defense.date))){
+   const row=el("li"),description=el("div");
+   const code=button(defense.council,()=>openCouncilDetails(defense,registry.membersByDefense.get(defense.defense_id)??[]));
+   code.className="pilot-code";code.setAttribute("aria-haspopup","dialog");
+   description.append(el("strong",displayPersonName(defense.candidate_display||defense.candidate)),el("div",dateLabel(defense.date)+" · "+role));
+   row.append(code,description,el("strong",hoursPerRole+" год"));list.append(row);
+  }
+  if(list.childElementCount)breakdown.append(list);
+  showPending(registry);
+ }).catch(()=>{status.textContent="Не вдалося завантажити реєстр разових рад";showPending(null);});
  for(const [number,title,rows] of ratingCriteria){
   const item=el("details");item.className="workspace-card rating-criterion";
   const summary=el("summary",number+". "+title);
@@ -2238,7 +2286,7 @@ function renderRatingIndicators(workspace){
   for(const [activity,hours] of rows)facts.append(el("dt",activity),el("dd",hours));
   item.append(summary,facts);criteria.append(item);
  }
- workspace.replaceChildren(criteria);
+ workspace.replaceChildren(pilot,criteria);
 }
 function renderWorkspace(){
  const workspace=$("departmentWorkspace");
