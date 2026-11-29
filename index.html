@@ -2280,6 +2280,7 @@ function ratingActivityName(name){
 }
 const ratingApprovalKey="nubip-rating-approvals-v1";
 const dissertationExpertiseKey="nubip-dissertation-expertise-v1";
+const dissertationExpertLimit=2;
 
 function staffDirectory(registries){
  const groups=supervisorGroups(councilNameKey);
@@ -2319,12 +2320,17 @@ function openDissertationExpertise(defense,year,directory){
  const searchLabel=el("label","Пошук НПП за ПІБ"),search=el("input");
  search.type="search";searchLabel.append(search);
  const matches=el("ul");matches.className="pilot-list";
+ const limitNotice=el("p","До дисертації вже додано двох експертів");limitNotice.className="muted";
  function update(){
   const current=cloudUser?(readRecord(dissertationExpertiseKey)?.[entry]??[]):[];
   experts.replaceChildren(...current.map(person=>el("li",displayPersonName(person.name))));
   if(!current.length)experts.append(el("li","Експертів ще не додано"));
   matches.replaceChildren();
+  const atLimit=current.length>=dissertationExpertLimit;
+  searchLabel.hidden=atLimit;
+  limitNotice.hidden=!atLimit;
   const query=councilNameKey(search.value);
+  if(atLimit)return;
   if(!query)return;
   const available=directory.filter(person=>councilNameKey(person.name).includes(query)&&!current.some(expert=>expert.key===councilNameKey(person.name)));
   for(const {name} of available.slice(0,12)){
@@ -2335,6 +2341,7 @@ function openDissertationExpertise(defense,year,directory){
     try{
      const latest=readRecord(dissertationExpertiseKey)??{};
      const members=latest[entry]??[],key=councilNameKey(name);
+     if(members.length>=dissertationExpertLimit){update();return;}
      if(!members.some(member=>member.key===key)){
       await writeRecord(dissertationExpertiseKey,{...latest,[entry]:[...members,{key,name}]});
      }
@@ -2348,7 +2355,7 @@ function openDissertationExpertise(defense,year,directory){
  }
  search.oninput=update;
  body.replaceChildren(el("h3","Тема дисертації"),el("p",defense.topic||"Тему не зазначено"),el("h3","Експерти"),experts);
- if(cloudUser&&cloudState)body.append(searchLabel,matches,message);
+ if(cloudUser&&cloudState)body.append(searchLabel,matches,limitNotice,message);
  update();
  dialog.showModal();
 }
