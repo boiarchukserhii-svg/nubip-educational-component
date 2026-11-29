@@ -2736,6 +2736,24 @@ function accreditationGuarantor(program){
  const overrides=cloudUser?readRecord(accreditationGuarantorsKey):null;
  return overrides?.[accreditationProgramKey(program)]??program.guarantor??"";
 }
+// Original certificate issue years from the NUBiP doctoral accreditation table.
+const verifiedCertificateYears={
+ "122": 2021,
+ "133": 2022,
+ "181": 2021,
+ "187": 2022,
+ "201": 2021,
+ "205": 2021,
+ "212": 2022,
+ "281": 2021,
+ "075": 2021,
+ "081": 2022,
+ "011": 2022,
+ "015": 2022,
+ "Заразна патологія тварин": 2021,
+ "Незаразна патологія тварин": 2021,
+ "Біологія": 2022
+};
 const accreditationPrograms=[
  {
   name:"Психологія",
@@ -2781,7 +2799,8 @@ const accreditationPrograms=[
   ["211","Незаразна патологія тварин","2027-07-01",null,null,"Ветеринарна медицина"],
   ["281","Публічне управління та адміністрування","2027-12-31"]
  ].map(([code,name,validUntil,guarantor,programId,specialty])=>({
-  code,name,validUntil,guarantor,programId,specialty,level:"Доктор філософії",projectGroup:[]
+  code,name,validUntil,guarantor,programId,specialty,level:"Доктор філософії",projectGroup:[],
+  certificate:{year:verifiedCertificateYears[name]??verifiedCertificateYears[code]}
  }))
 ];
 function accreditationProgramStatus(program){
