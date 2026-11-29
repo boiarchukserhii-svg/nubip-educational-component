@@ -2309,6 +2309,11 @@ function staffDirectory(registries){
   const key=councilNameKey(name);
   if(key&&!groups.has(key))groups.set(key,{name,students:[]});
  };
+ const guarantorKeys=new Set();
+ for(const {guarantor} of accreditationPrograms){
+  add(guarantor);
+  guarantorKeys.add(councilNameKey(guarantor));
+ }
  confirmedStaffDefenses2026.forEach(add);
  for(const [number,order] of doctoralCouncilRecords){
   if(!order)continue;
@@ -2323,7 +2328,7 @@ function staffDirectory(registries){
   }
  }
  for(const key of groups.keys()){
-  if(doctoralExternalMembers.has(key)&&!confirmedStaffDefenseKeys2026.has(key))groups.delete(key);
+  if(doctoralExternalMembers.has(key)&&!confirmedStaffDefenseKeys2026.has(key)&&!guarantorKeys.has(key))groups.delete(key);
  }
  return [...groups.values()].sort((a,b)=>rosterCollator.compare(a.name,b.name));
 }
@@ -2473,6 +2478,15 @@ function staffRatingRecords(staff,year,registry,today,approvals,excluded,experti
    hours:10,condition:"Є експертний висновок за результатами фахового семінару"
   });
  }
+ for(const program of accreditationPrograms){
+  if(program.accreditationYear!==year||councilNameKey(program.guarantor)!==key)continue;
+  const programName="ОНП «"+program.name+"»";
+  records.set(JSON.stringify([year,key,86,program.programId]),{
+   point:86,studentName:programName,label:"П. 86 · "+programName,action:"Гарант",
+   open:()=>openAccreditationProgram(program),hours:200,
+   condition:"Підтверджено акредитацію ОНП на рівні А або Б і роль гаранта"
+  });
+ }
  return records;
 }
 function ratingOnceEntries(registry,staff,year,today){
@@ -2540,13 +2554,14 @@ function renderRatingIndicators(workspace){
    [24,{title:"Власний захист",rows:[],hours:0}],
    [25,{title:"Керівництво захищеними здобувачами",rows:[],hours:0}],
    [31,{title:"Експертиза дисертацій",rows:[],hours:0}],
-   [32,{title:"Робота у спеціалізованих вчених радах",rows:[],hours:onceHours}]]);
+   [32,{title:"Робота у спеціалізованих вчених радах",rows:[],hours:onceHours}],
+   [86,{title:"Акредитація ОНП",rows:[],hours:0}]]);
   const message=el("p");message.setAttribute("role","status");
   for(const [id,{label,hours,condition,point,studentName,action,open,defense}] of records){
    const group=groups.get(point);
    const row=el("li"),description=el("div");
    const link=button(action,open??(()=>openDissertationExpertise(defense,year,directory)));link.className="pilot-code";link.setAttribute("aria-haspopup","dialog");
-   description.append(ratingActivityName(studentName));
+   description.append(point===86?el("strong",studentName):ratingActivityName(studentName));
    const value=el("strong",hours+" год");value.className="rating-hours";
    row.append(link,description,value);
    if(approvals[id]===true){
