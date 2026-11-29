@@ -296,6 +296,8 @@ button.pilot-status:hover{background:#dcecff;color:#15447f}
 .accreditation-heading{display:grid;grid-template-columns:minmax(44px,1fr) minmax(0,6fr) minmax(44px,1fr);align-items:start;gap:6px;width:100%}
 .accreditation-heading strong{grid-column:2;margin-block-start:1lh;text-align:center;overflow-wrap:anywhere}
 .accreditation-heading .accreditation-code{justify-self:start}
+.accreditation-heading-lines strong{grid-column:1/-1;margin-block-start:0}
+.accreditation-heading-lines strong span{display:block}
 .accreditation-code{background:#dcecff;color:#15447f;border:1px solid #a9c9e8;border-radius:8px;padding:4px 10px;font-size:.875rem;font-weight:650}
 .accreditation-tile .accreditation-status{justify-self:end;align-self:end;white-space:normal;text-align:center}
 .accreditation-tile .accreditation-status:hover{background:#e5d4f6}
@@ -2794,6 +2796,20 @@ function openAccreditationProjectGroup(program){
  dialog.scrollTop=0;
  dialog.showModal();
 }
+const accreditationTitleLines=new Map([
+ ["Освітні, педагогічні науки",["Освітні,","педагогічні науки"]],
+ ["Економіка підприємств та галузей національного господарства",["Економіка підприємств","та галузей національного господарства"]],
+ ["Облік і оподаткування",["Облік","і оподаткування"]],
+ ["Підприємництво, торгівля та біржова діяльність",["Підприємництво, торгівля","та біржова діяльність"]],
+ ["Біотехнології біологічних систем",["Біотехнології","біологічних систем"]],
+ ["Автоматизація та комп’ютерно-інтегровані технології",["Автоматизація","та комп’ютерно-інтегровані технології"]],
+ ["Деревообробні та меблеві технології",["Деревообробні","та меблеві технології"]],
+ ["Технології виробництва і переробки продукції тваринництва",["Технології виробництва","і переробки продукції тваринництва"]],
+ ["Водні біоресурси та аквакультура",["Водні біоресурси","та аквакультура"]],
+ ["Заразна патологія тварин",["Заразна","патологія тварин"]],
+ ["Незаразна патологія тварин",["Незаразна","патологія тварин"]],
+ ["Ветеринарна гігієна, санітарія і експертиза",["Ветеринарна гігієна,","санітарія і експертиза"]]
+]);
 function renderAccreditation(workspace){
  const cards=el("div");cards.className="council-cards accreditation-cards";
  const programs=[...accreditationPrograms].sort((a,b)=>
@@ -2807,8 +2823,15 @@ function renderAccreditation(workspace){
   details.setAttribute("aria-label",status+" · "+program.name);
   const heading=el("div");heading.className="accreditation-heading";
   const code=el("span",program.code);code.className="accreditation-code";
-  const title=program.name.replace(/(^|[\s(«])((?:і|й|та|або|чи|але|проте|зате|однак|щоб|що|як|якщо|бо|коли|ніби|мов|немов|ні|ані))\s+(?=\S)/giu,"$1$2\u00a0");
-  heading.append(code,el("strong",title));
+  const keepConjunctions=value=>value.replace(/(^|[\s(«])((?:і|й|та|або|чи|але|проте|зате|однак|щоб|що|як|якщо|бо|коли|ніби|мов|немов|ні|ані))\s+(?=\S)/giu,"$1$2\u00a0");
+  const title=keepConjunctions(program.name);
+  const name=el("strong");
+  const lines=accreditationTitleLines.get(program.name);
+  if(lines){
+   heading.classList.add("accreditation-heading-lines");
+   name.append(...lines.map(line=>el("span",keepConjunctions(line))));
+  }else name.textContent=title;
+  heading.append(code,name);
   tile.append(heading,details);
   cards.append(tile);
  }
