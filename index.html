@@ -1061,6 +1061,16 @@ function openActiveSupervisor(name,members,allMembers){
  $("activeSupervisorBody").replaceChildren(el("h3","Аспіранти · "+members.length),studentRows(members,undefined,true),profile);
  $("activeSupervisor").showModal();
 }
+const doctoralConsultantAssignments=[
+ ["01","2026-03-06","Біляк Юлія Вікторівна","Кваша Сергій Миколайович"],
+ ["01","2026-03-05","Вакуленко Віталій Леонідович",null]
+];
+function doctoralConsultantFact(number,year,candidate){
+ const assignment=doctoralConsultantAssignments.find(([council,date,name])=>
+  council===number&&date.startsWith(year+"-")&&councilNameKey(name)===councilNameKey(candidate));
+ if(!assignment)return [];
+ return [["Науковий консультант",assignment[3]?displayPersonName(assignment[3]):"Консультанта не було"]];
+}
 function staffOwnDefenses(name){
  return doctoralDefensesByCandidate.get(councilNameKey(name))??[];
 }
@@ -1131,7 +1141,7 @@ function openSupervisorProfile(name,members,allMembers){
     defense.append(el(facts?"summary":"strong","Власний захист · "+year+" · Д 26.004."+number));
     if(facts){
      const list=el("dl");list.className="profile-fields";
-     for(const [label,value] of facts)list.append(el("dt",label),el("dd",value));
+     for(const [label,value] of [...facts,...doctoralConsultantFact(number,year,name)])list.append(el("dt",label),el("dd",value));
      defense.append(list);
     }
     panel.append(defense);
@@ -2289,6 +2299,7 @@ function openRatingDoctoralDefense(number,year,candidate){
   const [,date,,degree,specialty,topic]=record;
   details.push(["Дата захисту",dateLabel(date)],["Науковий ступінь",degree],["Спеціальність",specialty],["Тема дисертації",topic]);
  }
+ details.push(...doctoralConsultantFact(number,year,candidate));
  for(const [label,value] of details)if(value)fields.append(el("dt",label),el("dd",value));
  body.replaceChildren(el("h3",displayPersonName(candidate)),fields);
  $("councilDetails").showModal();
@@ -2314,6 +2325,12 @@ function staffDirectory(registries){
   add(guarantor);
   guarantorKeys.add(councilNameKey(guarantor));
  }
+ const consultantKeys=new Set();
+ for(const [,,,consultant] of doctoralConsultantAssignments){
+  if(!consultant)continue;
+  add(consultant);
+  consultantKeys.add(councilNameKey(consultant));
+ }
  confirmedStaffDefenses2026.forEach(add);
  for(const [number,order] of doctoralCouncilRecords){
   if(!order)continue;
@@ -2328,7 +2345,7 @@ function staffDirectory(registries){
   }
  }
  for(const key of groups.keys()){
-  if(doctoralExternalMembers.has(key)&&!confirmedStaffDefenseKeys2026.has(key)&&!guarantorKeys.has(key))groups.delete(key);
+  if(doctoralExternalMembers.has(key)&&!confirmedStaffDefenseKeys2026.has(key)&&!guarantorKeys.has(key)&&!consultantKeys.has(key))groups.delete(key);
  }
  return [...groups.values()].sort((a,b)=>rosterCollator.compare(a.name,b.name));
 }
@@ -2459,6 +2476,15 @@ function staffRatingRecords(staff,year,registry,today,approvals,excluded,experti
    }
   }
 
+ for(const [number,date,candidate,consultant] of doctoralConsultantAssignments){
+  if(!consultant||councilNameKey(consultant)!==key||!date.startsWith(year+"-")||date>today)continue;
+  const studentName=displayPersonName(candidate);
+  records.set(JSON.stringify([year,key,25,number,date,councilNameKey(candidate)]),{
+   point:25,studentName,label:"П. 25 · Консультування · "+studentName,action:"Консультант",
+   open:()=>openRatingDoctoralDefense(number,year,candidate),hours:300,
+   condition:"Докторську дисертацію виконано в НУБіП, захист відбувся, консультування підтверджено"
+  });
+ }
  for(const defense of staffOwnDefenses(staff.name)){
   if(Number(defense.year)!==year||!defense.facts)continue;
   const degree=defense.facts.find(([label])=>label==="Науковий ступінь")?.[1]??"";
