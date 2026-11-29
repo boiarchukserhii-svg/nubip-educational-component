@@ -288,6 +288,10 @@ button.pilot-status:hover{background:#dcecff;color:#15447f}
 .council-announcement:hover{background:#dcecff}
 .council-announcement:focus-visible{outline:3px solid #719ee5;outline-offset:2px}
 .accreditation-resource{text-decoration:none}
+.accreditation-resource:hover{text-decoration:underline}
+.accreditation-tile{display:grid;justify-items:start}
+.accreditation-tile>span{color:#276044}
+.accreditation-documents{display:grid;gap:8px;padding-inline-start:20px}
 .rating-criterion .profile-fields{margin-block:10px 0}
 .rating-criterion .profile-fields dd{font-weight:650}
 .rating-hours{white-space:nowrap}
@@ -370,6 +374,10 @@ button.pilot-status:hover{background:#dcecff;color:#15447f}
 <dialog id="doctoralCouncilComposition" aria-labelledby="doctoralCouncilCompositionTitle">
  <div class="dialog-head"><h2 id="doctoralCouncilCompositionTitle">Склад спеціалізованої вченої ради</h2><button type="button" class="primary" data-close="doctoralCouncilComposition">Назад до картки ради</button></div>
  <div id="doctoralCouncilCompositionBody"></div>
+</dialog>
+<dialog id="accreditationProgram" aria-labelledby="accreditationProgramTitle">
+ <div class="dialog-head"><h2 id="accreditationProgramTitle"></h2><div class="dialog-navigation"><button type="button" class="primary" data-close="accreditationProgram">Назад</button><button type="button" data-card-home>На головну</button></div></div>
+ <div id="accreditationProgramBody"></div>
 </dialog>
 <dialog id="dissertationExpertise" aria-labelledby="dissertationExpertiseTitle">
  <div class="dialog-head"><h2 id="dissertationExpertiseTitle"></h2><div class="dialog-navigation"><button type="button" class="primary" data-close="dissertationExpertise">Назад</button><button type="button" data-card-home>На головну</button></div></div>
@@ -591,7 +599,6 @@ const workspaceNames={
 };
 const councilDirectory="https://boiarchukserhii-svg.github.io/nubip-council-members/";
 const attestationLinks={
- accreditation:{title:"Матеріали з акредитації на сайті НУБіП",url:"https://nubip.edu.ua/akredytatsiya-osvitno-naukovykh-prohram"},
  expertise:{
   title:"Положення НУБіП про атестацію здобувачів ступеня доктора філософії (PDF)",
   url:"https://nubip.edu.ua/sites/default/files/rich_text_files/"+encodeURIComponent("Положення про атестацію здобувачів ступеня доктора філософії (редакція від 23.12.2025).pdf")
@@ -2603,9 +2610,61 @@ function renderRatingIndicators(workspace){
   catalog.replaceChildren(tools,cards);update();
  });
 }
+const accreditationPrograms=[
+ {
+  name:"Психологія",
+  code:"053",
+  level:"Доктор філософії",
+  status:"Акредитовано",
+  programId:"48374",
+  guarantor:"Полунін Олексій Васильович",
+  visit:"16–18.02.2026",
+  documents:[
+   ["Відомості про самооцінювання","Відомості"],
+   ["Наказ про призначення експертної групи","Наказ"],
+   ["Програма роботи експертної групи","Програма"],
+   ["Звіт експертної групи","Звіт"],
+   ["Висновок галузевої експертної ради","Експертний висновок"],
+   ["Рішення НАЗЯВО","Рішення"],
+   ["Сертифікат про акредитацію","Сертифікат"]
+  ]
+ }
+];
+function openAccreditationProgram(program){
+ $("accreditationProgramTitle").textContent=program.name;
+ const fields=el("dl");fields.className="profile-fields";
+ for(const [label,value] of [
+  ["Спеціальність",program.code+" · "+program.name],
+  ["Рівень вищої освіти",program.level],
+  ["ID програми в ЄДЕБО",program.programId],
+  ["Статус акредитації",program.status],
+  ["Гарант ОНП",displayPersonName(program.guarantor)],
+  ["Візит експертної групи",program.visit]
+ ])fields.append(el("dt",label),el("dd",value));
+ const documents=el("ul");documents.className="accreditation-documents";
+ for(const [label,file] of program.documents){
+  const link=el("a",label);link.className="accreditation-resource";
+  link.href="https://nubip.edu.ua/sites/default/files/rich_text_files/"+encodeURIComponent(program.code+"_"+file+".pdf");
+  link.target="_blank";link.rel="noopener";
+  const item=el("li");item.append(link);documents.append(item);
+ }
+ $("accreditationProgramBody").replaceChildren(fields,el("h3","Документи акредитації"),documents);
+ $("accreditationProgram").showModal();
+}
+function renderAccreditation(workspace){
+ const cards=el("div");cards.className="student-cards";
+ for(const program of accreditationPrograms){
+  const tile=button("",()=>openAccreditationProgram(program));tile.className="student-card accreditation-tile";
+  tile.setAttribute("aria-haspopup","dialog");
+  tile.append(el("strong",program.code+" · "+program.name),el("span",program.status));
+  cards.append(tile);
+ }
+ workspace.replaceChildren(cards);
+}
 function renderWorkspace(){
  const workspace=$("departmentWorkspace");
  if(rosterCourse==="home"){renderHome(workspace);return;}
+ if(rosterCourse==="accreditation"){renderAccreditation(workspace);return;}
  if(rosterCourse==="councilsArchive"){renderCouncilArchive(workspace);return;}
  if(rosterCourse==="doctoralCouncils"){renderDoctoralCouncils(workspace);return;}
  if(rosterCourse==="academicStaff"||rosterCourse==="academicStaffArchive"){
@@ -2648,7 +2707,6 @@ function renderWorkspace(){
  const resource=attestationLinks[rosterCourse];
  if(resource){
   const link=el("a",resource.title);
-  if(rosterCourse==="accreditation")link.className="accreditation-resource";
   link.href=resource.url;
   link.target="_blank";
   link.rel="noopener";
