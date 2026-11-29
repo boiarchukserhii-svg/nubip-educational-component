@@ -1068,8 +1068,8 @@ const doctoralConsultantAssignments=[
 function doctoralConsultantFact(number,year,candidate){
  const assignment=doctoralConsultantAssignments.find(([council,date,name])=>
   council===number&&date.startsWith(year+"-")&&councilNameKey(name)===councilNameKey(candidate));
- if(!assignment)return [];
- return [["Науковий консультант",assignment[3]?displayPersonName(assignment[3]):"Консультанта не було"]];
+ if(!assignment?.[3])return [];
+ return [["Науковий консультант",displayPersonName(assignment[3])]];
 }
 function staffOwnDefenses(name){
  return doctoralDefensesByCandidate.get(councilNameKey(name))??[];
