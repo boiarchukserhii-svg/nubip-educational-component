@@ -289,8 +289,12 @@ button.pilot-status:hover{background:#dcecff;color:#15447f}
 .council-announcement:focus-visible{outline:3px solid #719ee5;outline-offset:2px}
 
 
-.accreditation-tile{display:grid;justify-items:start}
-.accreditation-tile>span{color:#276044}
+.accreditation-specialty+.accreditation-specialty{margin-block-start:16px}
+.accreditation-specialty>h3{margin:0 0 8px}
+.accreditation-tile{display:grid;grid-template-rows:1fr auto;justify-items:start;border-radius:8px}
+.accreditation-tile .accreditation-status{background:#eee3fa;color:#59367c;border:1px solid #ad83c7;border-radius:999px;white-space:normal;text-align:start}
+.accreditation-tile .accreditation-status:hover{background:#e5d4f6}
+
 
 .rating-criterion .profile-fields{margin-block:10px 0}
 .rating-criterion .profile-fields dd{font-weight:650}
@@ -2786,14 +2790,30 @@ function openAccreditationProjectGroup(program){
  dialog.showModal();
 }
 function renderAccreditation(workspace){
- const cards=el("div");cards.className="student-cards";
+ const specialties=new Map();
  for(const program of accreditationPrograms){
-  const tile=button("",()=>openAccreditationProgram(program));tile.className="student-card accreditation-tile";
-  tile.setAttribute("aria-haspopup","dialog");
-  tile.append(el("strong",program.code+" · "+program.name),el("span",accreditationProgramStatus(program)));
-  cards.append(tile);
+  if(!specialties.has(program.code))specialties.set(program.code,[]);
+  specialties.get(program.code).push(program);
  }
- workspace.replaceChildren(cards);
+ const sections=[];
+ for(const [code,programs] of [...specialties].sort(([a],[b])=>a.localeCompare(b,"uk",{numeric:true}))){
+  const section=el("section");section.className="accreditation-specialty";
+  const specialty=programs.find(program=>program.specialty)?.specialty??programs[0].name;
+  const cards=el("div");cards.className="student-cards";
+  for(const program of [...programs].sort((a,b)=>rosterCollator.compare(a.name,b.name))){
+   const tile=el("article");tile.className="student-card accreditation-tile";
+   const status=accreditationProgramStatus(program);
+   const details=button(status,()=>openAccreditationProgram(program));
+   details.className="accreditation-status";
+   details.setAttribute("aria-haspopup","dialog");
+   details.setAttribute("aria-label",status+" · "+program.name);
+   tile.append(el("strong",program.name),details);
+   cards.append(tile);
+  }
+  section.append(el("h3",code+" · "+specialty),cards);
+  sections.push(section);
+ }
+ workspace.replaceChildren(...sections);
 }
 const doctoralRosterKey="nubip-doctoral-roster-v1";
 const doctoralRosterFields=["id","personId","name","status","statusSince","start","end","department","specialty","funding","form"];
