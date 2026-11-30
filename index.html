@@ -1180,7 +1180,11 @@ function openSupervisorProfile(name,members,allMembers){
  const ownDefenses=staffOwnDefenses(name).filter(defense=>Number(defense.year)===currentYear);
  const studentTypes=["Аспіранти","Докторанти"];
  const councilTypes=["Разові ради","Докторські ради"];
- const archivedTypes=["Аспіранти","Спеціалізовані вчені ради","Експертиза дисертацій","Захисти"];
+ const staffKey=councilNameKey(name);
+ const pilot=staffKey===councilNameKey("Тонха Оксана Леонідівна");
+ const doctoralMembers=pilot?doctoralRoster().filter(card=>card.consultant&&councilNameKey(card.consultant)===staffKey):[];
+ let archiveYear=currentYear-1;
+ const archivedTypes=[pilot?"Аспіранти і докторанти":"Аспіранти","Спеціалізовані вчені ради","Експертиза дисертацій","Захисти"];
  const attestationTitles=["Участь у разових спеціалізованих вчених радах","Участь у докторських спеціалізованих вчених радах","Участь в експертизах дисертацій"];
  let active=null,archiveChoice=0,councilChoice=0;
  const choices=[0,0,0,0,0,0];
@@ -1202,7 +1206,7 @@ function openSupervisorProfile(name,members,allMembers){
   const archived=active===4;
   const councils=archived?archiveChoice===1:active===1;
   const section=councils?1+councilChoice:archived?[-1,1,3,4][archiveChoice]:[0,1,3,4][active];
-  const choice=choices[section],year=currentYear-Number(archived);
+  const choice=choices[section],year=archived&&pilot?archiveYear:currentYear-Number(archived);
   const panel=el("section"),switcher=el("div");
   switcher.className="pilot-switcher";
   switcher.setAttribute("role","group");
@@ -1210,7 +1214,7 @@ function openSupervisorProfile(name,members,allMembers){
   if(archived)switcher.classList.add("pilot-archive-switcher");
   if(archived)switcher.append(...archivedTypes.map((label,index)=>{
    const tab=button(label,()=>{archiveChoice=index;renderPanel();},index===archiveChoice);
-   if(index===1){
+   if(index===0&&pilot){tab.replaceChildren(...sections[0].map(line=>el("span",line)));tab.setAttribute("aria-label",label);}else if(index===1){
     tab.setAttribute("aria-label",label);
     tab.replaceChildren(el("span","Спеціалізовані"),el("span","вчені ради"));
    }else if(label==="Експертиза дисертацій"){
@@ -1219,6 +1223,15 @@ function openSupervisorProfile(name,members,allMembers){
    }
    return tab;
   }));
+  if(archived&&pilot&&archiveChoice!==0){
+   const label=el("label","Календарний рік"),select=el("select");
+   for(let value=currentYear-1;value>=2014;value--){
+    const option=el("option",value);option.value=String(value);select.append(option);
+   }
+   select.value=String(archiveYear);
+   select.onchange=()=>{archiveYear=Number(select.value);renderPanel();};
+   label.append(select);panel.append(label);
+  }
   if(councils){
    const types=el("div");types.className="pilot-switcher";
    types.setAttribute("role","group");types.setAttribute("aria-label","Вид ради");
@@ -1252,6 +1265,23 @@ function openSupervisorProfile(name,members,allMembers){
    return;
   }
   if(archived&&archiveChoice===0){
+   if(pilot){
+    for(const [title,records,doctoral] of [["Аспіранти",allMembers,false],["Докторанти",doctoralMembers,true]]){
+     panel.append(el("h3",title+" · "+records.length));
+     if(!records.length){panel.append(el("p","Записів немає"));continue;}
+     const list=el("ul");list.className="pilot-list";
+     for(const student of [...records].sort((a,b)=>rosterCollator.compare(a.name,b.name))){
+      const row=el("li"),details=el("div");
+      details.append(el("strong",displayPersonName(student.name)),el("div",dateLabel(student.start)+" – "+dateLabel(student.end)));
+      if(student.diploma)details.append(el("div","Диплом доктора філософії"));
+      const status=button(student.diploma?"Завершено навчання":student.status||"Статус не зазначено",()=>doctoral?openDoctoralStudent(student):showSupervisorStudent(student));
+      status.className="pilot-status";
+      row.append(details,status);list.append(row);
+     }
+     panel.append(list);
+    }
+    return;
+   }
    panel.append(el("h3","Аспіранти"));
    const status=el("p","Завантаження реєстру…");panel.append(status);
    Promise.all([loadCouncilRegistry(currentYear),loadCouncilRegistry(currentYear-1)]).then(registries=>{
@@ -1271,6 +1301,35 @@ function openSupervisorProfile(name,members,allMembers){
   panel.append(el("h3",title+" · "+year));
   if(section===2){
    renderDoctoralMembership(panel,name,year);
+   return;
+  }
+  if(archived&&pilot&&isDefense&&choice===1){
+   const list=el("ul");list.className="pilot-list";
+   for(const student of doctoralMembers){
+    for(const defense of staffOwnDefenses(student.name).filter(item=>Number(item.year)===year)){
+     const row=el("li"),code=button("Д 26.004."+defense.number,()=>openRatingDoctoralDefense(defense.number,year,student.name));
+     code.className="pilot-code";row.append(code,el("strong",displayPersonName(student.name)));list.append(row);
+    }
+   }
+   panel.append(list.childElementCount?list:el("p","Записів про захисти докторантів за цей рік немає"));
+   return;
+  }
+  if(archived&&pilot&&section===3){
+   const status=el("p","Завантаження реєстру…");panel.append(status);
+   loadCouncilRegistry(year).catch(()=>null).then(registry=>{
+    const assignments=readRecord(dissertationExpertiseKey)??{};
+    const referrals=Object.values(readExpertiseReferrals()).filter(item=>item.year===year);
+    const records=[...referrals.map(item=>({defense_id:"student:"+item.studentId,candidate:item.name,topic:item.topic})),...(registry?.defenses??[])];
+    const list=el("ul");list.className="pilot-list";
+    for(const record of records){
+     if(!assignments[expertiseEntryKey(year,record)]?.some(expert=>expert.key===staffKey))continue;
+     const row=el("li");
+     row.append(el("strong",displayPersonName(record.candidate_display||record.candidate)),el("div",record.topic||"Тему не зазначено"));
+     list.append(row);
+    }
+    if(list.childElementCount)status.replaceWith(list);
+    else status.textContent=registry?"Записів про експертизу дисертацій за цей рік немає":"Записів у доступних даних немає";
+   });
    return;
   }
   if(isDefense?choice===1:section!==1){
