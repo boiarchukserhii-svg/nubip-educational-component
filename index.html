@@ -2709,7 +2709,7 @@ function staffRatingRecords(staff,year,registry,today,approvals,excluded,experti
    if(!doctoralCouncilInYear(council,year,today))continue;
    const member=doctoralCouncilMembers[number].find(([person])=>councilNameKey(person)===key);
    const role=member?.[3];
-   if(role!==0&&role!==2&&role!==3)continue;
+   if(![0,1,2,3].includes(role))continue;
    for(const candidate of new Set(doctoralCouncilDefenses[number]?.[year]??[])){
     const id=JSON.stringify([key,number,year,councilNameKey(candidate)]);
     if(excluded.has(id))continue;
@@ -2718,7 +2718,7 @@ function staffRatingRecords(staff,year,registry,today,approvals,excluded,experti
     records.set(JSON.stringify([year,key,32,id]),{
      label:"П. 32 · Д 26.004."+number+" · "+displayPersonName(candidate),
      point:32,studentName:displayPersonName(candidate),action:councilLeadershipRoles[role]??"Член ради",
-     open:()=>openRatingDoctoralDefense(number,year,candidate),hours:role===3?10:50,
+     open:()=>openRatingDoctoralDefense(number,year,candidate),hours:role===0||role===2?50:10,
      condition:(councilLeadershipRoles[role]??"Член ради")+" · підтвердження участі в захисті"
     });
    }
