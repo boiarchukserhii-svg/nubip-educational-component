@@ -3501,6 +3501,11 @@ function openRosterSection(section){
  render();
  $("name").focus();
 }
+for(const group of $("appNavigation").querySelectorAll(".course-nav-disclosure")){
+ group.addEventListener("toggle",()=>{
+  if(!group.open&&rosterCourse!=="home")returnHome();
+ });
+}
 for(const tab of document.querySelectorAll("[data-roster-course]"))tab.onclick=()=>{
  const section=tab.dataset.rosterCourse;
  openRosterSection(/^\d+$/.test(section)?Number(section):section);
