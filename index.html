@@ -309,6 +309,13 @@ button.pilot-status:hover{background:#dcecff;color:#15447f}
 .accreditation-code{background:#dcecff;color:#15447f;border:1px solid #a9c9e8;border-radius:8px;padding:4px 10px;font-size:.875rem;font-weight:650}
 .accreditation-tile .accreditation-status{justify-self:end;align-self:end;white-space:normal;text-align:center}
 .accreditation-tile .accreditation-status:hover{background:#e5d4f6}
+@media(max-width:600px){
+ .accreditation-cards{grid-template-columns:minmax(0,1fr)}
+ .accreditation-tile{gap:5px}
+ .accreditation-heading{grid-template-columns:minmax(0,1fr);row-gap:2px}
+ .accreditation-heading strong{grid-column:1;margin-block-start:0;line-height:1.2}
+ .accreditation-mobile-line{display:block}
+}
 
 
 .rating-criterion .profile-fields{margin-block:10px 0}
@@ -3012,6 +3019,13 @@ function renderAccreditation(workspace){
   if(lines){
    heading.classList.add("accreditation-heading-lines");
    name.append(...lines.map(line=>el("span",keepConjunctions(line))));
+  }else if(program.name==="Економіка природокористування та охорони навколишнього середовища"){
+   const mobileLines=["Економіка","природокористування","та охорони","навколишнього середовища"];
+   name.append(...mobileLines.map((line,index)=>{
+    const part=el("span",keepConjunctions(line)+(index<mobileLines.length-1?" ":""));
+    part.className="accreditation-mobile-line";
+    return part;
+   }));
   }else name.textContent=title;
   heading.append(code,name);
   tile.append(heading,details);
