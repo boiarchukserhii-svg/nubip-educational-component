@@ -1181,7 +1181,7 @@ function openSupervisorProfile(name,members,allMembers){
  const studentTypes=["Аспіранти","Докторанти"];
  const councilTypes=["Разові ради","Докторські ради"];
  const staffKey=councilNameKey(name);
- const pilot=staffKey===councilNameKey("Тонха Оксана Леонідівна");
+ const pilot=["Тонха Оксана Леонідівна","Кваша Сергій Миколайович"].some(person=>councilNameKey(person)===staffKey);
  const doctoralMembers=doctoralRoster().filter(card=>card.consultant&&councilNameKey(card.consultant)===staffKey);
  const isArchivedDoctoral=card=>["Завершено навчання","Відраховано із ЗО"].includes(card.status);
  let archiveYear=currentYear-1;
