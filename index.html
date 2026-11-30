@@ -1124,13 +1124,13 @@ function showStudentCouncils(id,student){
   appendCouncilGroup(content,id==="studentCouncils"?"Захист дисертації":"Разові ради · 2026",entries,false);
  });
 }
-function studentRows(records,label,showYear=false){
+function studentRows(records,label,showYear=false,openStudent=showSupervisorStudent){
   const list=el("ul");list.className="pilot-list";
   for(const student of [...records].sort((a,b)=>(showYear?Number(a.status==="Академічна відпустка")-Number(b.status==="Академічна відпустка"):0)||rosterCollator.compare(a.name,b.name))){
    const row=el("li"),details=el("div");
    const name=displayPersonName(student.name);
    const statusLabel=label??student.status??"Статус не зазначено";
-   const status=button(statusLabel,()=>showSupervisorStudent(student));status.className="pilot-status";
+   const status=button(statusLabel,()=>openStudent(student));status.className="pilot-status";
    status.setAttribute("aria-label",statusLabel+" — відкрити картку: "+name);
    status.setAttribute("aria-haspopup","dialog");
    details.append(el("strong",name));
@@ -1182,7 +1182,7 @@ function openSupervisorProfile(name,members,allMembers){
  const councilTypes=["Разові ради","Докторські ради"];
  const staffKey=councilNameKey(name);
  const pilot=staffKey===councilNameKey("Тонха Оксана Леонідівна");
- const doctoralMembers=pilot?doctoralRoster().filter(card=>card.consultant&&councilNameKey(card.consultant)===staffKey):[];
+ const doctoralMembers=doctoralRoster().filter(card=>card.consultant&&councilNameKey(card.consultant)===staffKey);
  let archiveYear=currentYear-1;
  const archivedTypes=[pilot?"Аспіранти і докторанти":"Аспіранти","Спеціалізовані вчені ради","Експертиза дисертацій","Захисти"];
  const attestationTitles=["Участь у разових спеціалізованих вчених радах","Участь у докторських спеціалізованих вчених радах","Участь в експертизах дисертацій"];
@@ -1260,7 +1260,11 @@ function openSupervisorProfile(name,members,allMembers){
   content.replaceChildren(...(archived?[switcher,panel]:[panel]));
   content.scrollTop=0;
   if(section===0){
-   if(choice===1){panel.append(el("p","Реєстр докторантів ще не підключено"));return;}
+   if(choice===1){
+    const activeDoctorals=doctoralMembers.filter(card=>!["Завершено навчання","Відраховано із ЗО"].includes(card.status));
+    panel.append(activeDoctorals.length?studentRows(activeDoctorals,undefined,false,openDoctoralStudent):el("p","Немає докторантів для відображення"));
+    return;
+   }
    panel.append(members.length?studentRows(members):el("p","Немає аспірантів для відображення"));
    return;
   }
