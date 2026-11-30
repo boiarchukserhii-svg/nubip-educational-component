@@ -2999,6 +2999,12 @@ const accreditationTitleLines=new Map([
  ["Незаразна патологія тварин",["Незаразна","патологія тварин"]],
  ["Ветеринарна гігієна, санітарія і експертиза",["Ветеринарна гігієна,","санітарія і експертиза"]]
 ]);
+const accreditationMobileTitleLines=new Map([
+ ["Економіка природокористування та охорони навколишнього середовища",["Економіка природокористування","та охорони навколишнього","середовища"]],
+ ["Фінанси, банківська справа та страхування",["Фінанси, банківська справа","та страхування"]],
+ ["Захист і карантин рослин",["Захист","і карантин рослин"]],
+ ["Публічне управління та адміністрування",["Публічне управління","та адміністрування"]]
+]);
 function renderAccreditation(workspace){
  const cards=el("div");cards.className="council-cards accreditation-cards";
  const programs=[...accreditationPrograms].sort((a,b)=>
@@ -3016,11 +3022,11 @@ function renderAccreditation(workspace){
   const title=keepConjunctions(program.name);
   const name=el("strong");
   const lines=accreditationTitleLines.get(program.name);
+  const mobileLines=accreditationMobileTitleLines.get(program.name);
   if(lines){
    heading.classList.add("accreditation-heading-lines");
    name.append(...lines.map(line=>el("span",keepConjunctions(line))));
-  }else if(program.name==="Економіка природокористування та охорони навколишнього середовища"){
-   const mobileLines=["Економіка","природокористування","та охорони","навколишнього середовища"];
+  }else if(mobileLines){
    name.append(...mobileLines.map((line,index)=>{
     const part=el("span",keepConjunctions(line)+(index<mobileLines.length-1?" ":""));
     part.className="accreditation-mobile-line";
