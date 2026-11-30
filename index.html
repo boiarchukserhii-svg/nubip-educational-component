@@ -2432,6 +2432,11 @@ function staffDirectory(registries){
   guarantorKeys.add(councilNameKey(guarantor));
  }
  const consultantKeys=new Set();
+ for(const {consultant} of doctoralRoster()){
+  if(!consultant)continue;
+  add(consultant);
+  consultantKeys.add(councilNameKey(consultant));
+ }
  for(const [,,,consultant] of doctoralConsultantAssignments){
   if(!consultant)continue;
   add(consultant);
@@ -2537,9 +2542,28 @@ function renderDissertationExpertise(workspace){
  }).catch(()=>{status.textContent="Не вдалося завантажити реєстр разових рад";});
 }
 
+function doctoralConsultingYears(card,today){
+ if(!/^\d{4}-\d{2}-\d{2}$/.test(card.start??""))return [];
+ const startYear=Number(card.start.slice(0,4));
+ const archived=["Завершено навчання","Відраховано із ЗО"].includes(card.status);
+ const end=archived&&card.statusSince&&(!card.end||card.statusSince<card.end)?card.statusSince:card.end;
+ return [0,1].flatMap(offset=>{
+  const start=String(startYear+offset)+card.start.slice(4);
+  return start<=today&&(!end||start<end)?[startYear+offset]:[];
+ });
+}
 function staffRatingRecords(staff,year,registry,today,approvals,excluded,expertise){
  const key=councilNameKey(staff.name);
   const records=new Map();
+  for(const card of doctoralRoster()){
+   if(!card.consultant||councilNameKey(card.consultant)!==key||!doctoralConsultingYears(card,today).includes(year))continue;
+   const studentName=displayPersonName(card.name);
+   records.set(JSON.stringify([year,key,19,card.id]),{
+    point:19,studentName,label:"П. 19 · "+studentName,action:"Докторант",
+    open:()=>openDoctoralStudent(card),hours:75,
+    condition:"Докторант виконав індивідуальний план за відповідний рік навчання"
+   });
+  }
   for(const student of staff.students){
    const card=registryStudents.get(student.id)??student;
    const studentName=displayPersonName(card.name);
@@ -2694,6 +2718,7 @@ function renderRatingIndicators(workspace){
    }
    const onceHours=once.length*32;
   const groups=new Map([[18,{title:"Керівництво аспірантами",rows:[],hours:0}],
+   [19,{title:"Наукове консультування докторантів",rows:[],hours:0}],
    [24,{title:"Власний захист",rows:[],hours:0}],
    [25,{title:"Керівництво захищеними здобувачами",rows:[],hours:0}],
    [31,{title:"Експертиза дисертацій",rows:[],hours:0}],
@@ -2754,7 +2779,8 @@ function renderRatingIndicators(workspace){
   }
   const yearLabel=el("label","Календарний рік"),yearSelect=el("select");
   const certificateYears=accreditationPrograms.map(program=>accreditationCertificate(program).year).filter(Number.isInteger);
-  for(const value of [...new Set([currentYear,2026,...certificateYears])].sort((a,b)=>b-a)){
+  const consultingYears=doctoralRoster().filter(card=>card.consultant).flatMap(card=>doctoralConsultingYears(card,today));
+  for(const value of [...new Set([currentYear,2026,...certificateYears,...consultingYears])].sort((a,b)=>b-a)){
    const option=el("option",String(value));option.value=String(value);yearSelect.append(option);
   }
   yearSelect.value=String(year);yearLabel.append(yearSelect);
@@ -3043,6 +3069,7 @@ function renderAccreditation(workspace){
  workspace.replaceChildren(cards);
 }
 const doctoralRosterKey="nubip-doctoral-roster-v1";
+const doctoralRoster=()=>cloudUser?(readRecord(doctoralRosterKey)??[]):[];
 function openDoctoralStudent(card){
  const dialog=$("doctoralStudentDetails"),body=$("doctoralStudentDetailsBody");
  $("doctoralStudentDetailsTitle").textContent=displayPersonName(card.name);
@@ -3078,7 +3105,7 @@ function openDoctoralStudent(card){
  dialog.showModal();
 }
 function renderDoctoralStudents(workspace,section){
- const roster=cloudUser?(readRecord(doctoralRosterKey)??[]):[];
+ const roster=doctoralRoster();
  const archive=section==="doctoralStudentsArchive";
  const active=roster.filter(card=>!["Завершено навчання","Відраховано із ЗО"].includes(card.status));
  const year=section==="doctoralYear1"?1:section==="doctoralYear2"?2:null;
