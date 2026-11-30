@@ -1183,6 +1183,7 @@ function openSupervisorProfile(name,members,allMembers){
  const staffKey=councilNameKey(name);
  const pilot=staffKey===councilNameKey("Тонха Оксана Леонідівна");
  const doctoralMembers=doctoralRoster().filter(card=>card.consultant&&councilNameKey(card.consultant)===staffKey);
+ const isArchivedDoctoral=card=>["Завершено навчання","Відраховано із ЗО"].includes(card.status);
  let archiveYear=currentYear-1;
  const archivedTypes=[pilot?"Аспіранти і докторанти":"Аспіранти","Спеціалізовані вчені ради","Експертиза дисертацій","Захисти"];
  const attestationTitles=["Участь у разових спеціалізованих вчених радах","Участь у докторських спеціалізованих вчених радах","Участь в експертизах дисертацій"];
@@ -1261,7 +1262,7 @@ function openSupervisorProfile(name,members,allMembers){
   content.scrollTop=0;
   if(section===0){
    if(choice===1){
-    const activeDoctorals=doctoralMembers.filter(card=>!["Завершено навчання","Відраховано із ЗО"].includes(card.status));
+    const activeDoctorals=doctoralMembers.filter(card=>!isArchivedDoctoral(card));
     panel.append(activeDoctorals.length?studentRows(activeDoctorals,undefined,false,openDoctoralStudent):el("p","Немає докторантів для відображення"));
     return;
    }
@@ -1270,7 +1271,7 @@ function openSupervisorProfile(name,members,allMembers){
   }
   if(archived&&archiveChoice===0){
    if(pilot){
-    for(const [title,records,doctoral] of [["Аспіранти",allMembers,false],["Докторанти",doctoralMembers,true]]){
+    for(const [title,records,doctoral] of [["Аспіранти",allMembers.filter(student=>isArchived(registryStudents.get(student.id)??student)),false],["Докторанти",doctoralMembers.filter(isArchivedDoctoral),true]]){
      panel.append(el("h3",title+" · "+records.length));
      if(!records.length){panel.append(el("p","Записів немає"));continue;}
      const list=el("ul");list.className="pilot-list";
