@@ -94,7 +94,7 @@ section,aside{min-width:0;background:white;border:1px solid #dce6f1;border-radiu
 #years button{min-width:0;padding-inline:4px;white-space:nowrap}
 #years .year-terms button{white-space:normal}
 #name{white-space:nowrap;overflow-x:auto;padding-bottom:2px}
-@media(max-width:850px){#name{white-space:normal;overflow:visible;overflow-wrap:anywhere;text-wrap:balance}}
+@media(max-width:850px), (max-width:1100px) and (orientation:portrait){#name{white-space:normal;overflow:visible;overflow-wrap:anywhere;text-wrap:balance}}
 input,button,select{font:inherit}
 button{cursor:pointer;border:0;border-radius:8px;padding:9px 13px;background:#e9f1fc;color:#15447f;font-weight:650}
 button[aria-pressed=true],button.primary{background:#195bb5;color:white}
@@ -177,7 +177,7 @@ details{margin-top:12px}
 .council-card .council-candidate-lines>span{white-space:normal;overflow-wrap:anywhere}
 .council-card .candidate-name{margin:0;font-weight:650}
 .home-sections{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));grid-auto-rows:1fr;gap:12px}
-@media(min-width:851px){
+@media(min-width:851px) and (orientation:landscape), (min-width:1101px){
  .home-sections{grid-auto-flow:column;grid-template-rows:repeat(3,1fr)}
  .home-card.home-rating{grid-row:3}
  .home-sections .home-card{position:relative;min-height:106px;padding:8px;gap:0;font-size:17px}
@@ -191,7 +191,7 @@ details{margin-top:12px}
 .home-card .home-caption{font-size:calc(1em - 1pt)}
 .home-caption span{display:block}
 .home-caption .home-caption-mobile{display:none}
-@media(max-width:850px){
+@media(max-width:850px), (max-width:1100px) and (orientation:portrait){
  .home-caption:has(.home-caption-mobile) .home-caption-desktop{display:none}
  .home-caption .home-caption-mobile{display:block}
 }
@@ -234,7 +234,7 @@ details{margin-top:12px}
 .pilot-archive-switcher button span{display:block}
 @media(max-width:520px){.pilot-archive-switcher{grid-template-columns:repeat(2,minmax(0,1fr))}}
 button.pilot-status:hover{background:#dcecff;color:#15447f}
-@media(min-width:851px){
+@media(min-width:851px) and (orientation:landscape), (min-width:1101px){
  .layout:has(.home-sections){align-items:stretch}
  .layout:has(.home-sections) .app-sidebar-column{display:flex;flex-direction:column;gap:8px}
  .layout:has(.home-sections) .app-sidebar{flex:1}
@@ -245,7 +245,7 @@ button.pilot-status:hover{background:#dcecff;color:#15447f}
  .app-sidebar-column .site-footer #cloudLogout{width:100%;margin-inline-start:0}
 }
 #mobileMenuToggle{display:none}
-@media(max-width:850px){
+@media(max-width:850px), (max-width:1100px) and (orientation:portrait){
  header,main{width:calc(100% - 20px)}
  header{margin-top:10px;padding:16px}
  main{margin-top:10px}
@@ -276,7 +276,7 @@ button.pilot-status:hover{background:#dcecff;color:#15447f}
  .council-card .council-student{min-width:44px;min-height:44px}
 }
 .site-footer #cloudLogout{margin-inline-start:12px;vertical-align:middle}
-@media(max-width:850px){
+@media(max-width:850px), (max-width:1100px) and (orientation:portrait){
  .site-footer{display:grid;grid-template-columns:minmax(0,1fr)}
  .site-footer:has(#cloudLogout:not([hidden])){grid-template-columns:minmax(0,2fr) minmax(0,1fr)}
  .site-footer>*{min-width:0;min-height:44px}
@@ -284,7 +284,7 @@ button.pilot-status:hover{background:#dcecff;color:#15447f}
 }
 #cloudPanel:not(:has(button:not([hidden]),#cloudStatus:not(:empty))){display:none}
 .mobile-given-names{display:none}
-@media(max-width:850px){
+@media(max-width:850px), (max-width:1100px) and (orientation:portrait){
  .student-card-name.compact-mobile-name{grid-template-rows:repeat(2,1.35em)}
  .compact-mobile-name>span:nth-child(2),
  .compact-mobile-name>span:nth-child(3){display:none}
@@ -329,7 +329,7 @@ button.pilot-status:hover{background:#dcecff;color:#15447f}
 .rating-activity-group .pilot-list li>div{min-width:0;text-align:left}
 .rating-activity-group .rating-hours{text-align:right}
 .rating-activity-group .pilot-list li>button:not(.pilot-code){grid-column:2/-1;justify-self:end}
-@media(max-width:850px){
+@media(max-width:850px), (max-width:1100px) and (orientation:portrait){
  .rating-activity-name{display:grid;grid-template-rows:repeat(3,minmax(1.2em,auto));line-height:1.2;overflow-wrap:anywhere}
 }
 .rating-directory-tools{display:grid;grid-template-columns:minmax(105px,1fr) minmax(0,2fr) minmax(130px,1fr);gap:8px;margin:10px 0}
