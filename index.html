@@ -1579,6 +1579,12 @@ function refreshPlanYears(){
  select.options[0].disabled=true;
  select.value=rosterCourse==="plans"?String(planAcademicYear):"";
 }
+function programPlanLabel({program,specialty,mode}){
+ const form=String(mode??"").trim();
+ const formLabel=/^(денна|заочна|вечірня|дистанційна|очна|змішана)$/iu.test(form)
+  ? form+" форма навчання" : form;
+ return [program,specialty,formLabel].filter(Boolean).join(" · ");
+}
 function renderProgramPlans(list,query){
  const groups=new Map();
  for(const student of students){
@@ -1591,7 +1597,7 @@ function renderProgramPlans(list,query){
   if(!covered2026.has(normalizeTitle(item.title)))groups.set(item.title,{cohort:2026,program:item.title,department:item.faculty,catalogOnly:true});
  }
  for(const student of [...groups.values()].sort((a,b)=>b.cohort-a.cohort||rosterCollator.compare(a.program,b.program)||rosterCollator.compare(a.mode??"",b.mode??""))){
-  const label=[student.program,"набір "+student.cohort,student.mode,student.specialty].filter(Boolean).join(" · ");
+  const label=programPlanLabel(student);
   if(!normalizeTitle(label).includes(query))continue;
   const details=el("details");details.className="workspace-card";details.append(el("summary",label));
   details.addEventListener("toggle",()=>{
