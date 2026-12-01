@@ -2604,7 +2604,6 @@ function openDissertationExpertise(defense,year,directory){
  const searchLabel=el("label","Пошук НПП за ПІБ"),search=el("input");
  search.type="search";searchLabel.append(search);
  const matches=el("ul");matches.className="pilot-list";
- const limitNotice=el("p","До дисертації вже додано двох експертів");limitNotice.className="muted";
  function update(){
   const current=cloudUser?(readRecord(dissertationExpertiseKey)?.[entry]??[]):[];
   experts.replaceChildren(...current.map(person=>el("li",displayPersonName(person.name))));
@@ -2612,7 +2611,6 @@ function openDissertationExpertise(defense,year,directory){
   matches.replaceChildren();
   const atLimit=current.length>=dissertationExpertLimit;
   searchLabel.hidden=atLimit;
-  limitNotice.hidden=!atLimit;
   const query=councilNameKey(search.value);
   if(atLimit)return;
   if(!query)return;
@@ -2638,11 +2636,11 @@ function openDissertationExpertise(defense,year,directory){
   if(!available.length)matches.append(el("li","НПП за цим запитом не знайдено"));
  }
  search.oninput=update;
- const topic=el("p",defense.topic||"Тему не зазначено");
- body.replaceChildren(el("h3","Тема дисертації"),topic);
+ body.replaceChildren(el("h3","Тема дисертації"));
  if(defense.referralId&&cloudUser&&cloudState){
-  const label=el("label","Тема дисертації"),input=el("input");
-  input.value=defense.topic||"";input.maxLength=1000;label.append(input);
+  const input=el("input");
+  input.setAttribute("aria-label","Тема дисертації");
+  input.value=defense.topic||"";input.maxLength=1000;
   const saveTopic=button("Зберегти тему",async()=>{
    const referrals=readExpertiseReferrals(),referral=referrals[defense.referralId];
    if(!referral)return;
@@ -2650,16 +2648,16 @@ function openDissertationExpertise(defense,year,directory){
    try{
     const value=input.value.trim();
     await writeRecord(expertiseReferralsKey,{...referrals,[referral.id]:{...referral,topic:value}});
-    topic.textContent=value||"Тему не зазначено";
+    input.value=value;
     message.textContent="Тему збережено";
    }catch(error){message.textContent=syncError(error);}
    finally{saveTopic.disabled=false;}
   });
-  body.append(label,saveTopic);
- }
+  body.append(input,saveTopic);
+ }else body.append(el("p",defense.topic||"Тему не зазначено"));
  body.append(el("h3","Експерти"),experts);
  if(cloudUser&&cloudState){
-  body.append(searchLabel,matches,limitNotice);
+  body.append(searchLabel,matches);
   const reviewKey=defense.preliminaryKey??defense.referralId??entry;
   const saved=readRecord(preliminaryReviewKey)?.[reviewKey];
   const personLabel=el("label","Хто супроводжував розгляд"),person=el("input");
@@ -2705,10 +2703,23 @@ function openDissertationExpertise(defense,year,directory){
     else delete latest[reviewKey];
     await writeRecord(preliminaryReviewKey,latest);
     message.textContent="Супровід збережено";
+    showReview(latest[reviewKey]);
    }catch(error){message.textContent=syncError(error);}
    finally{save.disabled=false;}
   });
-  body.append(el("h3","Супровід попереднього розгляду"),personLabel,suggestions,roleLabel,save,message);
+  const form=el("div"),summary=el("p");
+  form.append(personLabel,suggestions,roleLabel,save);
+  const edit=button("Внести зміни до картки",()=>{
+   form.hidden=false;summary.hidden=true;edit.hidden=true;person.focus();
+  });
+  function showReview(review){
+   form.hidden=Boolean(review);
+   summary.hidden=edit.hidden=!review;
+   summary.textContent=review?[displayPersonName(review.name),
+    review.role==="secretary"?"Секретар наукової ради":"Гарант ОНП"].join(" · "):"";
+  }
+  body.append(el("h3","Супровід попереднього розгляду"),summary,edit,form,message);
+  showReview(saved);
  }
  update();
  dialog.showModal();
