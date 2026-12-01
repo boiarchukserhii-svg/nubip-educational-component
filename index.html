@@ -1076,9 +1076,10 @@ function loadCouncilRegistry(year=2026,refresh=false,announcements=undefined){
   return readCouncilData(new URL(file,councilDirectory));
  })();
  const pending=Promise.allSettled([main,announcements??readCouncilData(defenseAnnouncementsUrl)]).then(([registry,announcements])=>{
-  if(registry.status==="rejected")throw registry.reason;
-  const items=announcements.status==="fulfilled"&&Array.isArray(announcements.value.items)?announcements.value.items:[];
-  const merged=mergeCouncilAnnouncements(registry.value,items,year);
+  const items=announcements.status==="fulfilled"&&Array.isArray(announcements.value?.items)?announcements.value.items:[];
+  if(registry.status==="rejected"&&items.length===0)throw registry.reason;
+  const base=registry.status==="fulfilled"?registry.value:{period:year,defenses:[],persons:[],participation:[]};
+  const merged=mergeCouncilAnnouncements(base,items,year);
   return merged.defenses.length?indexCouncilRegistry(merged,year):null;
  }).catch(error=>{if(councilRecords.get(year)===pending)councilRecords.delete(year);throw error;});
  councilRecords.set(year,pending);
@@ -2659,7 +2660,7 @@ function openDissertationExpertise(defense,year,directory){
  body.append(el("h3","Експерти"),experts);
  if(cloudUser&&cloudState){
   body.append(searchLabel,matches,limitNotice);
-  const reviewKey=defense.referralId??entry;
+  const reviewKey=defense.preliminaryKey??defense.referralId??entry;
   const saved=readRecord(preliminaryReviewKey)?.[reviewKey];
   const personLabel=el("label","Хто супроводжував розгляд"),person=el("input");
   person.type="search";
@@ -2714,7 +2715,17 @@ function openDissertationExpertise(defense,year,directory){
 }
 
 function expertiseRecords(year,registry,assignments=readRecord(dissertationExpertiseKey)??{}){
- const records=(registry?.defenses??[]).filter(defense=>!defense.defense_id.startsWith("announcement:"));
+ const reviews=readRecord(preliminaryReviewKey)??{};
+ const records=(registry?.defenses??[]).map(defense=>{
+  const url=councilAnnouncementUrl(defense.source_url);
+  const aliases=[defense.defense_id];
+  if(url)aliases.push("announcement:"+url);
+  const number=councilAnnouncementKey(defense.council);
+  if(number)aliases.push("d_rsvr_"+number);
+  const expertiseId=aliases.find(id=>assignments[year+":"+id]?.length)??defense.defense_id;
+  const preliminaryKey=aliases.map(id=>year+":"+id).find(key=>reviews[key])??year+":"+expertiseId;
+  return {...defense,expertiseId,preliminaryKey};
+ });
  for(const referral of Object.values(readExpertiseReferrals())){
   if(referral.year!==year)continue;
   const name=students.find(student=>student.id===referral.studentId)?.name??referral.name;
@@ -2722,8 +2733,9 @@ function expertiseRecords(year,registry,assignments=readRecord(dissertationExper
   if(matches.length===1){
    const defense=matches[0];
    const manualId="student:"+referral.studentId;
-   const expertiseId=assignments[year+":"+manualId]?.length?manualId:defense.defense_id;
-   records[records.indexOf(defense)]={...defense,expertiseId,referralId:referral.id,topic:referral.topic||defense.topic};
+   const expertiseId=assignments[year+":"+manualId]?.length?manualId:defense.expertiseId;
+   const preliminaryKey=reviews[referral.id]?referral.id:reviews[defense.preliminaryKey]?defense.preliminaryKey:referral.id;
+   records[records.indexOf(defense)]={...defense,expertiseId,preliminaryKey,referralId:referral.id,topic:referral.topic||defense.topic};
   }else{
    records.push({defense_id:"student:"+referral.studentId,candidate:name,topic:referral.topic,referralId:referral.id});
   }
@@ -2895,7 +2907,7 @@ function staffRatingRecords(staff,year,registry,today,approvals,excluded,experti
   });
  }
  for(const defense of expertiseCatalog){
-  const reviewKey=defense.referralId??expertiseEntryKey(year,defense);
+  const reviewKey=defense.preliminaryKey??defense.referralId??expertiseEntryKey(year,defense);
   const review=preliminaryReviews[reviewKey];
   if(review?.key===key&&["guarantor","secretary"].includes(review.role)){
    const studentName=displayPersonName(defense.candidate_display||defense.candidate);
