@@ -1,7 +1,7 @@
 import {initializeApp} from "https://www.gstatic.com/firebasejs/12.19.0/firebase-app.js";
 import {getAuth, GoogleAuthProvider, onAuthStateChanged, signInWithPopup, signOut}
   from "https://www.gstatic.com/firebasejs/12.19.0/firebase-auth.js";
-import {getFirestore, collection, doc, onSnapshot, runTransaction}
+import {getFirestore, collection, doc, getDocFromServer, onSnapshot, runTransaction}
   from "https://www.gstatic.com/firebasejs/12.19.0/firebase-firestore.js";
 
 const app = initializeApp({
@@ -42,6 +42,10 @@ function read(snapshot) {
     throw Error("Не вдалося прочитати дані облікового запису.");
   }
   return {revision, records};
+}
+
+export async function reload(user) {
+  return read(await getDocFromServer(accountDocument(user)));
 }
 
 export function watch(user, receive, fail) {
