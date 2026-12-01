@@ -1014,6 +1014,12 @@ function councilAnnouncementUrl(value){
  }catch {}
  return "";
 }
+// The announcement titles use the genitive, while student cards use the nominative.
+const councilAnnouncementNames=new Map([
+ ["ЗАНІЗДРИ Аркадія Сергійовича","ЗАНІЗДРА Аркадій Сергійович"],
+ ["ІВАНОВСЬКОГО Андрія Володимировича","ІВАНОВСЬКИЙ Андрій Володимирович"],
+ ["ЛОПАТЬКА Серафима Костянтиновича","ЛОПАТЬКО Серафим Костянтинович"]
+].map(([announcement,student])=>[councilNameKey(announcement),student]));
 function mergeCouncilAnnouncements(registry,items,year){
  const defenses=registry.defenses.slice();
  const byUrl=new Map(),byCouncil=new Map();
@@ -1031,7 +1037,7 @@ function mergeCouncilAnnouncements(registry,items,year){
   defenses[index]={
    ...existing,defense_id:existing?.defense_id??"announcement:"+url,
    council:"РСВР "+council,date:item.date,source_url:url,
-   candidate:item.person||name,candidate_display:existing?.candidate_display||name,
+   candidate:item.person||name,candidate_display:existing?.candidate_display||councilAnnouncementNames.get(councilNameKey(name))||name,
    topic:item.topic||existing?.topic||"",specialty:item.specialty||existing?.specialty||""
   };
   byUrl.set(url,index);byCouncil.set(council,index);
