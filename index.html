@@ -74,6 +74,11 @@ section,aside{min-width:0;background:white;border:1px solid #dce6f1;border-radiu
 .student-card-name>span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .student-card-mode{display:inline-block;max-width:100%;margin-top:4px;padding:1px 6px;border-radius:5px;background:#edf3fb;color:#24568a;font-size:.875rem;font-weight:400;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;vertical-align:top}
 .card-navigation{margin-bottom:12px}
+.workspace-heading{display:flex;justify-content:space-between;align-items:center;gap:10px}
+.workspace-heading h2{min-width:0}
+.workspace-refresh{flex:none;width:44px;height:44px;padding:0;border-radius:50%;font-size:24px;line-height:1}
+.foreign-student-actions{display:flex;align-items:center;flex-wrap:wrap;gap:8px}
+
 .card-navigation:not(:has(>button:not([hidden]))){display:none}
 .dialog-navigation{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:6px}
 :is(.dialog-navigation,.card-navigation):has(> button:not([hidden]) ~ button:not([hidden])){
@@ -400,7 +405,7 @@ button.pilot-status:hover{background:#dcecff;color:#15447f}
 </nav></aside>
 <footer class="site-footer"><span>© Сергій БОЯРЧУК, 2026</span><button id="cloudLogout" type="button" hidden>Вийти</button></footer>
 </div>
-<section aria-labelledby="name"><div class="toolbar card-navigation" role="group" aria-label="Навігація картки"><button id="backToDirectory" class="primary" type="button" hidden>До карток аспірантів</button><button id="backToHome" type="button" hidden>На головну</button></div><h2 id="name" tabindex="-1"></h2><div id="directoryTools" class="directory-tools"><label>Пошук за ПІБ<input id="search" type="search"></label><button id="openRosterFilters" type="button" aria-haspopup="dialog">Фільтри</button></div><div id="studentDirectory"></div><div id="departmentWorkspace" hidden></div><div id="studentProfile" hidden><dl id="profile" class="profile-fields"></dl><section id="studentCouncils" class="council-profile" hidden></section><div class="diploma-block" id="profileDiploma" hidden><h3>Диплом доктора філософії</h3><dl id="profileDiplomaDetails" class="profile-fields"></dl></div><details id="studyHistory"><summary>Історія навчання</summary><ol id="studyHistoryList"></ol></details><div id="years" class="toolbar" role="group" aria-label="Рік навчання"></div><div id="yearContent" hidden><div class="toolbar" aria-label="Навчальний план"><button id="chooseElective" type="button" aria-haspopup="dialog">Обрати вибіркову дисципліну</button><button id="addCourse" class="primary" type="button">Додати дисципліну</button></div><div class="academic-schedule" aria-labelledby="scheduleTitle"><h3 id="scheduleTitle">Графік освітнього процесу</h3><label>Форма навчання<select id="studyMode"><option value="fullTime">Денна</option><option value="partTime">Заочна</option></select></label><ul id="scheduleDates"></ul><button id="editSchedule" type="button" hidden>Внести графік півріччя</button><p><a href="https://nubip.edu.ua/hrafik-osvitnoho-protsesu-6" target="_blank" rel="noopener">Офіційний графік НУБіП на 2026–2027 н. р.</a></p></div><h3>Дисципліни</h3><div id="courses"></div></div><p id="notice" role="status"></p></div></section></div>
+<section aria-labelledby="name"><div class="toolbar card-navigation" role="group" aria-label="Навігація картки"><button id="backToDirectory" class="primary" type="button" hidden>До карток аспірантів</button><button id="backToHome" type="button" hidden>На головну</button></div><div class="workspace-heading"><h2 id="name" tabindex="-1"></h2><button type="button" id="refreshWorkspace" class="workspace-refresh" aria-label="Оновити дані" title="Оновити дані" hidden><span aria-hidden="true">↻</span></button></div><p id="workspaceRefreshStatus" role="status" hidden></p><div id="directoryTools" class="directory-tools"><label>Пошук за ПІБ<input id="search" type="search"></label><button id="openRosterFilters" type="button" aria-haspopup="dialog">Фільтри</button></div><div id="studentDirectory"></div><div id="departmentWorkspace" hidden></div><div id="studentProfile" hidden><dl id="profile" class="profile-fields"></dl><section id="studentCouncils" class="council-profile" hidden></section><div class="diploma-block" id="profileDiploma" hidden><h3>Диплом доктора філософії</h3><dl id="profileDiplomaDetails" class="profile-fields"></dl></div><details id="studyHistory"><summary>Історія навчання</summary><ol id="studyHistoryList"></ol></details><div id="years" class="toolbar" role="group" aria-label="Рік навчання"></div><div id="yearContent" hidden><div class="toolbar" aria-label="Навчальний план"><button id="chooseElective" type="button" aria-haspopup="dialog">Обрати вибіркову дисципліну</button><button id="addCourse" class="primary" type="button">Додати дисципліну</button></div><div class="academic-schedule" aria-labelledby="scheduleTitle"><h3 id="scheduleTitle">Графік освітнього процесу</h3><label>Форма навчання<select id="studyMode"><option value="fullTime">Денна</option><option value="partTime">Заочна</option></select></label><ul id="scheduleDates"></ul><button id="editSchedule" type="button" hidden>Внести графік півріччя</button><p><a href="https://nubip.edu.ua/hrafik-osvitnoho-protsesu-6" target="_blank" rel="noopener">Офіційний графік НУБіП на 2026–2027 н. р.</a></p></div><h3>Дисципліни</h3><div id="courses"></div></div><p id="notice" role="status"></p></div></section></div>
 </main>
 <dialog id="rosterFilters" aria-labelledby="rosterFiltersTitle"><div class="dialog-head"><h2 id="rosterFiltersTitle">Фільтри</h2><button type="button" data-close="rosterFilters" aria-label="Закрити">✕</button></div><div class="roster-filters"><label>Спеціальність<select id="specialtyFilter"></select></label><label>ОНП<select id="programFilter"></select></label></div><div class="toolbar"><button id="resetRosterFilters" type="button">Скинути</button><button id="applyRosterFilters" class="primary" type="button">Застосувати</button></div></dialog>
 <dialog id="approvalDialog" aria-labelledby="approvalTitle"><form id="approvalForm"><div class="dialog-head"><h2 id="approvalTitle">Затвердження теми</h2><button type="button" data-close="approvalDialog" aria-label="Закрити">✕</button></div><div class="field-row"><label>Номер протоколу<input id="approvalNumber" maxlength="80" required></label><label>Дата протоколу<input id="approvalDate" type="date" required></label></div><p id="approvalError" class="error" role="alert"></p><button class="primary">Зберегти протокол</button></form></dialog>
@@ -3562,6 +3567,7 @@ $("electivePickerForm").onsubmit=async event=>{
  if(await save(next,"electivePickerError","Вибіркову дисципліну додано"))$("electivePicker").close();
 };
 function render(){
+ $("refreshWorkspace").hidden=rosterCourse==="home"&&!selected;
  refreshPlanYears();
  const workspace=Object.hasOwn(workspaceNames,rosterCourse);
  if(!workspace)renderStudents();
@@ -3594,23 +3600,31 @@ function render(){
  $("profile").replaceChildren(...facts.flatMap(([label,value])=>[el("dt",label),el("dd",value||"Не зазначено")]));
  if(cloudUser&&cloudState){
   const id=selected.id,field=el("dd"),label=el("label"),checkbox=el("input"),message=el("span");
+  field.className="foreign-student-actions";
   checkbox.type="checkbox";
   checkbox.checked=readRecord(foreignDoctoralStudentsKey)?.[id]===true;
   message.setAttribute("role","status");
   label.className="foreign-student-option";
   label.append(checkbox,el("span","Аспірант-іноземець"));
-  field.append(label,message);
-  checkbox.onchange=async()=>{
-   checkbox.disabled=true;
+  const saved=checkbox.checked;
+  const save=button("Зберегти статус",async()=>{
+   const value=checkbox.checked;
+   save.disabled=checkbox.disabled=true;
    try{
     const latest={...(readRecord(foreignDoctoralStudentsKey)??{})};
-    if(checkbox.checked)latest[id]=true;
+    if(value)latest[id]=true;
     else delete latest[id];
     await writeRecord(foreignDoctoralStudentsKey,latest);
-    message.textContent="Збережено";
-   }catch(error){checkbox.checked=!checkbox.checked;message.textContent=syncError(error);}
-   finally{checkbox.disabled=false;}
+    if(selected?.id===id)$("notice").textContent="Статус збережено";
+   }catch(error){message.textContent=syncError(error);}
+   finally{checkbox.disabled=false;save.disabled=checkbox.checked===saved;}
+  });
+  save.hidden=true;
+  checkbox.onchange=()=>{
+   save.hidden=checkbox.checked===saved;
+   message.textContent="";
   };
+  field.append(label,save,message);
   $("profile").append(el("dt","Статус для рейтингу"),field);
  }
  const approval=readApproval(selected), approvalField=el("dd");
@@ -3832,6 +3846,21 @@ function returnHome(){
 }
 $("backToHome").onclick=returnHome;
 for(const button of document.querySelectorAll("[data-card-home]"))button.onclick=returnHome;
+$("refreshWorkspace").onclick=async()=>{
+ const control=$("refreshWorkspace"),status=$("workspaceRefreshStatus"),user=cloudUser;
+ control.disabled=true;
+ status.hidden=false;
+ status.textContent="Оновлення даних…";
+ try{
+  const next=user?await cloud.reload(user):null;
+  if(cloudUser!==user)return;
+  councilRecords.clear();
+  if(next)applyCloudState(next);
+  else refreshData();
+  status.textContent="Дані оновлено";
+ }catch(error){status.textContent=syncError(error);}
+ finally{control.disabled=false;}
+};
 $("backToDirectory").onclick=()=>{
  const cardId="student-card-"+selected.id;
  selectStudent(null);
@@ -3912,7 +3941,7 @@ $("cloudImport").onclick=async ()=>{
   await writeCloud(records,cloudState.revision);
  } catch(error){cloudStatus(syncError(error));}
 };
-import("./education-sync.js?v=registry").then(module=>{
+import("./education-sync.js?v=refresh").then(module=>{
  cloud=module;
  cloud.observe(user=>{
   cloudStop?.();
