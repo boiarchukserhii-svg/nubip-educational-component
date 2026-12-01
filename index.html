@@ -1045,6 +1045,15 @@ const councilAnnouncementNames=new Map([
  ["ІВАНОВСЬКОГО Андрія Володимировича","ІВАНОВСЬКИЙ Андрій Володимирович"],
  ["ЛОПАТЬКА Серафима Костянтиновича","ЛОПАТЬКО Серафим Костянтинович"]
 ].map(([announcement,student])=>[councilNameKey(announcement),student]));
+function announcementSupervisorNames(value){
+ const names=new Map();
+ const fullName=/(?<![\p{L}’ʼ'-])([\p{Lu}][\p{Lu}’ʼ'-]{1,}(?:\s+[\p{Lu}][\p{Lu}’ʼ'-]{1,})?\s+[\p{Lu}][\p{Ll}’ʼ'-]+(?:-[\p{Lu}][\p{Ll}’ʼ'-]+)?\s+[\p{Lu}][\p{Ll}’ʼ'-]+)(?=\s*(?:[,;.]|$))/gu;
+ for(const [,match] of String(value??"").matchAll(fullName)){
+  const name=match.replace(/^НААН\s+/u,"").replace(/\s+/g," ");
+  names.set(councilNameKey(name),name);
+ }
+ return [...names.values()];
+}
 function mergeCouncilAnnouncements(registry,items,year){
  const defenses=registry.defenses.slice();
  const people=new Map(registry.persons.map(person=>[person.person_id,person]));
@@ -1061,10 +1070,12 @@ function mergeCouncilAnnouncements(registry,items,year){
   if(!council||!url||!name||!/^\d{4}-\d{2}-\d{2}$/.test(item.date)||!item.date.startsWith(year+"-"))continue;
   const index=byUrl.get(url)??byCouncil.get(council)??defenses.length;
   const existing=defenses[index];
+  const supervisors=announcementSupervisorNames(item.supervisor);
   defenses[index]={
    ...existing,defense_id:existing?.defense_id??"announcement:"+url,
    council:"РСВР "+council,date:item.date,source_url:url,
    candidate:item.person||name,candidate_display:existing?.candidate_display||councilAnnouncementNames.get(councilNameKey(name))||name,
+   supervisors:supervisors.length?supervisors:existing?.supervisors??[],
    topic:item.topic||existing?.topic||"",specialty:item.specialty||existing?.specialty||""
   };
   const members=Array.isArray(item.council_members)?item.council_members:[];
@@ -1675,11 +1686,10 @@ function openCouncilDetails(defense,members){
  const candidate=el("p",displayPersonName(defense.candidate_display||defense.candidate));
  candidate.className="candidate-name";
  card.append(candidate,el("div",[dateLabel(defense.date),defense.specialty].filter(Boolean).join(" · ")),councilMembership(members));
- if(defense.council==="РСВР 242"&&councilAnnouncementUrl(defense.source_url)===
-    "https://nubip.edu.ua/zakhyst-dysertatsiyi-hyultekin-oksany-oleksandrivny-na-temu-ekoloho-ekonomichne-zabezpechennya"){
+ if(defense.supervisors?.length){
   const supervisors=el("dl");
-  supervisors.append(el("dt","Наукові керівники"),
-   el("dd","МЕДИНСЬКА Наталія Василівна"),el("dd","ГОЛЯН Василь Анатолійович"));
+  const label=defense.supervisors.length===1?"Науковий керівник":"Наукові керівники";
+  supervisors.append(el("dt",label),...defense.supervisors.map(name=>el("dd",displayPersonName(name))));
   card.append(supervisors);
  }
  if(defense.topic)card.append(el("p",defense.topic));
