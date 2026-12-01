@@ -86,12 +86,14 @@ section,aside{min-width:0;background:white;border:1px solid #dce6f1;border-radiu
 }
 :is(.dialog-navigation,.card-navigation)>button{min-width:0;min-height:44px;white-space:normal;overflow-wrap:anywhere;text-align:center}
 :is(.dialog-navigation,.card-navigation):has(>.workspace-refresh:not([hidden])){
- display:inline-grid;grid-template-columns:minmax(0,1fr) 44px;align-items:center;gap:6px;max-width:100%
+ display:grid;grid-template-columns:minmax(0,max-content) minmax(0,1fr) 44px;align-items:center;gap:6px;width:100%;max-width:100%;box-sizing:border-box
 }
 :is(.dialog-navigation,.card-navigation):has(>button:not(.workspace-refresh,[hidden]) ~ button:not(.workspace-refresh,[hidden])):has(>.workspace-refresh:not([hidden])){
- grid-template-columns:repeat(2,minmax(0,1fr)) 44px
+ grid-template-columns:repeat(2,minmax(0,min(33%,12rem))) minmax(0,1fr) 44px
 }
 :is(.dialog-navigation,.card-navigation)>.workspace-refresh{grid-column:-2;justify-self:end}
+.dialog-head:has(>.dialog-navigation>.workspace-refresh){flex-wrap:wrap}
+.dialog-head>.dialog-navigation:has(>.workspace-refresh){flex:0 0 100%}
 
 .profile-fields{display:grid;grid-template-columns:max-content 1fr;gap:6px 12px;margin:12px 0 16px}
 .profile-fields dt{font-weight:650}
