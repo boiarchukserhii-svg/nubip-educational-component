@@ -2636,11 +2636,12 @@ function openDissertationExpertise(defense,year,directory){
   if(!available.length)matches.append(el("li","НПП за цим запитом не знайдено"));
  }
  search.oninput=update;
- body.replaceChildren(el("h3","Тема дисертації"));
+ const expertiseTopic=defense.expertiseTopic??defense.topic??"";
+ body.replaceChildren(el("h3","Тема на етапі експертизи"));
  if(defense.referralId&&cloudUser&&cloudState){
   const input=el("input");
-  input.setAttribute("aria-label","Тема дисертації");
-  input.value=defense.topic||"";input.maxLength=1000;
+  input.setAttribute("aria-label","Тема на етапі експертизи");
+  input.value=expertiseTopic;input.maxLength=1000;
   const topic=el("p"),form=el("div");
   const editTopic=button("Внести зміни",()=>{
    topic.hidden=editTopic.hidden=true;
@@ -2669,7 +2670,7 @@ function openDissertationExpertise(defense,year,directory){
   form.append(input,saveTopic);
   body.append(topic,editTopic,form);
   showTopic(input.value.trim());
- }else body.append(el("p",defense.topic||"Тему не зазначено"));
+ }else body.append(el("p",expertiseTopic||"Тему не зазначено"));
  body.append(el("h3","Експерти"),experts);
  if(cloudUser&&cloudState){
   body.append(searchLabel,matches);
@@ -2761,9 +2762,9 @@ function expertiseRecords(year,registry,assignments=readRecord(dissertationExper
    const manualId="student:"+referral.studentId;
    const expertiseId=assignments[year+":"+manualId]?.length?manualId:defense.expertiseId;
    const preliminaryKey=reviews[referral.id]?referral.id:reviews[defense.preliminaryKey]?defense.preliminaryKey:referral.id;
-   records[records.indexOf(defense)]={...defense,expertiseId,preliminaryKey,referralId:referral.id,topic:referral.topic||defense.topic};
+   records[records.indexOf(defense)]={...defense,expertiseId,preliminaryKey,referralId:referral.id,expertiseTopic:referral.topic??""};
   }else{
-   records.push({defense_id:"student:"+referral.studentId,candidate:name,topic:referral.topic,referralId:referral.id});
+   records.push({defense_id:"student:"+referral.studentId,candidate:name,expertiseTopic:referral.topic??"",referralId:referral.id});
   }
  }
  records.sort((a,b)=>rosterCollator.compare(a.candidate_display||a.candidate,b.candidate_display||b.candidate));
