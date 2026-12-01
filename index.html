@@ -246,7 +246,10 @@ details{margin-top:12px}
 .pilot-list li+li{border-block-start:1px solid #dce6f1}
 .pilot-list li>div{flex:1 1 180px;min-width:0;overflow-wrap:anywhere}
 .pilot-list .pilot-code,.pilot-status{display:inline-block;border-radius:8px;padding:4px 10px;font-weight:650}
-.pilot-list .pilot-code{background:#eee3fa;color:#59367c;border:1px solid #ad83c7}
+.pilot-list .pilot-code,.student-defense-code{background:#eee3fa;color:#59367c;border:1px solid #ad83c7}
+.student-defense-code{display:inline-flex;align-items:center;min-height:44px;box-sizing:border-box;border-radius:8px;padding:4px 10px;font-weight:650;text-decoration:none}
+a.student-defense-code:is(:hover,:focus-visible){background:#e4d2f5}
+.student-defense-code+div{margin-top:6px}
 .pilot-status{background:#eef2f6;color:#435167;font-size:.875rem}
 .pilot-list button.pilot-code:hover{background:#e4d2f5}
 .pilot-list .pilot-person{padding:0;background:none;text-decoration:underline;text-align:left}
@@ -1126,7 +1129,7 @@ function councilsForStudent(index,student){
  const peopleByName=studentsByCouncilName();
  return defenses.filter(defense=>councilStudent(defense,peopleByName)?.id===student.id);
 }
-function appendCouncilGroup(target,title,entries,showCandidate){
+function appendCouncilGroup(target,title,entries,showCandidate,highlight=false){
  if(!entries.length)return;
  const list=el("ul");
  const seen=new Set();
@@ -1137,12 +1140,15 @@ function appendCouncilGroup(target,title,entries,showCandidate){
   seen.add(key);
   const item=el("li");
   const label=[showCandidate&&displayPersonName(defense.candidate_display||defense.candidate),council,dateLabel(date),role].filter(Boolean).join(" · ");
+  let heading;
   try {
    const source=new URL(source_url);
    if(source.protocol!=="https:"||source.hostname!=="nubip.edu.ua")throw Error("Unexpected council source");
    const link=el("a",label);link.href=source.href;link.target="_blank";link.rel="noopener";
-   item.append(link);
-  }catch {item.append(el("span",label));}
+   heading=link;
+  }catch {heading=el("span",label);}
+  if(highlight)heading.className="student-defense-code";
+  item.append(heading);
   if(topic)item.append(el("div",topic));
   list.append(item);
  }
@@ -1165,7 +1171,7 @@ function populateCouncilProfile(id,renderEntries){
 function showStudentCouncils(id,student){
  populateCouncilProfile(id,(content,index)=>{
   const entries=councilsForStudent(index,student).map(defense=>({defense}));
-  appendCouncilGroup(content,id==="studentCouncils"?"Захист дисертації":"Разові ради · 2026",entries,false);
+  appendCouncilGroup(content,id==="studentCouncils"?"Захист дисертації":"Разові ради · 2026",entries,false,id==="studentCouncils");
  });
 }
 function studentRows(records,label,showYear=false,openStudent=showSupervisorStudent){
