@@ -77,10 +77,6 @@ section,aside{min-width:0;background:white;border:1px solid #dce6f1;border-radiu
 .workspace-heading{display:flex;justify-content:space-between;align-items:center;gap:10px}
 .workspace-heading h2{min-width:0}
 .workspace-refresh{flex:none;width:44px;height:44px;padding:0;border-radius:50%;font-size:24px;line-height:1}
-.foreign-student-actions{display:flex;align-items:center;flex-wrap:wrap;gap:8px}
-.foreign-student-actions[hidden]{display:none}
-button.foreign-student-edit{background:none;border:0;border-radius:0;padding:0;margin-top:4px;color:inherit;font:inherit;text-align:left}
-button.foreign-student-edit:not([hidden]):hover{text-decoration:underline}
 
 .card-navigation:not(:has(>button:not([hidden]))){display:none}
 .dialog-navigation{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:6px}
@@ -105,9 +101,6 @@ button.foreign-student-edit:not([hidden]):hover{text-decoration:underline}
 .profile-fields{display:grid;grid-template-columns:max-content 1fr;gap:6px 12px;margin:12px 0 16px}
 .profile-fields dt{font-weight:650}
 .profile-fields dd{margin:0;overflow-wrap:anywhere}
-.foreign-student-option{display:inline-flex;align-items:center;gap:10px;min-height:44px;max-width:100%;padding:6px 12px;box-sizing:border-box;border:1px solid #d7e4f2;border-radius:10px;background:#eef5fc;color:#225891;cursor:pointer}
-.foreign-student-option input[type="checkbox"]{flex:none;width:24px;height:24px;margin:0;accent-color:#225891;cursor:pointer}
-.foreign-student-option input[type="checkbox"]:focus-visible{outline:2px solid #225891;outline-offset:3px}
 
 .diploma-block{margin:12px 0;padding:12px 14px;border-radius:12px;background:#edf4ff}
 .diploma-block h3{margin:0}
@@ -729,7 +722,7 @@ function projectRegistry(cards){
     orderNumber:card["Номер наказу про зарахування"],orderDate:card["Дата наказу про зарахування"]
    },
    history:Array.isArray(card.statusHistory)?card.statusHistory:[],department:String(card["Структурний підрозділ"]??""),
-   supervisor:String(card["Науковий керівник"]??""),diploma:card.diploma??null});
+   supervisor:String(card["Науковий керівник"]??""),diploma:card.diploma??null,foreignStudent:card.foreignStudent===true});
  }
  return result;
 }
@@ -2929,7 +2922,7 @@ function staffRatingRecords(staff,year,registry,today,approvals,excluded,experti
      label:"П. 18 · "+studentName+" · виконання індивідуального плану",
      point:18,studentName,action:"Аспірант",open:()=>showSupervisorStudent(student),hours:supervisorCount===2?25:50,condition:"Аспірант виконав індивідуальний план"
     });
-    if(foreignStudents[student.id]===true){
+    if(card.foreignStudent===true||foreignStudents[student.id]===true){
      records.set(JSON.stringify([year,key,18,student.id,"foreign"]),{
       point:18,studentName,label:"П. 18 · "+studentName+" · аспірант-іноземець",
       action:"Іноземець",open:()=>showSupervisorStudent(student),hours:50,
@@ -3652,46 +3645,7 @@ function render(){
   ["Науковий керівник",String(card.supervisor??"").split(/[;\n]+/).map(displayPersonName).filter(Boolean).join("; ")]
  ];
  $("profile").replaceChildren(...facts.flatMap(([label,value])=>[el("dt",label),el("dd",value||"Не зазначено")]));
- const foreignStatus=el("div");
- if(cloudUser&&readRecord(foreignDoctoralStudentsKey)?.[selected.id]===true){
-  foreignStatus.textContent="Аспірант-іноземець";
- }else if(cloudUser&&cloudState){
-  const id=selected.id,field=el("div"),label=el("label"),checkbox=el("input"),message=el("span");
-  field.className="foreign-student-actions";
-  checkbox.type="checkbox";
-  message.setAttribute("role","status");
-  label.className="foreign-student-option";
-  label.append(checkbox,el("span","Аспірант-іноземець"));
-  const save=button("Зберегти статус",async()=>{
-   if(!checkbox.checked)return;
-   save.disabled=checkbox.disabled=cancel.disabled=true;
-   try{
-    const latest={...(readRecord(foreignDoctoralStudentsKey)??{})};
-    latest[id]=true;
-    await writeRecord(foreignDoctoralStudentsKey,latest);
-    if(selected?.id===id)$("notice").textContent="Статус збережено";
-   }catch(error){message.textContent=syncError(error);}
-   finally{checkbox.disabled=cancel.disabled=false;save.disabled=!checkbox.checked;}
-  });
-  save.hidden=true;
-  field.hidden=true;
-  const toggle=button("Позначити як іноземця",()=>{
-   toggle.hidden=true;
-   field.hidden=false;
-   checkbox.focus();
-  });
-  toggle.className="foreign-student-edit";
-  const cancel=button("Скасувати",()=>{
-   checkbox.checked=false;save.hidden=true;message.textContent="";
-   field.hidden=true;toggle.hidden=false;toggle.focus();
-  });
-  checkbox.onchange=()=>{
-   save.hidden=!checkbox.checked;
-   message.textContent="";
-  };
-  field.append(label,save,cancel,message);
-  foreignStatus.append(toggle,field);
- }
+ const foreignStatus=card.foreignStudent===true||Boolean(cloudUser&&readRecord(foreignDoctoralStudentsKey)?.[selected.id]===true);
  const approval=readApproval(selected), approvalField=el("dd");
  const student=selected;
  approvalField.className="approval-fields";
@@ -3699,7 +3653,7 @@ function render(){
  if(!archived)approvalField.append(button(approval.number?"Редагувати протокол":"Внести протокол",()=>openApproval(student)));
  const status=card.status==="Академічна відпустка"&&card.leaveEnd?card.status+" до "+dateLabel(card.leaveEnd):card.status;
  const enrollment=el("dd",[status,courseLabel(courseNumber(card))].filter(Boolean).join(" · "));
- if(foreignStatus.hasChildNodes())enrollment.append(foreignStatus);
+ if(foreignStatus)enrollment.append(el("div","Аспірант-іноземець"));
  $("profile").append(el("dt","Затвердження теми"),approvalField,el("dt","Контингент"),enrollment);
  if(!archived&&cloudUser&&cloudState){
   const actions=el("dd"),feedback=el("span");
