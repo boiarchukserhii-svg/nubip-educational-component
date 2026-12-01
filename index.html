@@ -2641,6 +2641,17 @@ function openDissertationExpertise(defense,year,directory){
   const input=el("input");
   input.setAttribute("aria-label","Тема дисертації");
   input.value=defense.topic||"";input.maxLength=1000;
+  const topic=el("p"),form=el("div");
+  const editTopic=button("Внести зміни",()=>{
+   topic.hidden=editTopic.hidden=true;
+   form.hidden=false;
+   input.focus();
+  });
+  function showTopic(value){
+   topic.textContent=value;
+   topic.hidden=editTopic.hidden=!value;
+   form.hidden=Boolean(value);
+  }
   const saveTopic=button("Зберегти тему",async()=>{
    const referrals=readExpertiseReferrals(),referral=referrals[defense.referralId];
    if(!referral)return;
@@ -2649,11 +2660,15 @@ function openDissertationExpertise(defense,year,directory){
     const value=input.value.trim();
     await writeRecord(expertiseReferralsKey,{...referrals,[referral.id]:{...referral,topic:value}});
     input.value=value;
+    showTopic(value);
+    (value?editTopic:input).focus();
     message.textContent="Тему збережено";
    }catch(error){message.textContent=syncError(error);}
    finally{saveTopic.disabled=false;}
   });
-  body.append(input,saveTopic);
+  form.append(input,saveTopic);
+  body.append(topic,editTopic,form);
+  showTopic(input.value.trim());
  }else body.append(el("p",defense.topic||"Тему не зазначено"));
  body.append(el("h3","Експерти"),experts);
  if(cloudUser&&cloudState){
@@ -2709,7 +2724,7 @@ function openDissertationExpertise(defense,year,directory){
   });
   const form=el("div"),summary=el("p");
   form.append(personLabel,suggestions,roleLabel,save);
-  const edit=button("Внести зміни до картки",()=>{
+  const edit=button("Внести зміни",()=>{
    form.hidden=false;summary.hidden=true;edit.hidden=true;person.focus();
   });
   function showReview(review){
