@@ -167,7 +167,8 @@ details{margin-top:12px}
 .council-card .council-open,.council-card .council-student{background:none;padding:0;text-align:left}
 .council-card .council-open::after{content:"";position:absolute;inset:0;border-radius:8px}
 .council-card .council-student{position:absolute;inset-inline-end:10px;inset-block-end:10px;z-index:1;display:grid;place-items:center;min-width:40px;min-height:40px}
-.council-card .council-student:hover .student-icon{background:#dcecff}
+.council-card .council-student:enabled:hover .student-icon{background:#dcecff}
+.council-card .council-student:disabled{opacity:.65;cursor:default}
 .council-card.with-student-link .candidate-name{padding-inline-end:42px}
 .council-card:has(.council-candidate-lines) .council-open::after{content:none}
 .council-card{margin:0;min-width:0}
@@ -1588,15 +1589,22 @@ function councilCard(defense,members,student){
  appendCompactMobileName(fullName,givenName,patronymic);
  candidate.append(fullName);
  card.append(title,candidate);
- if(student){
-  card.classList.add("with-student-link");
-  const link=button("",()=>{councilReturnFocus=link.id;openStudent(student);});link.className="council-student";
-  link.id="council-student-"+defense.defense_id;
-  link.setAttribute("aria-label","Відкрити навчальну картку: "+displayPersonName(student.name));
-  link.title=link.getAttribute("aria-label");
-  const icon=el("span");icon.className="student-icon";icon.setAttribute("aria-hidden","true");
-  link.append(icon);card.append(link);
- }
+ card.classList.add("with-student-link");
+ const link=button("",()=>{
+  if(!student)return;
+  councilReturnFocus=link.id;
+  openStudent(student);
+ });
+ link.className="council-student";
+ link.id="council-student-"+defense.defense_id;
+ link.disabled=!student;
+ const linkLabel=student
+  ?"Відкрити навчальну картку: "+displayPersonName(student.name)
+  :"Навчальна картка недоступна: "+candidateName;
+ link.setAttribute("aria-label",linkLabel);
+ link.title=linkLabel;
+ const icon=el("span");icon.className="student-icon";icon.setAttribute("aria-hidden","true");
+ link.append(icon);card.append(link);
  return card;
 }
 function openCouncilDetails(defense,members){
