@@ -2661,29 +2661,53 @@ function openDissertationExpertise(defense,year,directory){
   body.append(searchLabel,matches,limitNotice);
   const reviewKey=defense.referralId??entry;
   const saved=readRecord(preliminaryReviewKey)?.[reviewKey];
-  const personLabel=el("label","Хто супроводжував розгляд"),person=el("select");
-  person.append(new Option("Не зазначено",""));
-  const names=new Map(directory.map(({name})=>[councilNameKey(name),name]));
-  if(saved&&!names.has(saved.key))names.set(saved.key,saved.name);
-  for(const [key,value] of names)person.append(new Option(displayPersonName(value),key));
-  person.value=saved?.key??"";
+  const personLabel=el("label","Хто супроводжував розгляд"),person=el("input");
+  person.type="search";
+  person.placeholder="Введіть прізвище або ПІБ";
+  person.autocomplete="off";
+  let selected=saved??null;
+  person.value=selected?displayPersonName(selected.name):"";
   personLabel.append(person);
+  const suggestions=el("ul");suggestions.className="pilot-list";
+  person.oninput=()=>{
+   selected=null;
+   suggestions.replaceChildren();
+   const query=councilNameKey(person.value);
+   if(!query)return;
+   const results=directory.filter(({name})=>councilNameKey(name).includes(query)).slice(0,12);
+   for(const {name} of results){
+    const item=el("li");
+    item.append(button(displayPersonName(name),()=>{
+     selected={key:councilNameKey(name),name};
+     person.value=displayPersonName(name);
+     suggestions.replaceChildren();
+     person.focus();
+    }));
+    suggestions.append(item);
+   }
+   if(!results.length)suggestions.append(el("li","НПП за цим запитом не знайдено"));
+  };
   const roleLabel=el("label","Роль"),role=el("select");
   role.append(new Option("Гарант ОНП","guarantor"),new Option("Секретар наукової ради","secretary"));
   role.value=saved?.role==="secretary"?"secretary":"guarantor";
   roleLabel.append(role);
   const save=button("Зберегти супровід",async()=>{
+   if(person.value.trim()&&!selected){
+    message.textContent="Оберіть працівника з результатів пошуку";
+    person.focus();
+    return;
+   }
    save.disabled=true;
    try{
-    const latest={...(readRecord(preliminaryReviewKey)??{})},key=person.value;
-    if(key)latest[reviewKey]={key,name:names.get(key),role:role.value};
+    const latest={...(readRecord(preliminaryReviewKey)??{})};
+    if(selected)latest[reviewKey]={key:selected.key,name:selected.name,role:role.value};
     else delete latest[reviewKey];
     await writeRecord(preliminaryReviewKey,latest);
     message.textContent="Супровід збережено";
    }catch(error){message.textContent=syncError(error);}
    finally{save.disabled=false;}
   });
-  body.append(el("h3","Супровід попереднього розгляду"),personLabel,roleLabel,save,message);
+  body.append(el("h3","Супровід попереднього розгляду"),personLabel,suggestions,roleLabel,save,message);
  }
  update();
  dialog.showModal();
