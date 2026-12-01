@@ -385,6 +385,16 @@ button.pilot-status:hover{background:#dcecff;color:#15447f}
 .aspirants-preview-filters select{width:100%;min-width:0}
 #previewAspirantsControls .toolbar button[aria-pressed="true"]{background:#185caa;color:#fff}
 @media(max-width:600px){.aspirants-preview-filters{grid-template-columns:repeat(2,minmax(0,1fr))}.aspirants-preview-filters label:last-child{grid-column:1/-1}}
+#previewGlobalSearch{max-width:640px;margin-top:12px}
+#previewGlobalSearch>div{display:flex;gap:8px}
+#previewGlobalSearch input{flex:1;min-width:0}
+#previewGlobalSearch button{flex:none}
+.preview-home-sections .home-card{position:relative;min-height:120px;padding:33px 8px 10px;justify-content:center}
+.preview-home-sections .home-caption{overflow-wrap:normal;hyphens:auto}
+.preview-home-sections .home-icon{position:absolute;inset-block-start:6px;inset-inline-start:8px;width:34px;height:26px}
+.preview-search-list{list-style:none;padding:0;display:grid;gap:6px}
+.preview-search-list button{display:block;width:100%;text-align:left}
+.preview-search-list button span{display:block;font-weight:400;margin-top:3px}
 </style></head><body>
 <section id="cloudPanel" aria-label="Збереження даних" class="toolbar">
  <button id="cloudLogin" type="button" disabled>Увійти через Google</button>
@@ -392,7 +402,7 @@ button.pilot-status:hover{background:#dcecff;color:#15447f}
  <button id="installEducation" type="button" hidden>Встановити застосунок</button>
  <span id="cloudStatus" role="status">Підключення синхронізації…</span>
 </section>
-<header><p>НУБіП України</p><h1>Підготовка та атестація наукових кадрів</h1></header>
+<header><p>НУБіП України</p><h1>Підготовка та атестація наукових кадрів</h1><form id="previewGlobalSearch" role="search" hidden><label for="previewGlobalQuery">Пошук у застосунку</label><div><input id="previewGlobalQuery" type="search" placeholder="ПІБ, керівник, тема або шифр ради" required><button type="submit">Знайти</button></div></form></header>
 <main><div class="layout"><div class="app-sidebar-column"><aside class="app-sidebar"><button id="mobileMenuToggle" type="button" aria-expanded="false" aria-controls="appNavigation">Розділи застосунку</button><nav id="appNavigation" class="course-nav" aria-label="Розділи застосунку"><button type="button" data-roster-course="home" aria-pressed="true">Головна</button><button type="button" id="previewAspirantsNav" data-roster-course="aspirants" aria-pressed="false" hidden>Аспіранти</button>
 <details id="legacyAspirantsNav" class="course-nav-group course-nav-disclosure">
 <summary>Аспіранти</summary>
@@ -587,7 +597,7 @@ let cloudUser=null, cloudState=null, cloud=null, cloudStop=null, registryStop=nu
 const previewAspirants=new URLSearchParams(location.search).get("preview")==="aspirants";
 let registryLoaded=false,rosterCourse=previewAspirants?"aspirants":"home";
 let previewArchive=false,previewYear="",previewStatus="",previewSpecialty="",previewReturnScroll=0;
-let previewCouncilOrigin=null;
+let previewCouncilOrigin=null,previewSearchQuery="";
 const dialogRevisions=new Map();
 function openDataDialog(id){
  dialogRevisions.set(id,cloudState?.revision);
@@ -684,6 +694,7 @@ const electivesFor=student=>student.cohort===2026
 const electiveKind=subject=>normalizeTitle(subject.kind)==="вибіркова";
 const planKeyFor=student=>ownKey+":"+groupKey(student);
 const workspaceNames={
+ globalSearch:"Результати пошуку",
  home:"Головна",
  doctoralStudents:"Докторанти",
  doctoralYear1:"Докторанти 1 року навчання",
@@ -1765,7 +1776,7 @@ function openCouncilDetails(defense,members){
    link.href=url.href;link.target="_blank";link.rel="noopener";card.append(link);
   }
  }catch {}
- if(previewAspirants&&!selected&&rosterCourse==="councils"){
+ if(previewAspirants&&!selected&&["councils","globalSearch"].includes(rosterCourse)){
   const student=councilStudent(defense,studentsByCouncilName());
   if(student){
    const open=button("Відкрити картку аспіранта",()=>{
@@ -1941,6 +1952,7 @@ function homeCaption(section,label){
 }
 function renderHome(workspace){
  const grid=el("div");grid.className="home-sections";
+ if(previewAspirants)grid.classList.add("preview-home-sections");
  const sections=[1,"doctoralStudents","accreditation","supervisors","councils","doctoralCouncils","expertise","academicStaff","ratingIndicators"];
  for(const section of sections){
   const label=section===1?"Аспіранти":section==="supervisors"?"Наукові керівники":workspaceNames[section];
@@ -3626,8 +3638,67 @@ function renderDoctoralStudents(workspace,section){
  workspace.replaceChildren(label,directory);
  update();
 }
+function renderPreviewGlobalSearch(workspace){
+ const words=normalizeTitle(previewSearchQuery).split(" ").filter(Boolean);
+ const matches=(...parts)=>{
+  const value=normalizeTitle(parts.filter(Boolean).join(" "));
+  return words.every(word=>value.includes(word));
+ };
+ const status=el("p","Пошук…");status.setAttribute("role","status");
+ workspace.replaceChildren(el("p","Запит: "+previewSearchQuery),status);
+ readCouncilData(defenseAnnouncementsUrl).catch(()=>null).then(async feed=>{
+  const current=Number(kyivCalendar.format(new Date()).slice(0,4));
+  const years=[...new Set([current,2026,...(feed?.items??[]).filter(item=>councilAnnouncementKey(item.council))
+   .map(item=>Number(item.date?.slice(0,4))).filter(Number.isInteger)])];
+  const registries=(await Promise.all(years.map(year=>loadCouncilRegistry(year,false,Promise.resolve(feed)).catch(()=>null)))).filter(Boolean);
+  if(!workspace.contains(status))return;
+  const aspirants=[],doctorals=[],staff=[],councils=[],doctoralDefenses=[];
+  for(const student of students){
+   const card=registryStudents.get(student.id)??student;
+   if(matches(card.name,card.supervisor,card.specialty,card.program))
+    aspirants.push([displayPersonName(card.name),[card.specialty,card.status].filter(Boolean).join(" · "),()=>openStudent(student)]);
+  }
+  for(const card of doctoralRoster()){
+   if(matches(card.name,card.consultant,card.specialty))
+    doctorals.push([displayPersonName(card.name),card.specialty,()=>openDoctoralStudent(card)]);
+  }
+  for(const {name,students:all} of staffDirectory(registries)){
+   if(matches(name))staff.push([displayPersonName(name),"",()=>openSupervisorProfile(name,all.filter(student=>!isArchived(student)),all)]);
+  }
+  for(const registry of registries){
+   for(const defense of registry.defenses){
+    const name=displayPersonName(defense.candidate_display||defense.candidate);
+    if(matches(defense.council,name,defense.topic,...(defense.supervisors??[])))
+     councils.push([defense.council+" · "+name,defense.topic,()=>openCouncilDetails(defense,registry.membersByDefense.get(defense.defense_id)??[])]);
+   }
+  }
+  for(const [number,date,name,,,topic] of doctoralDefenseAnnouncements2026){
+   const code="Д 26.004."+number;
+   if(matches(code,name,topic))doctoralDefenses.push([code+" · "+displayPersonName(name),topic,
+    ()=>openRatingDoctoralDefense(number,Number(date.slice(0,4)),name)]);
+  }
+  const groups=[["Аспіранти",aspirants],["Докторанти",doctorals],["Науково-педагогічні працівники",staff],
+   ["Разові ради",councils],["Докторські захисти",doctoralDefenses]];
+  status.hidden=groups.some(([,entries])=>entries.length);
+  if(!status.hidden)status.textContent="Нічого не знайдено";
+  for(const [title,entries] of groups){
+   if(!entries.length)continue;
+   const list=el("ul");list.className="preview-search-list";
+   for(const [label,description,open] of entries.slice(0,20)){
+    const row=el("li"),control=button(label,open);
+    if(description)control.append(el("span",description));
+    row.append(control);list.append(row);
+   }
+   workspace.append(el("h3",title+" · "+entries.length),list);
+   if(entries.length>20)workspace.append(el("p","Показано перші 20 збігів. Уточніть запит."));
+  }
+ }).catch(()=>{
+  if(workspace.contains(status))status.textContent="Не вдалося виконати пошук";
+ });
+}
 function renderWorkspace(){
  const workspace=$("departmentWorkspace");
+ if(rosterCourse==="globalSearch"){renderPreviewGlobalSearch(workspace);return;}
  if(rosterCourse==="home"){renderHome(workspace);return;}
  if(rosterCourse==="accreditation"){renderAccreditation(workspace);return;}
  if(rosterCourse==="councilsArchive"){renderCouncilArchive(workspace);return;}
@@ -4112,6 +4183,12 @@ $("applyRosterFilters").onclick=()=>{
  $("rosterFilters").close();
  refreshRosterFilters();
  render();
+};
+$("previewGlobalSearch").hidden=!previewAspirants;
+$("previewGlobalSearch").onsubmit=event=>{
+ event.preventDefault();
+ previewSearchQuery=$("previewGlobalQuery").value.trim();
+ if(previewSearchQuery)openRosterSection("globalSearch");
 };
 $("previewAspirantsNav").hidden=!previewAspirants;
 $("legacyAspirantsNav").hidden=previewAspirants;
