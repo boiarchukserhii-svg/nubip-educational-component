@@ -2530,6 +2530,7 @@ const preliminaryReviewKey="nubip-preliminary-review-v1";
 const ratingApprovalKey="nubip-rating-approvals-v1";
 const dissertationExpertiseKey="nubip-dissertation-expertise-v1";
 const expertiseReferralsKey="nubip-dissertation-expertise-referrals-v1";
+let selectedExpertiseYear,selectedExpertiseArchiveYear;
 const currentExpertiseYear=()=>Number(kyivCalendar.format(new Date()).slice(0,4));
 const readExpertiseReferrals=()=>cloudUser?readRecord(expertiseReferralsKey)??{}:{};
 async function referToExpertise(student){
@@ -2539,6 +2540,7 @@ async function referToExpertise(student){
  if(!referrals[id]){
   await writeRecord(expertiseReferralsKey,{...referrals,[id]:{id,year,studentId:student.id,name:student.name,topic:""}});
  }
+ selectedExpertiseYear=year;
  openRosterSection("expertise");
  workspaceQuery=student.name;
  renderWorkspace();
@@ -2706,31 +2708,67 @@ function expertiseRecords(year,registry,assignments=readRecord(dissertationExper
  return records;
 }
 
-function renderDissertationExpertise(workspace){
- const year=currentExpertiseYear();
+function renderDissertationExpertise(workspace,archived=false){
+ const currentYear=currentExpertiseYear();
+ const yearsBar=el("div");yearsBar.className="council-year-buttons";
  const status=el("p","Завантаження реєстру…");status.setAttribute("role","status");
- workspace.replaceChildren(status);
- loadCouncilRegistry(year).catch(()=>null).then(registry=>{
+ const label=el("label","Пошук здобувача за ПІБ"),search=el("input");
+ search.type="search";search.value=workspaceQuery;label.append(search);label.hidden=true;
+ const cards=el("div");cards.className="student-cards supervisor-cards";
+ workspace.replaceChildren(yearsBar,label,cards,status);
+ const announcements=readCouncilData(defenseAnnouncementsUrl).catch(()=>null);
+ Promise.all([readCouncilData(new URL("periods.json",councilDirectory)).catch(()=>null),announcements]).then(([periods,feed])=>{
   if(!workspace.contains(status))return;
-  const directory=staffDirectory(registry?[registry]:[]);
-  const label=el("label","Пошук здобувача за ПІБ"),search=el("input");search.type="search";search.value=workspaceQuery;label.append(search);
-  const cards=el("div");cards.className="student-cards supervisor-cards";
-  const records=expertiseRecords(year,registry);
-  function update(){
-   const query=councilNameKey(search.value);
-   cards.replaceChildren();
-   for(const defense of records){
-    const name=defense.candidate_display||defense.candidate;
-    if(!councilNameKey(name).includes(query))continue;
-    const card=personCard(name,"",()=>openDissertationExpertise(defense,year,directory),true);
-    card.setAttribute("aria-haspopup","dialog");cards.append(card);
-   }
-   status.hidden=Boolean(cards.childElementCount);
-   status.textContent="Карток за цим запитом не знайдено";
+  const available=new Set([currentYear,...Object.keys(periods?.years??{}).map(Number)]);
+  for(const referral of Object.values(readExpertiseReferrals()))available.add(referral.year);
+  for(const key of Object.keys(readRecord(dissertationExpertiseKey)??{})){
+   if(/^\d{4}:/.test(key))available.add(Number(key.slice(0,4)));
   }
-  search.oninput=()=>{workspaceQuery=search.value;update();};
-  workspace.replaceChildren(label,cards,status);update();
- }).catch(()=>{status.textContent="Не вдалося завантажити реєстр разових рад";});
+  for(const item of (Array.isArray(feed?.items)?feed.items:[])){
+   if(councilAnnouncementKey(item.council)&&councilAnnouncementUrl(item.url)&&/^\d{4}-\d{2}-\d{2}$/.test(item.date)){
+    available.add(Number(item.date.slice(0,4)));
+   }
+  }
+  const years=[...available].filter(year=>Number.isInteger(year)&&(archived?year<currentYear:year>=currentYear)).sort((a,b)=>b-a);
+  if(!years.length){status.textContent="Архівних записів про експертизи поки немає";return;}
+  label.hidden=false;
+  let request=0;
+  function showYear(year){
+   if(archived)selectedExpertiseArchiveYear=year;
+   else selectedExpertiseYear=year;
+   const currentRequest=++request;
+   for(const control of yearsBar.children)control.setAttribute("aria-pressed",String(control.dataset.year===String(year)));
+   cards.replaceChildren();status.hidden=false;status.textContent="Завантаження реєстру…";
+   search.oninput=()=>{workspaceQuery=search.value;};
+   loadCouncilRegistry(year,true,announcements).then(registry=>{
+    if(!workspace.contains(status)||request!==currentRequest)return;
+    const directory=staffDirectory(registry?[registry]:[]);
+    const records=expertiseRecords(year,registry);
+    function update(){
+     const query=councilNameKey(search.value);
+     cards.replaceChildren();
+     for(const defense of records){
+      const name=defense.candidate_display||defense.candidate;
+      if(!councilNameKey(name).includes(query))continue;
+      const card=personCard(name,"",()=>openDissertationExpertise(defense,year,directory),true);
+      card.setAttribute("aria-haspopup","dialog");cards.append(card);
+     }
+     status.hidden=Boolean(cards.childElementCount);
+     status.textContent="Карток за цим запитом не знайдено";
+    }
+    search.oninput=()=>{workspaceQuery=search.value;update();};
+    update();
+   }).catch(()=>{
+    if(request===currentRequest)status.textContent="Не вдалося завантажити реєстр разових рад";
+   });
+  }
+  for(const year of years){
+   const control=button(String(year),()=>showYear(year));
+   control.dataset.year=String(year);yearsBar.append(control);
+  }
+  const selectedYear=archived?selectedExpertiseArchiveYear:selectedExpertiseYear;
+  showYear(years.includes(selectedYear)?selectedYear:archived?years[0]:currentYear);
+ });
 }
 
 function doctoralConsultingYears(card,today){
@@ -3402,7 +3440,7 @@ function renderWorkspace(){
   return;
  }
  if(rosterCourse==="expertiseArchive"){
-  workspace.replaceChildren(el("p","Архівних записів про експертизи поки немає"));
+  renderDissertationExpertise(workspace,true);
   return;
  }
  if(rosterCourse==="councils"){
