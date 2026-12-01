@@ -1023,6 +1023,8 @@ const councilAnnouncementNames=new Map([
 ].map(([announcement,student])=>[councilNameKey(announcement),student]));
 function mergeCouncilAnnouncements(registry,items,year){
  const defenses=registry.defenses.slice();
+ const people=new Map(registry.persons.map(person=>[person.person_id,person]));
+ const updatedParticipation=new Map();
  const byUrl=new Map(),byCouncil=new Map();
  defenses.forEach((defense,index)=>{
   const url=councilAnnouncementUrl(defense.source_url),council=councilAnnouncementKey(defense.council);
@@ -1041,9 +1043,23 @@ function mergeCouncilAnnouncements(registry,items,year){
    candidate:item.person||name,candidate_display:existing?.candidate_display||councilAnnouncementNames.get(councilNameKey(name))||name,
    topic:item.topic||existing?.topic||"",specialty:item.specialty||existing?.specialty||""
   };
+  const members=Array.isArray(item.council_members)?item.council_members:[];
+  const names=members.map(member=>typeof member?.name==="string"?councilNameKey(member.name):"");
+  if(members.length===3&&names.every(Boolean)&&new Set(names).size===3&&
+     members.filter(member=>member.role==="chair").length===1&&
+     members.filter(member=>member.role==="reviewer").length===2){
+   const defense_id=defenses[index].defense_id;
+   updatedParticipation.set(defense_id,members.map(({name,role},memberIndex)=>{
+    const person_id="announcement:"+names[memberIndex];
+    people.set(person_id,{person_id,name});
+    return {person_id,defense_id,role};
+   }));
+  }
   byUrl.set(url,index);byCouncil.set(council,index);
  }
- return {...registry,defenses};
+ const participation=registry.participation.filter(item=>!updatedParticipation.has(item.defense_id)||!Object.hasOwn(councilRoles,item.role));
+ return {...registry,defenses,persons:[...people.values()],
+  participation:participation.concat(...updatedParticipation.values())};
 }
 async function readCouncilData(url){
  const response=await fetch(url,{cache:"no-cache"});
