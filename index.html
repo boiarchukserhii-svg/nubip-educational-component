@@ -344,6 +344,9 @@ button.pilot-status:hover{background:#dcecff;color:#15447f}
 #dissertationExpertiseBody label{display:block;margin-block:12px 6px}
 #dissertationExpertiseBody .pilot-list:empty{display:none}
 @media(max-width:600px){.rating-directory-tools{grid-template-columns:minmax(0,1fr)}}
+.council-year-buttons{display:flex;flex-wrap:wrap;gap:.5rem;margin-bottom:.75rem}
+.council-year-buttons button{min-width:5rem}
+.council-year-buttons button[aria-pressed="true"]{background:#185caa;color:white}
 </style></head><body>
 <section id="cloudPanel" aria-label="Збереження даних" class="toolbar">
  <button id="cloudLogin" type="button" disabled>Увійти через Google</button>
@@ -1035,21 +1038,21 @@ function mergeCouncilAnnouncements(registry,items,year){
  }
  return {...registry,defenses};
 }
-function loadCouncilRegistry(year=2026,refresh=false){
+async function readCouncilData(url){
+ const response=await fetch(url,{cache:"no-cache"});
+ if(!response.ok)throw Error("Council registry request failed");
+ return response.json();
+}
+function loadCouncilRegistry(year=2026,refresh=false,announcements=undefined){
  if(!refresh&&councilRecords.has(year))return councilRecords.get(year);
- const read=async url=>{
-  const response=await fetch(url,{cache:"no-cache"});
-  if(!response.ok)throw Error("Council registry request failed");
-  return response.json();
- };
  const main=(async()=>{
-  const {years}=await read(new URL("periods.json",councilDirectory));
+  const {years}=await readCouncilData(new URL("periods.json",councilDirectory));
   const file=years?.[year];
   if(file===undefined)return {period:year,defenses:[],persons:[],participation:[]};
   if(typeof file!=="string"||!/^[-\w]+\.json$/.test(file))throw Error("Invalid council registry file");
-  return read(new URL(file,councilDirectory));
+  return readCouncilData(new URL(file,councilDirectory));
  })();
- const pending=Promise.allSettled([main,read(defenseAnnouncementsUrl)]).then(([registry,announcements])=>{
+ const pending=Promise.allSettled([main,announcements??readCouncilData(defenseAnnouncementsUrl)]).then(([registry,announcements])=>{
   if(registry.status==="rejected")throw registry.reason;
   const items=announcements.status==="fulfilled"&&Array.isArray(announcements.value.items)?announcements.value.items:[];
   const merged=mergeCouncilAnnouncements(registry.value,items,year);
@@ -1615,36 +1618,66 @@ function councilMembership(members){
  }
  return facts;
 }
+let selectedCouncilYear;
 function renderCurrentCouncils(workspace){
+ const yearsBar=el("div");yearsBar.className="council-year-buttons";
  const label=el("label","Пошук за ПІБ, номером ради або спеціальністю");
  const search=el("input");search.type="search";search.value=workspaceQuery;label.append(search);
  const list=el("div");list.className="council-profile";
  list.append(el("p","Завантаження реєстру…"));
- workspace.append(label,list);
- const councilYear=Number(kyivCalendar.format(new Date()).slice(0,4));
- loadCouncilRegistry(councilYear,true).then(index=>{
-  const {defenses,membersByDefense}=index??{defenses:[],membersByDefense:new Map()};
-  const update=()=>{
-   const query=normalizeTitle(workspaceQuery);
-   const matches=defenses.filter(defense=>normalizeTitle([
-    defense.candidate_display||defense.candidate,defense.council,defense.specialty,
-    ...(membersByDefense.get(defense.defense_id)??[]).map(member=>member.name)
-   ].join(" ")).includes(query));
-   list.replaceChildren();
-   if(!matches.length){list.append(el("p","Разових рад за цими умовами не знайдено"));return;}
-   const cards=el("div");cards.className="council-cards";
-   const peopleByName=studentsByCouncilName();
-   cards.append(...[...matches].sort((a,b)=>b.date.localeCompare(a.date)).map(defense=>
-    councilCard(defense,membersByDefense.get(defense.defense_id)??[],councilStudent(defense,peopleByName))));
-   list.append(cards);
-  };
-  search.oninput=()=>{workspaceQuery=search.value;update();};
-  update();
-  if(list.isConnected&&councilReturnFocus){
-   $(councilReturnFocus)?.focus();
-   councilReturnFocus=null;
+ workspace.append(yearsBar,label,list);
+ const calendarYear=Number(kyivCalendar.format(new Date()).slice(0,4));
+ const announcements=readCouncilData(defenseAnnouncementsUrl).catch(()=>null);
+ announcements.then(feed=>{
+  if(!list.isConnected)return;
+  const years=new Set([calendarYear]);
+  for(const item of (Array.isArray(feed?.items)?feed.items:[])){
+   if(!councilAnnouncementKey(item.council)||!councilAnnouncementUrl(item.url)||!/^\d{4}-\d{2}-\d{2}$/.test(item.date))continue;
+   const year=Number(item.date.slice(0,4));
+   if(year>=calendarYear)years.add(year);
   }
- }).catch(()=>list.replaceChildren(el("p","Не вдалося завантажити реєстр разових рад")));
+  const orderedYears=[...years].sort((a,b)=>b-a);
+  let request=0;
+  function showYear(year){
+   selectedCouncilYear=year;
+   const currentRequest=++request;
+   for(const control of yearsBar.children)control.setAttribute("aria-pressed",String(control.dataset.year===String(year)));
+   list.replaceChildren(el("p","Завантаження реєстру…"));
+   search.oninput=()=>{workspaceQuery=search.value;};
+   loadCouncilRegistry(year,true,announcements).then(index=>{
+    if(!list.isConnected||request!==currentRequest)return;
+    const {defenses,membersByDefense}=index??{defenses:[],membersByDefense:new Map()};
+    const update=()=>{
+     const query=normalizeTitle(workspaceQuery);
+     const matches=defenses.filter(defense=>normalizeTitle([
+      defense.candidate_display||defense.candidate,defense.council,defense.specialty,
+      ...(membersByDefense.get(defense.defense_id)??[]).map(member=>member.name)
+     ].join(" ")).includes(query));
+     list.replaceChildren();
+     if(!matches.length){list.append(el("p","Разових рад за цими умовами не знайдено"));return;}
+     const cards=el("div");cards.className="council-cards";
+     const peopleByName=studentsByCouncilName();
+     cards.append(...matches.sort((a,b)=>b.date.localeCompare(a.date)).map(defense=>
+      councilCard(defense,membersByDefense.get(defense.defense_id)??[],councilStudent(defense,peopleByName))));
+     list.append(cards);
+    };
+    search.oninput=()=>{workspaceQuery=search.value;update();};
+    update();
+    if(councilReturnFocus){
+     $(councilReturnFocus)?.focus();
+     councilReturnFocus=null;
+    }
+   }).catch(()=>{
+    if(request===currentRequest)list.replaceChildren(el("p","Не вдалося завантажити реєстр разових рад"));
+   });
+  }
+  for(const year of orderedYears){
+   const control=button(String(year),()=>showYear(year));
+   control.dataset.year=String(year);
+   yearsBar.append(control);
+  }
+  showYear(years.has(selectedCouncilYear)?selectedCouncilYear:orderedYears[0]);
+ });
 }
 function homeIcon(section){
  const icon=el("canvas");
