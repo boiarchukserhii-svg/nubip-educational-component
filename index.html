@@ -173,6 +173,9 @@ details{margin-top:12px}
 #departmentWorkspace>label{display:block;margin-block:10px}
 .workspace-card{display:block;border:1px solid #dce6f1;border-inline-start:3px solid #72a1d1;border-radius:8px;background:#fff;padding:10px 13px;margin-block:8px}
 .workspace-card summary{cursor:pointer;font-weight:650}
+.program-plan-label{display:inline-block;vertical-align:top;max-width:calc(100% - 1.25em)}
+.program-plan-label>span{display:block;overflow-wrap:anywhere}
+.program-plan-label>span:not(:first-child){font-weight:400}
 .workspace-card li{margin-block:5px}
 .workspace-card li button{margin-inline-start:8px}
  .council-profile{margin-block:12px}
@@ -1579,11 +1582,11 @@ function refreshPlanYears(){
  select.options[0].disabled=true;
  select.value=rosterCourse==="plans"?String(planAcademicYear):"";
 }
-function programPlanLabel({program,specialty,mode}){
+function programPlanLabelLines({program,specialty,mode}){
  const form=String(mode??"").trim();
  const formLabel=/^(денна|заочна|вечірня|дистанційна|очна|змішана)$/iu.test(form)
   ? form+" форма навчання" : form;
- return [program,specialty,formLabel].filter(Boolean).join(" · ");
+ return [program,specialty,formLabel].filter(Boolean);
 }
 function renderProgramPlans(list,query){
  const groups=new Map();
@@ -1597,9 +1600,13 @@ function renderProgramPlans(list,query){
   if(!covered2026.has(normalizeTitle(item.title)))groups.set(item.title,{cohort:2026,program:item.title,department:item.faculty,catalogOnly:true});
  }
  for(const student of [...groups.values()].sort((a,b)=>b.cohort-a.cohort||rosterCollator.compare(a.program,b.program)||rosterCollator.compare(a.mode??"",b.mode??""))){
-  const label=programPlanLabel(student);
-  if(!normalizeTitle(label).includes(query))continue;
-  const details=el("details");details.className="workspace-card";details.append(el("summary",label));
+  const lines=programPlanLabelLines(student);
+  if(!normalizeTitle(lines.join(" · ")).includes(query))continue;
+  const details=el("details");details.className="workspace-card";
+  const summary=el("summary"),heading=el("span");
+  heading.className="program-plan-label";
+  heading.append(...lines.map(line=>el("span",line)));
+  summary.append(heading);details.append(summary);
   details.addEventListener("toggle",()=>{
    if(details.open&&details.childElementCount===1)fillProgramPlan(details,student);
   });
