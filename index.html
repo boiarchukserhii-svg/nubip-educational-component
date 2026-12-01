@@ -83,6 +83,10 @@ section,aside{min-width:0;background:white;border:1px solid #dce6f1;border-radiu
 .profile-fields{display:grid;grid-template-columns:max-content 1fr;gap:6px 12px;margin:12px 0 16px}
 .profile-fields dt{font-weight:650}
 .profile-fields dd{margin:0;overflow-wrap:anywhere}
+.foreign-student-option{display:inline-flex;align-items:center;gap:10px;min-height:44px;max-width:100%;padding:6px 12px;box-sizing:border-box;border:1px solid #d7e4f2;border-radius:10px;background:#eef5fc;color:#225891;cursor:pointer}
+.foreign-student-option input[type="checkbox"]{flex:none;width:24px;height:24px;margin:0;accent-color:#225891;cursor:pointer}
+.foreign-student-option input[type="checkbox"]:focus-visible{outline:2px solid #225891;outline-offset:3px}
+
 .diploma-block{margin:12px 0;padding:12px 14px;border-radius:12px;background:#edf4ff}
 .diploma-block h3{margin:0}
 .diploma-block dl{margin:8px 0 0}
@@ -3593,7 +3597,8 @@ function render(){
   checkbox.type="checkbox";
   checkbox.checked=readRecord(foreignDoctoralStudentsKey)?.[id]===true;
   message.setAttribute("role","status");
-  label.append(checkbox," Аспірант-іноземець");
+  label.className="foreign-student-option";
+  label.append(checkbox,el("span","Аспірант-іноземець"));
   field.append(label,message);
   checkbox.onchange=async()=>{
    checkbox.disabled=true;
