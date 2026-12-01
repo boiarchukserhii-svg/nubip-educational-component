@@ -74,6 +74,11 @@ section,aside{min-width:0;background:white;border:1px solid #dce6f1;border-radiu
 .student-card-name>span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .student-card-mode{display:inline-block;max-width:100%;margin-top:4px;padding:1px 6px;border-radius:5px;background:#edf3fb;color:#24568a;font-size:.875rem;font-weight:400;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;vertical-align:top}
 .card-navigation{margin-bottom:12px}
+.preview-breadcrumbs:not([hidden]){display:flex;align-items:center;flex-wrap:wrap;gap:5px 8px;margin:0 0 8px;font-size:.9rem}
+.preview-breadcrumbs button{background:none;border:0;padding:3px 0;color:#15447f;text-decoration:underline}
+.preview-breadcrumbs [aria-current]{font-weight:650}
+.dialog-head{min-width:0}
+.dialog-preview-breadcrumbs{flex:0 0 100%;order:-1}
 .workspace-heading{display:flex;justify-content:space-between;align-items:center;gap:10px}
 .workspace-heading h2{min-width:0}
 .workspace-refresh{flex:none;width:44px;height:44px;padding:0;border-radius:50%;font-size:24px;line-height:1}
@@ -429,7 +434,7 @@ button.pilot-status:hover{background:#dcecff;color:#15447f}
 </nav></aside>
 <footer class="site-footer"><span>© Сергій БОЯРЧУК, 2026</span><button id="cloudLogout" type="button" hidden>Вийти</button></footer>
 </div>
-<section aria-labelledby="name"><div class="toolbar card-navigation" role="group" aria-label="Навігація картки"><button id="backToDirectory" class="primary" type="button" hidden>До карток аспірантів</button><button id="backToHome" type="button" hidden>На головну</button><button type="button" id="refreshWorkspace" class="workspace-refresh" aria-label="Оновити дані" title="Оновити дані" hidden><span aria-hidden="true">↻</span></button></div><div class="workspace-heading"><h2 id="name" tabindex="-1"></h2></div><p id="workspaceRefreshStatus" role="status" hidden></p><div id="directoryTools" class="directory-tools"><label>Пошук за ПІБ<input id="search" type="search"></label><button id="openRosterFilters" type="button" aria-haspopup="dialog">Фільтри</button></div><div id="previewAspirantsControls" hidden>
+<section aria-labelledby="name"><nav id="previewBreadcrumbs" class="preview-breadcrumbs" aria-label="Навігаційний шлях" hidden></nav><div class="toolbar card-navigation" role="group" aria-label="Навігація картки"><button id="backToDirectory" class="primary" type="button" hidden>До карток аспірантів</button><button id="backToHome" type="button" hidden>На головну</button><button type="button" id="refreshWorkspace" class="workspace-refresh" aria-label="Оновити дані" title="Оновити дані" hidden><span aria-hidden="true">↻</span></button></div><div class="workspace-heading"><h2 id="name" tabindex="-1"></h2></div><p id="workspaceRefreshStatus" role="status" hidden></p><div id="directoryTools" class="directory-tools"><label>Пошук за ПІБ<input id="search" type="search"></label><button id="openRosterFilters" type="button" aria-haspopup="dialog">Фільтри</button></div><div id="previewAspirantsControls" hidden>
  <div class="toolbar" role="group" aria-label="Категорія аспірантів">
   <button type="button" id="previewActive" aria-pressed="true">У контингенті</button>
   <button type="button" id="previewArchive" aria-pressed="false">Архів</button>
@@ -582,6 +587,7 @@ let cloudUser=null, cloudState=null, cloud=null, cloudStop=null, registryStop=nu
 const previewAspirants=new URLSearchParams(location.search).get("preview")==="aspirants";
 let registryLoaded=false,rosterCourse=previewAspirants?"aspirants":"home";
 let previewArchive=false,previewYear="",previewStatus="",previewSpecialty="",previewReturnScroll=0;
+let previewCouncilOrigin=null;
 const dialogRevisions=new Map();
 function openDataDialog(id){
  dialogRevisions.set(id,cloudState?.revision);
@@ -881,7 +887,8 @@ function groupBySpecialty(matches){
  }
  return specialties;
 }
-function openStudent(student){
+function openStudent(student,returnToCouncil=null){
+ if(previewAspirants)previewCouncilOrigin=returnToCouncil;
  if(rosterCourse==="aspirants")previewReturnScroll=window.scrollY;
  selectStudent(student);
  render();
@@ -1723,7 +1730,7 @@ function councilCard(defense,members,student){
  const link=button("",()=>{
   if(!student)return;
   councilReturnFocus=link.id;
-  openStudent(student);
+  openStudent(student,()=>openCouncilDetails(defense,members));
  });
  link.className="council-student";
  link.id="council-student-"+defense.defense_id;
@@ -1758,6 +1765,16 @@ function openCouncilDetails(defense,members){
    link.href=url.href;link.target="_blank";link.rel="noopener";card.append(link);
   }
  }catch {}
+ if(previewAspirants&&!selected&&rosterCourse==="councils"){
+  const student=councilStudent(defense,studentsByCouncilName());
+  if(student){
+   const open=button("Відкрити картку аспіранта",()=>{
+    $("councilDetails").close();
+    openStudent(student,()=>openCouncilDetails(defense,members));
+   });
+   card.append(open);
+  }
+ }
  showRefreshableCard($("councilDetails"),async()=>{
   const year=Number(defense.date?.slice(0,4));
   const registry=year?await loadCouncilRegistry(year,true):null;
@@ -3688,6 +3705,39 @@ $("electivePickerForm").onsubmit=async event=>{
  next.courses.find(item=>item.id===subject.id).studentIds.push(selected.id);
  if(await save(next,"electivePickerError","Вибіркову дисципліну додано"))$("electivePicker").close();
 };
+function renderBreadcrumbs(nav,items){
+ nav.replaceChildren();
+ items.forEach(([label,action],index)=>{
+  if(index){
+   const separator=el("span","›");separator.setAttribute("aria-hidden","true");
+   nav.append(separator);
+  }
+  const crumb=action?button(label,action):el("span",label);
+  if(!action&&index===items.length-1)crumb.setAttribute("aria-current","page");
+  nav.append(crumb);
+ });
+ nav.hidden=false;
+}
+function renderPreviewBreadcrumbs(){
+ const nav=$("previewBreadcrumbs");
+ nav.hidden=!previewAspirants||rosterCourse==="home";
+ if(nav.hidden)return;
+ const items=[["Головна",returnHome]];
+ if(selected){
+  items.push(["Аспіранти",()=>openRosterSection("aspirants")]);
+  if(rosterCourse==="aspirants"&&previewArchive)items.push(["Архів",()=>{
+   selectStudent(null);render();$("name").focus();
+  }]);
+  items.push([displayPersonName(selected.name)]);
+ }else{
+  const section=workspaceNames[rosterCourse]??"Аспіранти";
+  if(rosterCourse==="aspirants"&&previewArchive)items.push([section,()=>{
+   previewArchive=false;previewYear=previewStatus=previewSpecialty="";render();$("name").focus();
+  }],["Архів"]);
+  else items.push([section]);
+ }
+ renderBreadcrumbs(nav,items);
+}
 function render(){
  $("refreshWorkspace").hidden=rosterCourse==="home"&&!selected;
  refreshPlanYears();
@@ -3699,9 +3749,10 @@ function render(){
  $("directoryTools").hidden=workspace||Boolean(selected);
  $("previewAspirantsControls").hidden=rosterCourse!=="aspirants"||Boolean(selected);
  $("openRosterFilters").hidden=rosterCourse==="aspirants";
- $("backToHome").hidden=rosterCourse==="home";
+ $("backToHome").hidden=previewAspirants||rosterCourse==="home";
+ renderPreviewBreadcrumbs();
  $("backToDirectory").hidden=!selected;
- $("backToDirectory").textContent=rosterCourse==="councils"?"Назад до разових рад":workspace?"Назад до розділу «"+workspaceNames[rosterCourse]+"»":"Назад до списку аспірантів";
+ $("backToDirectory").textContent=previewAspirants?"Назад":rosterCourse==="councils"?"Назад до разових рад":workspace?"Назад до розділу «"+workspaceNames[rosterCourse]+"»":"Назад до списку аспірантів";
  if(!selected){
   if(workspace){$("name").textContent=workspaceNames[rosterCourse]+(rosterCourse==="plans"?" · "+academicYearLabel(planAcademicYear):"");renderWorkspace();return;}
   $("name").textContent=rosterCourse==="aspirants"?"Аспіранти":rosterCourse==="archive"?"Архів аспірантів":"Аспіранти "+rosterCourse+" року навчання";
@@ -3979,6 +4030,20 @@ function showRefreshableCard(dialog,renderCard){
   status.setAttribute("role","status");status.hidden=true;
   head.after(status);
  }
+ if(previewAspirants){
+  let crumbs=head.querySelector(".dialog-preview-breadcrumbs");
+  if(!crumbs){
+   crumbs=el("nav");crumbs.className="preview-breadcrumbs dialog-preview-breadcrumbs";
+   crumbs.setAttribute("aria-label","Навігаційний шлях картки");head.prepend(crumbs);
+  }
+  head.querySelectorAll("[data-card-home]").forEach(control=>{control.hidden=true;});
+  const items=[["Головна",returnHome]];
+  const section=workspaceNames[rosterCourse]??"Аспіранти";
+  items.push([section,()=>{dialog.close();selectStudent(null);render();$("name").focus();}]);
+  const title=document.getElementById(dialog.getAttribute("aria-labelledby"))?.textContent.trim();
+  if(title)items.push([title]);
+  renderBreadcrumbs(crumbs,items);
+ }
  control.onclick=()=>refreshOpenView(control,status,()=>{
   if(dialog.open)return renderCard();
  });
@@ -3990,8 +4055,11 @@ function showRefreshableCard(dialog,renderCard){
 $("refreshWorkspace").onclick=()=>refreshOpenView($("refreshWorkspace"),$("workspaceRefreshStatus"));
 $("backToDirectory").onclick=()=>{
  const cardId="student-card-"+selected.id;
+ const returnToCouncil=previewCouncilOrigin;
+ previewCouncilOrigin=null;
  selectStudent(null);
  render();
+ if(previewAspirants&&returnToCouncil){returnToCouncil();return;}
  const target=$(cardId)??$("name");
  if(rosterCourse==="aspirants"){
   target.focus({preventScroll:true});
@@ -4007,6 +4075,7 @@ mobileMenuToggle.onclick=()=>{
 function openRosterSection(section){
  mobileMenuToggle.setAttribute("aria-expanded","false");
  councilReturnFocus=null;
+ previewCouncilOrigin=null;
  rosterCourse=section;
  ratingStaffKey=null;
  workspaceQuery="";
