@@ -1001,7 +1001,7 @@ function renderStudyHistory(history=[]){
  if(!entries.length)$("studyHistoryList").append(el("li","У реєстрі немає записів"));
 }
 const councilRoles={chair:"Голова ради",reviewer:"Рецензент"};
-const councilNameKey=value=>normalizeTitle(correctRegistryPersonName(value)).replace(/['’ʼ]/g,"").replace(/[‐‑–]/g,"-");
+const councilNameKey=value=>normalizeTitle(correctRegistryPersonName(value)).replace(/['’ʼ]/g,"").replace(/[‐‑–]/g,"-").replace(/\s+[-–—]+$/u,"").trimEnd();
 const councilRecords=new Map();
 function addCouncilRecord(index,key,record){
  if(!index.has(key))index.set(key,[]);
