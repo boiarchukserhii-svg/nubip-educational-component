@@ -403,19 +403,9 @@ button.pilot-status:hover{background:#dcecff;color:#15447f}
  <button id="installEducation" type="button" hidden>Встановити застосунок</button>
  <span id="cloudStatus" role="status">Підключення синхронізації…</span>
 </section>
-<header><p>НУБіП України</p><h1>Підготовка та атестація наукових кадрів</h1><form id="previewGlobalSearch" role="search" hidden><label for="previewGlobalQuery">Пошук у застосунку</label><div><input id="previewGlobalQuery" type="search" placeholder="ПІБ, керівник, тема або шифр ради" required><button type="submit">Знайти</button></div></form></header>
-<main><div class="layout"><div class="app-sidebar-column"><aside class="app-sidebar"><button id="mobileMenuToggle" type="button" aria-expanded="false" aria-controls="appNavigation">Розділи застосунку</button><nav id="appNavigation" class="course-nav" aria-label="Розділи застосунку"><button type="button" data-roster-course="home" aria-pressed="true">Головна</button><button type="button" id="previewAspirantsNav" data-roster-course="aspirants" aria-pressed="false" hidden>Аспіранти</button>
-<details id="legacyAspirantsNav" class="course-nav-group course-nav-disclosure">
-<summary>Аспіранти</summary>
-<div class="course-nav-items">
-<button type="button" data-roster-course="1" aria-pressed="false">Аспіранти 1 року навчання</button>
-<button type="button" data-roster-course="2" aria-pressed="false">Аспіранти 2 року навчання</button>
-<button type="button" data-roster-course="3" aria-pressed="false">Аспіранти 3 року навчання</button>
-<button type="button" data-roster-course="4" aria-pressed="false">Аспіранти 4 року навчання</button>
-<button type="button" data-roster-course="5" aria-pressed="false">Аспіранти 5 року навчання</button>
-<button id="archiveToggle" class="archive-nav" type="button" data-roster-course="archive" aria-pressed="false">Архів аспірантів</button>
-</div>
-</details>
+<header><p>НУБіП України</p><h1>Підготовка та атестація наукових кадрів</h1><form id="previewGlobalSearch" role="search"><label for="previewGlobalQuery">Пошук у застосунку</label><div><input id="previewGlobalQuery" type="search" placeholder="ПІБ, керівник, тема або шифр ради" required><button type="submit">Знайти</button></div></form></header>
+<main><div class="layout"><div class="app-sidebar-column"><aside class="app-sidebar"><button id="mobileMenuToggle" type="button" aria-expanded="false" aria-controls="appNavigation">Розділи застосунку</button><nav id="appNavigation" class="course-nav" aria-label="Розділи застосунку"><button type="button" data-roster-course="home" aria-pressed="true">Головна</button><button type="button" id="previewAspirantsNav" data-roster-course="aspirants" aria-pressed="false">Аспіранти</button>
+
 <section class="course-nav-group" aria-labelledby="navPlans"><h2 id="navPlans">Навчальні плани</h2>
 <select id="planAcademicYear" aria-label="Навчальний рік планів ОНП"><option value="">Оберіть навчальний рік</option></select>
 </section>
@@ -900,7 +890,7 @@ function groupBySpecialty(matches){
  return specialties;
 }
 function openStudent(student,returnToCouncil=null){
- if(previewAspirants)previewCouncilOrigin=returnToCouncil;
+ if(previewAspirants||rosterCourse==="globalSearch")previewCouncilOrigin=returnToCouncil;
  if(rosterCourse==="aspirants")previewReturnScroll=window.scrollY;
  selectStudent(student);
  render();
@@ -1777,7 +1767,7 @@ function openCouncilDetails(defense,members){
    link.href=url.href;link.target="_blank";link.rel="noopener";card.append(link);
   }
  }catch {}
- if(previewAspirants&&!selected&&["councils","globalSearch"].includes(rosterCourse)){
+ if(!selected&&(rosterCourse==="globalSearch"||(previewAspirants&&rosterCourse==="councils"))){
   const student=councilStudent(defense,studentsByCouncilName());
   if(student){
    const open=button("Відкрити картку аспіранта",()=>{
@@ -1957,7 +1947,7 @@ function renderHome(workspace){
  const sections=[1,"doctoralStudents","accreditation","supervisors","councils","doctoralCouncils","expertise","academicStaff","ratingIndicators"];
  for(const section of sections){
   const label=section===1?"Аспіранти":section==="supervisors"?"Наукові керівники":workspaceNames[section];
-  const tile=button("",()=>openRosterSection(previewAspirants&&section===1?"aspirants":section));tile.className="home-card";
+  const tile=button("",()=>openRosterSection(section===1?"aspirants":section));tile.className="home-card";
   if(section==="ratingIndicators")tile.classList.add("home-rating");
   tile.setAttribute("aria-label",label);
   tile.append(homeIcon(section),homeCaption(section,label));
@@ -3790,9 +3780,10 @@ function renderBreadcrumbs(nav,items){
  });
  nav.hidden=false;
 }
+const hasBreadcrumbs=()=>previewAspirants||["aspirants","globalSearch"].includes(rosterCourse);
 function renderPreviewBreadcrumbs(){
  const nav=$("previewBreadcrumbs");
- nav.hidden=!previewAspirants||rosterCourse==="home";
+ nav.hidden=!hasBreadcrumbs()||rosterCourse==="home";
  if(nav.hidden)return;
  const items=[["Головна",returnHome]];
  if(selected){
@@ -3811,9 +3802,9 @@ function renderPreviewBreadcrumbs(){
  renderBreadcrumbs(nav,items);
 }
 function render(){
- const previewAspirantList=previewAspirants&&rosterCourse==="aspirants"&&!selected;
- $("refreshWorkspace").hidden=(rosterCourse==="home"&&!selected)||previewAspirantList;
- if(previewAspirantList)$("workspaceRefreshStatus").hidden=true;
+ const hideRefresh=rosterCourse==="aspirants"||(rosterCourse==="home"&&!selected);
+ $("refreshWorkspace").hidden=hideRefresh;
+ if(hideRefresh)$("workspaceRefreshStatus").hidden=true;
  refreshPlanYears();
  const workspace=Object.hasOwn(workspaceNames,rosterCourse);
  if(!workspace)renderStudents();
@@ -3823,10 +3814,10 @@ function render(){
  $("directoryTools").hidden=workspace||Boolean(selected);
  $("previewAspirantsControls").hidden=rosterCourse!=="aspirants"||Boolean(selected);
  $("openRosterFilters").hidden=rosterCourse==="aspirants";
- $("backToHome").hidden=previewAspirants||rosterCourse==="home";
+ $("backToHome").hidden=hasBreadcrumbs()||rosterCourse==="home";
  renderPreviewBreadcrumbs();
  $("backToDirectory").hidden=!selected;
- $("backToDirectory").textContent=previewAspirants?"Назад":rosterCourse==="councils"?"Назад до разових рад":workspace?"Назад до розділу «"+workspaceNames[rosterCourse]+"»":"Назад до списку аспірантів";
+ $("backToDirectory").textContent=hasBreadcrumbs()?"Назад":rosterCourse==="councils"?"Назад до разових рад":workspace?"Назад до розділу «"+workspaceNames[rosterCourse]+"»":"Назад до списку аспірантів";
  if(!selected){
   if(workspace){$("name").textContent=workspaceNames[rosterCourse]+(rosterCourse==="plans"?" · "+academicYearLabel(planAcademicYear):"");renderWorkspace();return;}
   $("name").textContent=rosterCourse==="aspirants"?"Аспіранти":rosterCourse==="archive"?"Архів аспірантів":"Аспіранти "+rosterCourse+" року навчання";
@@ -4104,7 +4095,7 @@ function showRefreshableCard(dialog,renderCard){
   status.setAttribute("role","status");status.hidden=true;
   head.after(status);
  }
- if(previewAspirants){
+ if(hasBreadcrumbs()){
   let crumbs=head.querySelector(".dialog-preview-breadcrumbs");
   if(!crumbs){
    crumbs=el("nav");crumbs.className="preview-breadcrumbs dialog-preview-breadcrumbs";
@@ -4133,7 +4124,7 @@ $("backToDirectory").onclick=()=>{
  previewCouncilOrigin=null;
  selectStudent(null);
  render();
- if(previewAspirants&&returnToCouncil){returnToCouncil();return;}
+ if(returnToCouncil){returnToCouncil();return;}
  const target=$(cardId)??$("name");
  if(rosterCourse==="aspirants"){
   target.focus({preventScroll:true});
@@ -4187,14 +4178,11 @@ $("applyRosterFilters").onclick=()=>{
  refreshRosterFilters();
  render();
 };
-$("previewGlobalSearch").hidden=!previewAspirants;
 $("previewGlobalSearch").onsubmit=event=>{
  event.preventDefault();
  previewSearchQuery=$("previewGlobalQuery").value.trim();
  if(previewSearchQuery)openRosterSection("globalSearch");
 };
-$("previewAspirantsNav").hidden=!previewAspirants;
-$("legacyAspirantsNav").hidden=previewAspirants;
 if(previewAspirants)$("previewAspirantsNav").setAttribute("aria-pressed","true");
 for(const [id,archived] of [["previewActive",false],["previewArchive",true]]){
  $(id).onclick=()=>{
