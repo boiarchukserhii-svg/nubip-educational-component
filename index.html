@@ -257,8 +257,10 @@ details{margin-top:12px}
 .pilot-list .pilot-code,.pilot-status{display:inline-block;border-radius:8px;padding:4px 10px;font-weight:650}
 .pilot-list .pilot-code,.student-defense-code{background:#eee3fa;color:#59367c;border:1px solid #ad83c7}
 .student-defense-code{display:inline-flex;align-items:center;min-height:44px;box-sizing:border-box;border-radius:8px;padding:4px 10px;font-weight:650;text-decoration:none}
-a.student-defense-code:is(:hover,:focus-visible){background:#e4d2f5}
-.student-defense-code+div{margin-top:6px}
+button.student-defense-code:is(:hover,:focus-visible){background:#e4d2f5}
+.student-defense-meta{display:flex;align-items:center;flex-wrap:wrap;gap:8px}
+.student-defense-date{display:inline-flex;align-items:center;min-height:44px;box-sizing:border-box;border-radius:8px;padding:4px 10px;font-weight:650;background:#e9f1fc;color:#15447f}
+.student-defense-meta+div{margin-top:6px}
 .pilot-status{background:#eef2f6;color:#435167;font-size:.875rem}
 .pilot-list button.pilot-code:hover{background:#e4d2f5}
 .pilot-list .pilot-person{padding:0;background:none;text-decoration:underline;text-align:left}
@@ -1138,7 +1140,7 @@ function councilsForStudent(index,student){
  const peopleByName=studentsByCouncilName();
  return defenses.filter(defense=>councilStudent(defense,peopleByName)?.id===student.id);
 }
-function appendCouncilGroup(target,title,entries,showCandidate,highlight=false){
+function appendCouncilGroup(target,title,entries,showCandidate,studentDefenseMembers=null){
  if(!entries.length)return;
  const list=el("ul");
  const seen=new Set();
@@ -1148,6 +1150,18 @@ function appendCouncilGroup(target,title,entries,showCandidate,highlight=false){
   if(seen.has(key))continue;
   seen.add(key);
   const item=el("li");
+  if(studentDefenseMembers){
+   const meta=el("div");meta.className="student-defense-meta";
+   const open=button(council,()=>openCouncilDetails(defense,studentDefenseMembers.get(defense_id)??[]));
+   open.className="student-defense-code";
+   open.setAttribute("aria-haspopup","dialog");
+   const dateBlock=el("time",dateLabel(date));dateBlock.className="student-defense-date";
+   if(date)dateBlock.dateTime=date;
+   meta.append(open,dateBlock);item.append(meta);
+   if(topic)item.append(el("div",topic));
+   list.append(item);
+   continue;
+  }
   const label=[showCandidate&&displayPersonName(defense.candidate_display||defense.candidate),council,dateLabel(date),role].filter(Boolean).join(" · ");
   let heading;
   try {
@@ -1156,7 +1170,6 @@ function appendCouncilGroup(target,title,entries,showCandidate,highlight=false){
    const link=el("a",label);link.href=source.href;link.target="_blank";link.rel="noopener";
    heading=link;
   }catch {heading=el("span",label);}
-  if(highlight)heading.className="student-defense-code";
   item.append(heading);
   if(topic)item.append(el("div",topic));
   list.append(item);
@@ -1180,7 +1193,7 @@ function populateCouncilProfile(id,renderEntries){
 function showStudentCouncils(id,student){
  populateCouncilProfile(id,(content,index)=>{
   const entries=councilsForStudent(index,student).map(defense=>({defense}));
-  appendCouncilGroup(content,id==="studentCouncils"?"Захист дисертації":"Разові ради · 2026",entries,false,id==="studentCouncils");
+  appendCouncilGroup(content,id==="studentCouncils"?"Захист дисертації":"Разові ради · 2026",entries,false,id==="studentCouncils"?index.membersByDefense:null);
  });
 }
 function studentRows(records,label,showYear=false,openStudent=showSupervisorStudent){
