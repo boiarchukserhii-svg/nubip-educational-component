@@ -378,7 +378,6 @@ button.pilot-status:hover{background:#dcecff;color:#15447f}
 .aspirants-preview-filters{display:grid;grid-template-columns:repeat(2,minmax(0,1fr)) minmax(0,1.6fr);gap:8px}
 .aspirants-preview-filters label{min-width:0}
 .aspirants-preview-filters select{width:100%;min-width:0}
-#previewAspirantsControls .toolbar button[aria-pressed="true"]{background:#185caa;color:#fff}
 @media(max-width:600px){.aspirants-preview-filters{grid-template-columns:repeat(2,minmax(0,1fr))}.aspirants-preview-filters label:last-child{grid-column:1/-1}}
 </style></head><body>
 <section id="cloudPanel" aria-label="Збереження даних" class="toolbar">
@@ -430,9 +429,8 @@ button.pilot-status:hover{background:#dcecff;color:#15447f}
 <footer class="site-footer"><span>© Сергій БОЯРЧУК, 2026</span><button id="cloudLogout" type="button" hidden>Вийти</button></footer>
 </div>
 <section aria-labelledby="name"><div class="toolbar card-navigation" role="group" aria-label="Навігація картки"><button id="backToDirectory" class="primary" type="button" hidden>До карток аспірантів</button><button id="backToHome" type="button" hidden>На головну</button><button type="button" id="refreshWorkspace" class="workspace-refresh" aria-label="Оновити дані" title="Оновити дані" hidden><span aria-hidden="true">↻</span></button></div><div class="workspace-heading"><h2 id="name" tabindex="-1"></h2></div><p id="workspaceRefreshStatus" role="status" hidden></p><div id="directoryTools" class="directory-tools"><label>Пошук за ПІБ<input id="search" type="search"></label><button id="openRosterFilters" type="button" aria-haspopup="dialog">Фільтри</button></div><div id="previewAspirantsControls" hidden>
- <div class="toolbar" role="group" aria-label="Категорія аспірантів">
-  <button type="button" id="previewActive" aria-pressed="true">Поточні</button>
-  <button type="button" id="previewArchive" aria-pressed="false">Архів</button>
+ <div class="toolbar">
+  <button type="button" id="previewArchive">Відкрити архів</button>
  </div>
  <div class="aspirants-preview-filters">
   <label>Рік навчання<select id="previewYear"></select></label>
@@ -849,8 +847,7 @@ function renderStudents(){
  const unified=rosterCourse==="aspirants";
  const scope=students.filter(rosterScope);
  if(unified&&!selected){
-  $("previewActive").setAttribute("aria-pressed",String(!previewArchive));
-  $("previewArchive").setAttribute("aria-pressed",String(previewArchive));
+  $("previewArchive").textContent=previewArchive?"До списку аспірантів":"Відкрити архів";
   const courseOptions=[...new Set(scope.map(courseNumber))].sort((a,b)=>a-b).map(number=>[String(number),courseLabel(number)]);
   const options=values=>[...new Set(values.filter(Boolean))].sort(rosterCollator.compare).map(value=>[value,value]);
   previewYear=fillPreviewFilter("previewYear","Усі роки навчання",courseOptions,previewYear);
@@ -3704,7 +3701,7 @@ function render(){
  $("backToDirectory").textContent=rosterCourse==="councils"?"Назад до разових рад":workspace?"Назад до розділу «"+workspaceNames[rosterCourse]+"»":"Назад до списку аспірантів";
  if(!selected){
   if(workspace){$("name").textContent=workspaceNames[rosterCourse]+(rosterCourse==="plans"?" · "+academicYearLabel(planAcademicYear):"");renderWorkspace();return;}
-  $("name").textContent=rosterCourse==="aspirants"?"Аспіранти":rosterCourse==="archive"?"Архів аспірантів":"Аспіранти "+rosterCourse+" року навчання";
+  $("name").textContent=rosterCourse==="aspirants"?(previewArchive?"Архів аспірантів":"Аспіранти"):rosterCourse==="archive"?"Архів аспірантів":"Аспіранти "+rosterCourse+" року навчання";
   return;
  }
  $("name").textContent=displayPersonName(selected.name);
@@ -4047,13 +4044,11 @@ $("applyRosterFilters").onclick=()=>{
 $("previewAspirantsNav").hidden=!previewAspirants;
 $("legacyAspirantsNav").hidden=previewAspirants;
 if(previewAspirants)$("previewAspirantsNav").setAttribute("aria-pressed","true");
-for(const [id,archived] of [["previewActive",false],["previewArchive",true]]){
- $(id).onclick=()=>{
-  if(previewArchive===archived)return;
-  previewArchive=archived;previewYear=previewStatus=previewSpecialty="";
-  render();
- };
-}
+$("previewArchive").onclick=()=>{
+ previewArchive=!previewArchive;
+ previewYear=previewStatus=previewSpecialty="";
+ render();
+};
 $("previewYear").onchange=event=>{previewYear=event.target.value;render();};
 $("previewStatus").onchange=event=>{previewStatus=event.target.value;render();};
 $("previewSpecialty").onchange=event=>{previewSpecialty=event.target.value;render();};
