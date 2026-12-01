@@ -1675,6 +1675,13 @@ function openCouncilDetails(defense,members){
  const candidate=el("p",displayPersonName(defense.candidate_display||defense.candidate));
  candidate.className="candidate-name";
  card.append(candidate,el("div",[dateLabel(defense.date),defense.specialty].filter(Boolean).join(" · ")),councilMembership(members));
+ if(defense.council==="РСВР 242"&&councilAnnouncementUrl(defense.source_url)===
+    "https://nubip.edu.ua/zakhyst-dysertatsiyi-hyultekin-oksany-oleksandrivny-na-temu-ekoloho-ekonomichne-zabezpechennya"){
+  const supervisors=el("dl");
+  supervisors.append(el("dt","Наукові керівники"),
+   el("dd","МЕДИНСЬКА Наталія Василівна"),el("dd","ГОЛЯН Василь Анатолійович"));
+  card.append(supervisors);
+ }
  if(defense.topic)card.append(el("p",defense.topic));
  try {
   const url=new URL(defense.source_url);
