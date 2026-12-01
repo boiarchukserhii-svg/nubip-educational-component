@@ -2741,8 +2741,11 @@ function expertiseRecords(year,registry,assignments=readRecord(dissertationExper
   }
  }
  records.sort((a,b)=>rosterCollator.compare(a.candidate_display||a.candidate,b.candidate_display||b.candidate));
+ // The 2026 workspace was initially populated from the annual council register.
+ const legacyRosterYear=2026;
  return records.filter(defense=>defense.referralId||
-  assignments[expertiseEntryKey(year,defense)]?.length||reviews[defense.preliminaryKey]);
+  assignments[expertiseEntryKey(year,defense)]?.length||reviews[defense.preliminaryKey]||
+  (year===legacyRosterYear&&!defense.defense_id.startsWith("announcement:")));
 }
 
 function renderDissertationExpertise(workspace,archived=false){
