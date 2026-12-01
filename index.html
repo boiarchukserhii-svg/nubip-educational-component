@@ -81,6 +81,7 @@ section,aside{min-width:0;background:white;border:1px solid #dce6f1;border-radiu
 .dialog-preview-breadcrumbs{flex:0 0 100%;order:-1}
 .workspace-heading{display:flex;justify-content:space-between;align-items:center;gap:10px}
 .workspace-heading h2{min-width:0}
+section:has(#previewAspirantsControls:not([hidden])) .workspace-heading h2{margin-block-start:0}
 .workspace-refresh{flex:none;width:44px;height:44px;padding:0;border-radius:50%;font-size:24px;line-height:1}
 
 .card-navigation:not(:has(>button:not([hidden]))){display:none}
@@ -3810,7 +3811,9 @@ function renderPreviewBreadcrumbs(){
  renderBreadcrumbs(nav,items);
 }
 function render(){
- $("refreshWorkspace").hidden=rosterCourse==="home"&&!selected;
+ const previewAspirantList=previewAspirants&&rosterCourse==="aspirants"&&!selected;
+ $("refreshWorkspace").hidden=(rosterCourse==="home"&&!selected)||previewAspirantList;
+ if(previewAspirantList)$("workspaceRefreshStatus").hidden=true;
  refreshPlanYears();
  const workspace=Object.hasOwn(workspaceNames,rosterCourse);
  if(!workspace)renderStudents();
