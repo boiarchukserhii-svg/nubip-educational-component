@@ -611,7 +611,6 @@ const $=id=>document.getElementById(id);
 let cloudUser=null, cloudState=null, cloud=null, cloudStop=null, registryStop=null, writing=false;
 const appPreview=new URLSearchParams(location.search).get("preview");
 const previewAspirants=appPreview==="aspirants";
-const previewDeadlines=appPreview==="deadlines";
 let registryLoaded=false,rosterCourse=previewAspirants?"aspirants":"home";
 let previewArchive=false,previewYear="",previewStatus="",previewSpecialty="",previewReturnScroll=0;
 let previewCouncilOrigin=null,previewSearchQuery="";
@@ -2034,7 +2033,7 @@ function renderHome(workspace){
   grid.append(tile);
  }
  workspace.replaceChildren(grid);
- if(previewDeadlines)workspace.append(renderUpcomingDeadlines());
+ workspace.append(renderUpcomingDeadlines());
 }
 const doctoralCouncilDefenses={
  "11":{"2025":["Воліна Тетяна Миколаївна"]},
