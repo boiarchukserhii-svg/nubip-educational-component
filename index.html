@@ -648,6 +648,7 @@ function applyCloudState(next){
  if(cloudState&&next.revision<cloudState.revision)return;
  cloudState=next;
  refreshData();
+ lastCloudSync=new Date();
  cloudStatus("");
 }
 function refreshData(){
@@ -674,8 +675,13 @@ function refreshData(){
  refreshRosterFilters();
  render();
 }
+let lastCloudSync=null;
+let cloudMessage="Підключення синхронізації…";
 function cloudStatus(message){
- $("cloudStatus").textContent=message;
+ cloudMessage=message;
+ const status=$("cloudStatus");
+ status.textContent=!navigator.onLine?"Офлайн":message||(lastCloudSync?"Синхронізовано о "+lastCloudSync.toLocaleTimeString("uk-UA",{timeZone:"Europe/Kyiv",hour:"2-digit",minute:"2-digit"}):"");
+ status.title=cloudUser&&cloudState?"Розмір робочих даних: "+new TextEncoder().encode(JSON.stringify(cloudState.records)).length.toLocaleString("uk-UA")+" байтів":"";
  $("cloudImport").hidden=!canImportLocal();
 }
 function canImportLocal(){
@@ -1128,6 +1134,7 @@ function renderStudyHistory(history=[]){
 const councilRoles={chair:"Голова ради",reviewer:"Рецензент"};
 const councilNameKey=value=>normalizeTitle(correctRegistryPersonName(value)).replace(/['’ʼ]/g,"").replace(/[‐‑–]/g,"-").replace(/\s+[-–—]+$/u,"").trimEnd();
 const councilRecords=new Map();
+const councilCacheLifetime=5*60*1000;
 function addCouncilRecord(index,key,record){
  if(!index.has(key))index.set(key,[]);
  index.get(key).push(record);
@@ -1227,7 +1234,8 @@ async function readCouncilData(url){
  return response.json();
 }
 function loadCouncilRegistry(year=2026,refresh=false,announcements=undefined){
- if(!refresh&&councilRecords.has(year))return councilRecords.get(year);
+ const cached=councilRecords.get(year);
+ if(!refresh&&cached&&Date.now()-cached.requestedAt<councilCacheLifetime)return cached.pending;
  const main=(async()=>{
   const {years}=await readCouncilData(new URL("periods.json",councilDirectory));
   const file=years?.[year];
@@ -1241,8 +1249,8 @@ function loadCouncilRegistry(year=2026,refresh=false,announcements=undefined){
   const base=registry.status==="fulfilled"?registry.value:{period:year,defenses:[],persons:[],participation:[]};
   const merged=mergeCouncilAnnouncements(base,items,year);
   return merged.defenses.length?indexCouncilRegistry(merged,year):null;
- }).catch(error=>{if(councilRecords.get(year)===pending)councilRecords.delete(year);throw error;});
- councilRecords.set(year,pending);
+ }).catch(error=>{if(councilRecords.get(year)?.pending===pending)councilRecords.delete(year);throw error;});
+ councilRecords.set(year,{pending,requestedAt:Date.now()});
  return pending;
 }
 const confirmedCouncilCards=new Map([
@@ -4822,6 +4830,20 @@ $("cloudImport").onclick=async ()=>{
   await writeCloud(records,cloudState.revision);
  } catch(error){cloudStatus(syncError(error));}
 };
+function refreshExternalView(){
+ if(document.hidden||selected||recordPages.length||document.querySelector("dialog[open]"))return;
+ if(document.activeElement?.matches("input,select,textarea,[contenteditable=true]"))return;
+ if(!["home","councils","expertise","academicStaff","academicStaffArchive","ratingIndicators","globalSearch","reporting","supervisors","supervisorsArchive"].includes(rosterCourse))return;
+ if(![...councilRecords.values()].some(entry=>Date.now()-entry.requestedAt>=councilCacheLifetime))return;
+ renderWorkspace();
+}
+document.addEventListener("visibilitychange",refreshExternalView);
+window.addEventListener("focus",refreshExternalView);
+window.addEventListener("offline",()=>cloudStatus(cloudMessage));
+window.addEventListener("online",()=>{
+ cloudStatus(cloudUser?"Відновлення синхронізації…":cloudMessage);
+ refreshExternalView();
+});
 import("./education-sync.js?v=refresh").then(module=>{
  cloud=module;
  cloud.observe(user=>{
@@ -4833,6 +4855,7 @@ import("./education-sync.js?v=refresh").then(module=>{
   registryLoaded=false;
   cloudUser=cloud.isOwner(user)?user:null;
   cloudState=null;
+  lastCloudSync=null;
   for(const id of ["scheduleDialog","result","group","plan","approvalDialog"])$(id).close();
   $("cloudLogin").disabled=false;
   $("cloudLogin").hidden=Boolean(user);
