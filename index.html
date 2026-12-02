@@ -502,6 +502,10 @@ button.pilot-status:hover{background:#dcecff;color:#15447f}
  <div class="dialog-head"><div class="pilot-heading"><span class="student-icon" aria-hidden="true"></span><h2 id="activeSupervisorTitle"></h2></div><div class="dialog-navigation"><button type="button" class="primary" data-close="activeSupervisor">Назад</button><button type="button" data-card-home>На головну</button></div></div>
  <div id="activeSupervisorBody"></div>
 </section>
+<section id="reportingRoster" class="record-page" aria-labelledby="reportingRosterTitle" hidden>
+ <div class="dialog-head"><h2 id="reportingRosterTitle">Звітування аспірантів</h2><button type="button" class="primary" data-close="reportingRoster">Назад</button></div>
+ <div id="reportingRosterBody"></div>
+</section>
 <div id="homeDeadlines"></div>
 </div>
 </main>
@@ -1987,6 +1991,63 @@ function homeCaption(section,label){
 }
 const accreditationPlansKey="nubip-accreditation-planned-dates-v1";
 const plannedAccreditationDate=program=>cloudUser?(readRecord(accreditationPlansKey)?.[accreditationProgramKey(program)]??""):"";
+function reportingRosterRows(start,finish,today){
+ const threshold=new Date(start+"T00:00:00Z");
+ threshold.setUTCMonth(threshold.getUTCMonth()+6);
+ const minimumEnd=threshold.toISOString().slice(0,10);
+ threshold.setUTCMonth(threshold.getUTCMonth()-12);
+ const latestAdmission=threshold.toISOString().slice(0,10);
+ const rows=[];
+ for(const student of students){
+  const card=registryStudents.get(student.id)??student;
+  if(!/^\d{4}-\d{2}-\d{2}$/.test(card.start??"")||card.start>latestAdmission
+   ||!/^\d{4}-\d{2}-\d{2}$/.test(card.end??"")||card.end<minimumEnd)continue;
+  const history=card.history??[];
+  const cancelled=new Set(history.map(entry=>entry.undoOf).filter(Number.isInteger));
+  const pending=history.filter((entry,index)=>!cancelled.has(index)&&!Number.isInteger(entry.undoOf)
+   &&!Number.isInteger(entry.correctionOf)&&entry.date>today)
+   .sort((a,b)=>a.date.localeCompare(b.date));
+  let status=card.status,leaveEnd=card.leaveEnd,year=courseNumber(card);
+  for(const entry of pending){
+   if(entry.date>start)break;
+   status=entry.to??status;
+   if(entry.leaveEnd)leaveEnd=entry.leaveEnd;
+   if(Number.isInteger(entry.courseTo))year=entry.courseTo;
+  }
+  if(!status||isArchived({status}))continue;
+  if(/академ.*відпуст/iu.test(status)){
+   const renewal=pending.find(entry=>entry.date>start&&/поновл.*академ.*відпуст/iu.test(entry.action??""));
+   if(renewal?renewal.date>finish:!leaveEnd||leaveEnd>=finish)continue;
+   if(Number.isInteger(renewal?.courseTo))year=renewal.courseTo;
+  }
+  rows.push({name:displayPersonName(card.name),program:card.program||"ОНП не вказано",year});
+ }
+ return rows.sort((a,b)=>a.year-b.year||rosterCollator.compare(a.name,b.name));
+}
+function openReportingRoster(start,finish){
+ const today=kyivCalendar.format(new Date());
+ const rows=reportingRosterRows(start,finish,today);
+ const period=dateLabel(start)+" – "+dateLabel(finish);
+ const body=$("reportingRosterBody");
+ const exportButton=button("Експорт в Excel",()=>{
+  const values=[["ПІБ","ОНП","Рік навчання"],...rows.map(row=>[row.name,row.program,courseLabel(row.year)])];
+  const filters=[["Період звітування",period],["Аспірантів",rows.length]];
+  downloadReportWorkbook(councilWorkbook(values,filters,"Звітування",[42,55,24]),"zvituvannia-"+start+".xlsx");
+ });
+ exportButton.disabled=!rows.length;
+ const actions=el("div");actions.className="toolbar";actions.append(exportButton);
+ body.replaceChildren(el("p",period),el("p","Аспірантів · "+rows.length),actions);
+ for(const year of [...new Set(rows.map(row=>row.year))]){
+  const matches=rows.filter(row=>row.year===year);
+  const group=el("details");group.className="workspace-card";
+  group.append(el("summary",courseLabel(year)+" · "+matches.length));
+  const list=el("ul");
+  for(const row of matches)list.append(el("li",row.name+" · "+row.program));
+  group.append(list);body.append(group);
+ }
+ if(!rows.length)body.append(el("p","За цими умовами аспірантів не знайдено"));
+ showRecordView($("reportingRoster"));
+}
 function renderUpcomingDeadlines(){
  const panel=el("section");panel.className="upcoming-deadlines";
  const heading=el("h3","Найближчі строки");heading.id="upcomingDeadlinesTitle";
@@ -2097,7 +2158,7 @@ function renderUpcomingDeadlines(){
   for(let year=Number(today.slice(0,4));year<=Number(end.slice(0,4));year++){
    for(const month of ["06","12"]){
     const start=year+"-"+month+"-15",finish=year+"-"+month+"-30";
-    if(finish>=today&&start<=end)reporting.push([start,"Звітування аспірантів",null,[],dateLabel(start)+" – "+dateLabel(finish)]);
+    if(finish>=today&&start<=end)reporting.push([start,"Звітування аспірантів",()=>openReportingRoster(start,finish),[],dateLabel(start)+" – "+dateLabel(finish)]);
    }
   }
   groups.append(eventGroup("Звітування аспірантів",reporting,"У цьому періоді немає звітування"));
