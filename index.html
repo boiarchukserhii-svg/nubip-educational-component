@@ -403,7 +403,11 @@ button.pilot-status:hover{background:#dcecff;color:#15447f}
 .aspirants-preview-filters:has(#reportStudyFormField:not([hidden])){grid-template-columns:repeat(2,minmax(0,1fr))}
 #reportStudyFormField{grid-column:auto}
 .report-group button{display:flex;justify-content:space-between;align-items:center;gap:12px;text-align:start}
-.report-controls{display:flex;flex-wrap:wrap;align-items:center}
+.report-controls,.report-controls + .report-groups{
+ display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,260px),1fr));gap:12px
+}
+.report-controls{width:100%;align-items:center}
+.report-controls .report-total{justify-self:start}
 .report-category-buttons{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;max-width:100%}
 .report-total{display:grid;place-items:center;text-align:center;padding:8px 12px;border-radius:8px;font-weight:650;background:#f2eafa;border:1px solid #d9c5eb;color:#59367c}
 </style></head><body>
