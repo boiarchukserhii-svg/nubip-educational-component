@@ -400,6 +400,8 @@ button.pilot-status:hover{background:#dcecff;color:#15447f}
 .report-groups{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr));gap:12px;margin-top:10px}
 .report-group{display:grid;align-content:start;gap:6px;margin:0;min-width:0}
 .report-group button{display:flex;justify-content:space-between;align-items:center;gap:12px;text-align:start}
+.report-controls{width:100%;grid-template-columns:repeat(3,minmax(0,1fr));align-items:stretch}
+.report-controls button{min-width:0;min-height:44px;padding-inline:6px;white-space:normal}
 .report-total{background:#f2eafa;border:1px solid #d9c5eb;color:#59367c}
 </style></head><body>
 <section id="cloudPanel" aria-label="Збереження даних" class="toolbar">
@@ -3738,7 +3740,7 @@ function openReportRoster(year="",status=""){
 function renderReporting(workspace){
  const scope=students.filter(student=>isArchived(student)===reportArchive);
  const category=el("div");category.className="toolbar roster-category";
- category.setAttribute("role","group");category.setAttribute("aria-label","Категорія аспірантів");
+ category.setAttribute("role","group");category.setAttribute("aria-label","Категорія та кількість карток аспірантів");
  for(const [label,archived] of [["У контингенті",false],["Архів",true]]){
   category.append(button(label,()=>{
    reportArchive=archived;renderReporting(workspace);
@@ -3767,7 +3769,8 @@ function renderReporting(workspace){
   }
   grid.append(block);
  }
- workspace.replaceChildren(el("h3","Аспіранти"),category,total);
+ category.classList.add("report-controls");category.append(total);
+ workspace.replaceChildren(el("h3","Аспіранти"),category);
  if(scope.length)workspace.append(grid);
  else workspace.append(el("p","У цій категорії карток не знайдено"));
 }
