@@ -420,7 +420,11 @@ button.pilot-status:hover{background:#dcecff;color:#15447f}
 .report-year-control select{width:auto}
 .report-category-buttons{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;max-width:100%}
 .report-total{display:grid;place-items:center;text-align:center;padding:8px 12px;border-radius:8px;font-weight:650;background:#f2eafa;border:1px solid #d9c5eb;color:#59367c}
-.upcoming-deadlines{margin-top:16px}
+#homeDeadlines{display:none;min-width:0}
+.layout:has(>#workspacePage:not([hidden]) .home-sections) > #homeDeadlines{display:block}
+@media(min-width:851px) and (orientation:landscape), (min-width:1101px){
+ #homeDeadlines{grid-column:2}
+}
 .upcoming-deadlines h4{margin:0 0 6px}
 .upcoming-deadlines time{white-space:nowrap;flex:none}
 </style></head><body>
@@ -485,6 +489,7 @@ button.pilot-status:hover{background:#dcecff;color:#15447f}
  <div class="dialog-head"><div class="pilot-heading"><span class="student-icon" aria-hidden="true"></span><h2 id="activeSupervisorTitle"></h2></div><div class="dialog-navigation"><button type="button" class="primary" data-close="activeSupervisor">Назад</button><button type="button" data-card-home>На головну</button></div></div>
  <div id="activeSupervisorBody"></div>
 </section>
+<div id="homeDeadlines"></div>
 </div>
 </main>
 <dialog id="rosterFilters" aria-labelledby="rosterFiltersTitle"><div class="dialog-head"><h2 id="rosterFiltersTitle">Фільтри</h2><button type="button" data-close="rosterFilters" aria-label="Закрити">✕</button></div><div class="roster-filters"><label>Спеціальність<select id="specialtyFilter"></select></label><label>ОНП<select id="programFilter"></select></label></div><div class="toolbar"><button id="resetRosterFilters" type="button">Скинути</button><button id="applyRosterFilters" class="primary" type="button">Застосувати</button></div></dialog>
@@ -2033,7 +2038,7 @@ function renderHome(workspace){
   grid.append(tile);
  }
  workspace.replaceChildren(grid);
- workspace.append(renderUpcomingDeadlines());
+ $("homeDeadlines").replaceChildren(renderUpcomingDeadlines());
 }
 const doctoralCouncilDefenses={
  "11":{"2025":["Воліна Тетяна Миколаївна"]},
