@@ -3923,14 +3923,26 @@ function renderReporting(workspace){
     defenses.set([number,year,councilNameKey(name)].join(":"),{number,year});
    }
   }
+  const entries=[...defenses.values()];
+  const years=[...new Set(entries.map(record=>record.year))].sort((a,b)=>b.localeCompare(a));
+  const yearLabel=el("label","Рік захисту"),yearSelect=el("select");
+  yearSelect.append(new Option("Усі роки",""),...years.map(year=>new Option(year,year)));
+  yearSelect.value=reportYears[section]??"";
+  yearLabel.append(yearSelect);controls.append(yearLabel);controls.hidden=false;
   const specialties=[...new Set(doctoralCouncilRecords.flatMap(record=>record[4]))].sort(rosterCollator.compare);
   reportSpecialtyFilter(specialties,selected=>{
-   const councils=doctoralCouncilRecords.filter(record=>!selected||record[4].includes(selected));
-   const numbers=new Set(councils.map(([number])=>number));
-   const matches=[...defenses.values()].filter(({number})=>numbers.has(number));
-   show("Усього рад · "+councils.length,[
-    [selected?"Захисти у відібраних радах за роками":"Захисти за роками",reportCounts(matches,record=>record.year).reverse()]
-   ],()=>openRosterSection(section),selected);
+   function update(){
+    const year=yearSelect.value;
+    reportYears[section]=year;
+    const councils=doctoralCouncilRecords.filter(record=>!selected||record[4].includes(selected));
+    const numbers=new Set(councils.map(([number])=>number));
+    const matches=entries.filter(record=>numbers.has(record.number)&&(!year||record.year===year));
+    const councilCount=new Set(matches.map(record=>record.number)).size;
+    show("Усього рад · "+councils.length,[
+     [year?"Захисти за "+year+" рік":"Захисти за всі роки",[["Усього захистів",matches.length],["Рад із захистами",councilCount]]]
+    ],()=>openRosterSection(section),selected);
+   }
+   yearSelect.onchange=update;update();
   });
  }else if(section==="expertise"){
   byYear(expertiseReportYears(),async year=>{
