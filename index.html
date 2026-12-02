@@ -1977,10 +1977,13 @@ function renderUpcomingDeadlines(){
  const heading=el("h3","Найближчі строки");heading.id="upcomingDeadlinesTitle";
  panel.setAttribute("aria-labelledby",heading.id);
  const today=kyivCalendar.format(new Date());
- const endDate=new Date(today+"T00:00:00Z");
- endDate.setUTCDate(endDate.getUTCDate()+90);
- const end=endDate.toISOString().slice(0,10);
- const inRange=date=>Boolean(date&&date>=today&&date<=end);
+ const horizon=days=>{
+  const date=new Date(today+"T00:00:00Z");
+  date.setUTCDate(date.getUTCDate()+days);
+  return date.toISOString().slice(0,10);
+ };
+ const end=horizon(90),accreditationEnd=horizon(180);
+ const inRange=(date,until=end)=>/^\d{4}-\d{2}-\d{2}$/.test(date??"")&&date>=today&&date<=until;
  const period=el("p",dateLabel(today)+" – "+dateLabel(end));
  const status=el("p");status.setAttribute("role","status");
  const groups=el("div");groups.className="report-groups";
@@ -1997,7 +2000,23 @@ function renderUpcomingDeadlines(){
  const terms=doctoralCouncilRecords.filter(([,order,,date])=>order&&inRange(date)).map(record=>
   [record[3],"Д 26.004."+record[0],()=>openDoctoralCouncilDetails(record)]);
  const termGroup=eventGroup("Завершення повноважень докторських рад",terms,"У цьому періоді строки повноважень рад не спливають");
- groups.append(termGroup);
+ const currentAspirants=students.filter(student=>!isArchived(student));
+ const currentDoctoralStudents=doctoralRoster().filter(card=>!doctoralArchived(card));
+ const learners=[
+  ...currentAspirants.map(student=>[registryStudents.get(student.id)??student,()=>openStudent(student),"Аспірантура"]),
+  ...currentDoctoralStudents.map(card=>[card,()=>openDoctoralStudent(card),"Докторантура"])
+ ];
+ const learnerEvent=([card,open,kind],date)=>[date,displayPersonName(card.name)+" · "+kind,open];
+ const completions=learners.filter(([card])=>inRange(card.end)).map(learner=>learnerEvent(learner,learner[0].end));
+ const leaveEnds=learners.filter(([card])=>/академ.*відпуст/iu.test(card.status??"")&&inRange(card.leaveEnd))
+  .map(learner=>learnerEvent(learner,learner[0].leaveEnd));
+ const accreditationEnds=accreditationPrograms.filter(program=>inRange(program.validUntil,accreditationEnd)).map(program=>
+  [program.validUntil,program.name,()=>openAccreditationProgram(program)]);
+ groups.append(termGroup,
+  eventGroup("Завершення навчання",completions,"У цьому періоді немає дат завершення навчання"),
+  eventGroup("Завершення академічних відпусток",leaveEnds,"У цьому періоді немає зазначених дат завершення відпусток"),
+  eventGroup("Завершення акредитації ОНП · 180 днів",accreditationEnds,"До "+dateLabel(accreditationEnd)+" строк дії акредитацій не спливає")
+ );
  panel.append(heading,period,status,groups);
  status.textContent="Завантаження дат захистів…";
  const doctoral=doctoralDefenseAnnouncements2026.filter(([,date,,degree])=>inRange(date)&&/^(?:доктор|кандидат) /i.test(degree))
