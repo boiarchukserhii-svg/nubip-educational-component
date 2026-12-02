@@ -81,7 +81,13 @@ section,aside{min-width:0;background:white;border:1px solid #dce6f1;border-radiu
 .dialog-preview-breadcrumbs{flex:0 0 100%;order:-1}
 .workspace-heading{display:flex;justify-content:space-between;align-items:center;gap:10px}
 .workspace-heading h2{min-width:0}
-section:has(#previewAspirantsControls:not([hidden])) .workspace-heading h2{margin-block-start:0}
+.workspace-navigation:has(#previewBreadcrumbs:not([hidden])){display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px 10px;align-items:center;margin-bottom:8px}
+.workspace-navigation #previewBreadcrumbs{margin:0}
+.workspace-navigation .card-navigation{margin:0;grid-column:2;grid-row:1}
+.workspace-navigation .card-navigation:has(>#backToDirectory:not([hidden])){grid-column:1/-1;grid-row:2}
+.workspace-navigation .card-navigation:has(>#backToDirectory[hidden])>.workspace-refresh{position:static}
+.workspace-navigation .card-navigation:has(>#backToDirectory[hidden]):has(>.workspace-refresh:not([hidden])){width:auto;padding:0}
+section:has(#previewBreadcrumbs:not([hidden])) .workspace-heading h2{margin-block-start:0}
 .workspace-refresh{flex:none;width:44px;height:44px;padding:0;border-radius:50%;font-size:24px;line-height:1}
 
 .card-navigation:not(:has(>button:not([hidden]))){display:none}
@@ -435,7 +441,7 @@ button.pilot-status:hover{background:#dcecff;color:#15447f}
 </nav></aside>
 <footer class="site-footer"><span>© Сергій БОЯРЧУК, 2026</span><button id="cloudLogout" type="button" hidden>Вийти</button></footer>
 </div>
-<section aria-labelledby="name"><nav id="previewBreadcrumbs" class="preview-breadcrumbs" aria-label="Навігаційний шлях" hidden></nav><div class="toolbar card-navigation" role="group" aria-label="Навігація картки"><button id="backToDirectory" class="primary" type="button" hidden>До карток аспірантів</button><button id="backToHome" type="button" hidden>На головну</button><button type="button" id="refreshWorkspace" class="workspace-refresh" aria-label="Оновити дані" title="Оновити дані" hidden><span aria-hidden="true">↻</span></button></div><div class="workspace-heading"><h2 id="name" tabindex="-1"></h2></div><p id="workspaceRefreshStatus" role="status" hidden></p><div id="directoryTools" class="directory-tools"><label>Пошук за ПІБ<input id="search" type="search"></label><button id="openRosterFilters" type="button" aria-haspopup="dialog">Фільтри</button></div><div id="previewAspirantsControls" hidden>
+<section aria-labelledby="name"><div class="workspace-navigation"><nav id="previewBreadcrumbs" class="preview-breadcrumbs" aria-label="Навігаційний шлях" hidden></nav><div class="toolbar card-navigation" role="group" aria-label="Навігація картки"><button id="backToDirectory" class="primary" type="button" hidden>До карток аспірантів</button><button type="button" id="refreshWorkspace" class="workspace-refresh" aria-label="Оновити дані" title="Оновити дані" hidden><span aria-hidden="true">↻</span></button></div></div><div class="workspace-heading"><h2 id="name" tabindex="-1"></h2></div><p id="workspaceRefreshStatus" role="status" hidden></p><div id="directoryTools" class="directory-tools"><label>Пошук за ПІБ<input id="search" type="search"></label><button id="openRosterFilters" type="button" aria-haspopup="dialog">Фільтри</button></div><div id="previewAspirantsControls" hidden>
  <div class="toolbar" role="group" aria-label="Категорія аспірантів">
   <button type="button" id="previewActive" aria-pressed="true">У контингенті</button>
   <button type="button" id="previewArchive" aria-pressed="false">Архів</button>
@@ -890,7 +896,7 @@ function groupBySpecialty(matches){
  return specialties;
 }
 function openStudent(student,returnToCouncil=null){
- if(previewAspirants||rosterCourse==="globalSearch")previewCouncilOrigin=returnToCouncil;
+ previewCouncilOrigin=returnToCouncil;
  if(rosterCourse==="aspirants")previewReturnScroll=window.scrollY;
  selectStudent(student);
  render();
@@ -1767,7 +1773,7 @@ function openCouncilDetails(defense,members){
    link.href=url.href;link.target="_blank";link.rel="noopener";card.append(link);
   }
  }catch {}
- if(!selected&&(rosterCourse==="globalSearch"||(previewAspirants&&rosterCourse==="councils"))){
+ if(!selected&&["globalSearch","councils","councilsArchive"].includes(rosterCourse)){
   const student=councilStudent(defense,studentsByCouncilName());
   if(student){
    const open=button("Відкрити картку аспіранта",()=>{
@@ -3131,6 +3137,9 @@ function ratingOnceEntries(registry,staff,year,today){
  return [...entries.values()].sort((a,b)=>b.defense.date.localeCompare(a.defense.date));
 }
 let ratingYear,ratingStaffKey=null,ratingSort="name";
+function returnToRating(){
+ ratingStaffKey=null;renderPreviewBreadcrumbs();renderRatingIndicators($("departmentWorkspace"));$("name").focus();
+}
 function renderRatingIndicators(workspace){
  const today=kyivCalendar.format(new Date());
  const currentYear=Number(today.slice(0,4));ratingYear??=currentYear;
@@ -3148,7 +3157,7 @@ function renderRatingIndicators(workspace){
  const catalog=el("div"),status=el("p","Завантаження даних рейтингу…");status.setAttribute("role","status");
  workspace.replaceChildren(status,catalog,criteria);
  Promise.allSettled([loadCouncilRegistry(year),loadCouncilRegistry(year-1)]).then(results=>{
-  if(!workspace.contains(catalog))return;
+  if(rosterCourse!=="ratingIndicators"||!workspace.contains(catalog))return;
   const registries=results.map(result=>result.status==="fulfilled"?result.value:null);
   const [registry]=registries;
   status.hidden=Boolean(registry);
@@ -3172,8 +3181,9 @@ function renderRatingIndicators(workspace){
    const {staff,records,once,total}=selected;
    const breakdown=el("div");breakdown.id="ratingPilotBreakdown";
    const nav=el("div");nav.className="toolbar card-navigation";
-   const back=button("До показників рейтингу",()=>{ratingStaffKey=null;renderRatingIndicators(workspace);});back.className="primary";
-   nav.append(back,button("На головну",returnHome));
+   renderPreviewBreadcrumbs(displayPersonName(staff.name));
+   const back=button("Назад",returnToRating);back.className="primary";
+   nav.append(back);
    breakdown.append(nav,el("h3",displayPersonName(staff.name)+" · "+year+" · "+total+" год"));
    const onceRows=[];
    for(const {defense,role} of once){
@@ -3780,10 +3790,10 @@ function renderBreadcrumbs(nav,items){
  });
  nav.hidden=false;
 }
-const hasBreadcrumbs=()=>previewAspirants||["aspirants","globalSearch"].includes(rosterCourse);
-function renderPreviewBreadcrumbs(){
+const sectionName=()=>workspaceNames[rosterCourse]??(rosterCourse==="archive"?"Архів аспірантів":typeof rosterCourse==="number"?"Аспіранти "+rosterCourse+" року навчання":"Аспіранти");
+function renderPreviewBreadcrumbs(ratingName=""){
  const nav=$("previewBreadcrumbs");
- nav.hidden=!hasBreadcrumbs()||rosterCourse==="home";
+ nav.hidden=rosterCourse==="home";
  if(nav.hidden)return;
  const items=[["Головна",returnHome]];
  if(selected){
@@ -3793,10 +3803,11 @@ function renderPreviewBreadcrumbs(){
   }]);
   items.push([displayPersonName(selected.name)]);
  }else{
-  const section=workspaceNames[rosterCourse]??"Аспіранти";
+  const section=sectionName();
   if(rosterCourse==="aspirants"&&previewArchive)items.push([section,()=>{
    previewArchive=false;previewYear=previewStatus=previewSpecialty="";render();$("name").focus();
   }],["Архів"]);
+  else if(ratingName)items.push([section,returnToRating],[ratingName]);
   else items.push([section]);
  }
  renderBreadcrumbs(nav,items);
@@ -3814,10 +3825,9 @@ function render(){
  $("directoryTools").hidden=workspace||Boolean(selected);
  $("previewAspirantsControls").hidden=rosterCourse!=="aspirants"||Boolean(selected);
  $("openRosterFilters").hidden=rosterCourse==="aspirants";
- $("backToHome").hidden=hasBreadcrumbs()||rosterCourse==="home";
  renderPreviewBreadcrumbs();
  $("backToDirectory").hidden=!selected;
- $("backToDirectory").textContent=hasBreadcrumbs()?"Назад":rosterCourse==="councils"?"Назад до разових рад":workspace?"Назад до розділу «"+workspaceNames[rosterCourse]+"»":"Назад до списку аспірантів";
+ $("backToDirectory").textContent="Назад";
  if(!selected){
   if(workspace){$("name").textContent=workspaceNames[rosterCourse]+(rosterCourse==="plans"?" · "+academicYearLabel(planAcademicYear):"");renderWorkspace();return;}
   $("name").textContent=rosterCourse==="aspirants"?"Аспіранти":rosterCourse==="archive"?"Архів аспірантів":"Аспіранти "+rosterCourse+" року навчання";
@@ -4057,7 +4067,6 @@ function returnHome(){
  for(const dialog of [...document.querySelectorAll("dialog[open]")].reverse())dialog.close();
  openRosterSection("home");
 }
-$("backToHome").onclick=returnHome;
 for(const button of document.querySelectorAll("[data-card-home]"))button.onclick=returnHome;
 async function refreshOpenView(control,status,renderCard){
  const user=cloudUser;
@@ -4095,7 +4104,7 @@ function showRefreshableCard(dialog,renderCard){
   status.setAttribute("role","status");status.hidden=true;
   head.after(status);
  }
- if(hasBreadcrumbs()){
+ {
   let crumbs=head.querySelector(".dialog-preview-breadcrumbs");
   if(!crumbs){
    crumbs=el("nav");crumbs.className="preview-breadcrumbs dialog-preview-breadcrumbs";
@@ -4103,8 +4112,11 @@ function showRefreshableCard(dialog,renderCard){
   }
   head.querySelectorAll("[data-card-home]").forEach(control=>{control.hidden=true;});
   const items=[["Головна",returnHome]];
-  const section=workspaceNames[rosterCourse]??"Аспіранти";
-  items.push([section,()=>{dialog.close();selectStudent(null);render();$("name").focus();}]);
+  const section=sectionName();
+  items.push([section,()=>{
+    for(const openDialog of [...document.querySelectorAll("dialog[open]")].reverse())openDialog.close();
+    previewCouncilOrigin=null;selectStudent(null);render();$("name").focus();
+  }]);
   const title=document.getElementById(dialog.getAttribute("aria-labelledby"))?.textContent.trim();
   if(title)items.push([title]);
   renderBreadcrumbs(crumbs,items);
