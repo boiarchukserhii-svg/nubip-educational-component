@@ -1,7 +1,7 @@
 import {initializeApp} from "https://www.gstatic.com/firebasejs/12.19.0/firebase-app.js";
 import {getAuth, GoogleAuthProvider, onAuthStateChanged, signInWithPopup, signOut}
   from "https://www.gstatic.com/firebasejs/12.19.0/firebase-auth.js";
-import {getFirestore, collection, doc, getDocFromServer, onSnapshot, runTransaction}
+import {getFirestore, collection, doc, getDocFromServer, getDocsFromServer, onSnapshot, runTransaction}
   from "https://www.gstatic.com/firebasejs/12.19.0/firebase-firestore.js";
 
 const app = initializeApp({
@@ -101,4 +101,42 @@ export async function save(user, expectedRevision, records) {
     transaction.set(ref, {revision, content});
   });
   return {revision, records};
+}
+
+function ratingApprovals(user) {
+  return collection(accountDocument(user), "ratingApprovals");
+}
+
+function readRatingApprovals(snapshot) {
+  return new Set(snapshot.docs.map(record => record.data().id));
+}
+
+export function watchRatingApprovals(user, receive, fail) {
+  return onSnapshot(ratingApprovals(user), {includeMetadataChanges: true}, snapshot => {
+    if (!snapshot.metadata.fromCache && !snapshot.metadata.hasPendingWrites) {
+      receive(readRatingApprovals(snapshot));
+    }
+  }, fail);
+}
+
+export async function approveRating(user, id) {
+  const entries = ratingApprovals(user);
+  const bytes = new TextEncoder().encode(id);
+  const digest = await crypto.subtle.digest("SHA-256", bytes);
+  const key = Array.from(new Uint8Array(digest), byte => byte.toString(16).padStart(2,"0")).join("");
+  const ref = doc(entries, key);
+  await runTransaction(db, async transaction => {
+    const previous = await transaction.get(ref);
+    if (!previous.exists()) transaction.set(ref, {id});
+    else if (previous.data().id !== id) throw Error("Не збігається ідентифікатор затвердження.");
+  });
+}
+
+export async function migrateRatingApprovals(user, ids) {
+  for (let start = 0; start < ids.length; start += 12) {
+    await Promise.all(ids.slice(start, start + 12).map(id => approveRating(user, id)));
+  }
+  const migrated = readRatingApprovals(await getDocsFromServer(ratingApprovals(user)));
+  if (!ids.every(id => migrated.has(id))) throw Error("Сервер не підтвердив усі затвердження.");
+  return migrated;
 }

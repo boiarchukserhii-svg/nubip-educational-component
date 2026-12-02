@@ -551,7 +551,7 @@ button.pilot-status:hover{background:#dcecff;color:#15447f}
 
 <dialog id="supervisorStudent" aria-labelledby="supervisorStudentTitle"><div class="dialog-head"><h2 id="supervisorStudentTitle"></h2><div class="dialog-navigation" role="group" aria-label="Навігація картки"><button type="button" class="primary" data-close="supervisorStudent">Назад</button><button type="button" data-card-home>На головну</button></div></div><dl id="supervisorStudentFacts" class="profile-fields"></dl><section id="shortStudentCouncils" class="council-profile" hidden></section><button id="supervisorOpenProfile" type="button">Відкрити повну картку</button></dialog>
 <dialog id="electivePicker" aria-labelledby="electivePickerTitle"><form id="electivePickerForm"><div class="dialog-head"><h2 id="electivePickerTitle">Вибіркова дисципліна</h2><button type="button" data-close="electivePicker" aria-label="Закрити">✕</button></div><label>Дисципліна<select id="electiveOption" required></select></label><p id="electivePickerError" class="error" role="alert"></p><button class="primary">Підтвердити вибір</button></form></dialog>
-<dialog id="scheduleDialog" aria-labelledby="scheduleEditTitle"><form id="scheduleForm"><div class="dialog-head"><h2 id="scheduleEditTitle"></h2><button type="button" data-close="scheduleDialog" aria-label="Закрити">✕</button></div><p>Внесіть дати із затвердженого графіка. Для кожного періоду можна залишити обидві дати порожніми.</p><div class="stack" id="scheduleFields"></div><p id="scheduleError" role="alert" class="error"></p><button class="primary">Зберегти графік</button></form></dialog><script src="./doctoral-council-data.js?v=2026-12-03.2"></script><script>"use strict";
+<dialog id="scheduleDialog" aria-labelledby="scheduleEditTitle"><form id="scheduleForm"><div class="dialog-head"><h2 id="scheduleEditTitle"></h2><button type="button" data-close="scheduleDialog" aria-label="Закрити">✕</button></div><p>Внесіть дати із затвердженого графіка. Для кожного періоду можна залишити обидві дати порожніми.</p><div class="stack" id="scheduleFields"></div><p id="scheduleError" role="alert" class="error"></p><button class="primary">Зберегти графік</button></form></dialog><script src="./doctoral-council-data.js?v=2026-12-03.3"></script><script>"use strict";
 
 function councilWorkbook(rows, filters, sheetName="Відомість", widths=[46,18,18,12]){
  const spreadsheet="http://schemas.openxmlformats.org/spreadsheetml/2006/main";
@@ -2659,6 +2659,39 @@ function ratingActivityName(name){
 const foreignDoctoralStudentsKey="nubip-foreign-phd-students-v1";
 const preliminaryReviewKey="nubip-preliminary-review-v1";
 const ratingApprovalKey="nubip-rating-approvals-v1";
+let ratingApprovalStop=null,ratingApprovalsFromServer=null;
+const legacyRatingApprovals=()=>readRecord(ratingApprovalKey)??{};
+function currentRatingApprovals(){
+ const approved={...legacyRatingApprovals()};
+ for(const id of ratingApprovalsFromServer??[])approved[id]=true;
+ return approved;
+}
+function appendRatingMigration(catalog){
+ if(!cloudUser||!cloudState||!ratingApprovalsFromServer)return;
+ const legacy=legacyRatingApprovals();
+ const ids=Object.keys(legacy).filter(id=>legacy[id]===true&&!ratingApprovalsFromServer.has(id));
+ if(!ids.length)return;
+ const group=el("div");group.className="toolbar";
+ const message=el("p");message.setAttribute("role","status");
+ const action=button("Перенести затвердження · "+ids.length,async()=>{
+  const user=cloudUser;
+  action.disabled=true;
+  const backup=el("a");
+  backup.href=URL.createObjectURL(new Blob([JSON.stringify(legacy,null,2)],{type:"application/json"}));
+  backup.download="rating-approvals-backup-"+kyivCalendar.format(new Date())+".json";
+  backup.click();setTimeout(()=>URL.revokeObjectURL(backup.href),60000);
+  message.textContent="Перенесення затверджень…";
+  try{
+   const migrated=await cloud.migrateRatingApprovals(user,ids);
+   if(cloudUser!==user)return;
+   ratingApprovalsFromServer=migrated;
+   message.textContent="Перевірено затверджень · "+ids.length;
+  }catch(error){
+   message.textContent=syncError(error);action.disabled=false;
+  }
+ });
+ group.append(action,message);catalog.before(group);
+}
 const dissertationExpertiseKey="nubip-dissertation-expertise-v1";
 const expertiseReferralsKey="nubip-dissertation-expertise-referrals-v1";
 let selectedExpertiseYear;
@@ -3129,12 +3162,14 @@ function openRatingApprovalConfirmation({id,staff,point,title,label,condition,ho
  form.onsubmit=async event=>{
   event.preventDefault();
   if(confirmButton.disabled||cloudUser!==user||!cloudState)return;
-  const latest=readRecord(ratingApprovalKey)??{};
+  const latest=currentRatingApprovals();
   if(latest[id]===true){dialog.close();return;}
   confirmButton.disabled=cancel.disabled=true;
   status.textContent="Збереження…";
   try{
-   await writeRecord(ratingApprovalKey,{...latest,[id]:true},dialog.id);
+   if(dialogRevisions.get(dialog.id)!==cloudState.revision)throw Error("Дані змінилися в іншому сеансі. Відкрийте форму знову.");
+   if(ratingApprovalsFromServer)await cloud.approveRating(user,id);
+   else await writeRecord(ratingApprovalKey,{...latest,[id]:true},dialog.id);
    dialog.close();
   }catch(error){
    status.textContent=syncError(error);
@@ -3160,6 +3195,7 @@ function renderRatingIndicators(workspace){
 
  const catalog=el("div"),status=el("p","Завантаження даних рейтингу…");status.setAttribute("role","status");
  workspace.replaceChildren(status,catalog,criteria);
+ appendRatingMigration(catalog);
  Promise.allSettled([loadCouncilRegistry(year),loadCouncilRegistry(year-1)]).then(results=>{
   if(rosterCourse!=="ratingIndicators"||!workspace.contains(catalog))return;
   const registries=results.map(result=>result.status==="fulfilled"?result.value:null);
@@ -3167,8 +3203,7 @@ function renderRatingIndicators(workspace){
   status.hidden=Boolean(registry);
   if(!registry)status.textContent="Реєстр разових рад за "+year+" рік недоступний";
   const directory=staffDirectory(registries);
-  const approvalKey=ratingApprovalKey;
-  const approvals=cloudUser?readRecord(approvalKey)??{}:{};
+  const approvals=cloudUser?currentRatingApprovals():{};
   const excluded=new Set(cloudUser?readRecord(doctoralExclusionsKey)??[]:[]);
   const expertise=cloudUser?readRecord(dissertationExpertiseKey)??{}:{};
   const expertiseCatalog=expertiseRecords(year,registry,expertise);
@@ -4561,11 +4596,14 @@ window.addEventListener("online",()=>{
  cloudStatus(cloudUser?"Відновлення синхронізації…":cloudMessage);
  refreshExternalView();
 });
-import("./education-sync.js?v=2026-12-03.2").then(module=>{
+import("./education-sync.js?v=2026-12-03.3").then(module=>{
  cloud=module;
  cloud.observe(user=>{
   cloudStop?.();
   cloudStop=null;
+  ratingApprovalStop?.();
+  ratingApprovalStop=null;
+  ratingApprovalsFromServer=null;
   registryStop?.();
   registryStop=null;
   registryStudents=new Map();
@@ -4585,6 +4623,12 @@ import("./education-sync.js?v=2026-12-03.2").then(module=>{
   cloudStatus("Завантаження даних облікового запису…");
   cloudStop=cloud.watch(cloudUser,applyCloudState,error=>cloudStatus(syncError(error)));
   const currentUser=cloudUser;
+  ratingApprovalStop=cloud.watchRatingApprovals(currentUser,approved=>{
+   if(cloudUser!==currentUser)return;
+   const migrationReady=ratingApprovalsFromServer!==null;
+   ratingApprovalsFromServer=approved;
+   if(rosterCourse==="ratingIndicators"&&(!migrationReady||ratingStaffKey))renderWorkspace();
+  },error=>console.warn("Окрема колекція затверджень недоступна.",error.code));
   registryStop=cloud.watchRegistry(currentUser,cards=>{
    if(cloudUser!==currentUser)return;
    registryStudents=projectRegistry(cards);
@@ -4594,4 +4638,4 @@ import("./education-sync.js?v=2026-12-03.2").then(module=>{
 
  });
 }).catch(error=>cloudStatus("Синхронізація недоступна. Дані зберігаються в цьому браузері."));
-</script><script src="./education-install.js?v=2026-12-03.2" defer></script></body></html>
+</script><script src="./education-install.js?v=2026-12-03.3" defer></script></body></html>
