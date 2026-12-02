@@ -405,12 +405,15 @@ button.pilot-status:hover{background:#dcecff;color:#15447f}
 .report-specialties{grid-column:1/-1}
 .aspirants-preview-filters:has(#reportStudyFormField:not([hidden])){grid-template-columns:repeat(2,minmax(0,1fr))}
 #reportStudyFormField{grid-column:auto}
-.report-group button{display:flex;justify-content:space-between;align-items:center;gap:12px;text-align:start}
+.report-group :is(button,.report-metric){display:flex;justify-content:space-between;align-items:center;gap:12px;text-align:start}
+.report-metric{padding:9px 13px;border-radius:8px;background:#e9f1fc;color:#15447f;font-weight:650}
+.report-metric span{min-width:0;overflow-wrap:anywhere}
 .report-controls,.report-controls + .report-groups{
  display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,260px),1fr));gap:12px
 }
 .report-controls{width:100%;align-items:center}
 .report-controls .report-total{justify-self:start}
+.report-controls .report-year-control{margin:0}
 .report-category-buttons{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;max-width:100%}
 .report-total{display:grid;place-items:center;text-align:center;padding:8px 12px;border-radius:8px;font-weight:650;background:#f2eafa;border:1px solid #d9c5eb;color:#59367c}
 </style></head><body>
@@ -3811,9 +3814,12 @@ const doctoralArchived=card=>["Завершено навчання","Відра�
 function reportSummary(title,values){
  const block=el("div");block.className="workspace-card report-group";
  block.append(el("h3",title));
- const facts=el("dl");facts.className="profile-fields";
- for(const [label,count] of values)facts.append(el("dt",String(label)),el("dd",String(count)));
- block.append(facts);return block;
+ for(const [label,count] of values){
+  const metric=el("div");metric.className="report-metric";
+  metric.append(el("span",String(label)),el("strong",String(count)));
+  block.append(metric);
+ }
+ return block;
 }
 function reportCounts(rows,keyOf){
  const counts=new Map();
@@ -3837,9 +3843,10 @@ function renderReporting(workspace){
  if(reportSection==="aspirants"){renderAspirantReporting(body);return;}
  const section=reportSection;
  const grid=el("div");grid.className="report-groups";
- const controls=el("div");controls.className="toolbar";
- const summary=el("p");summary.setAttribute("role","status");
- body.append(el("h3",workspaceNames[section]),controls,summary,grid);
+ const controls=el("div");controls.className="section-views report-year-control";controls.hidden=true;
+ const summary=el("span");summary.className="report-total";summary.setAttribute("role","status");
+ const header=el("div");header.className="toolbar report-controls";header.append(controls,summary);
+ body.append(el("h3",workspaceNames[section]),header,grid);
  function show(total,groups,open=()=>openRosterSection(section)){
   summary.textContent=total;
   grid.replaceChildren(...groups.map(([title,counts])=>reportSummary(title,counts)));
@@ -3856,6 +3863,7 @@ function renderReporting(workspace){
  function byYear(years,load){
   if(!body.isConnected)return;
   const year=years.includes(reportYears[section])?reportYears[section]:years[0];
+  controls.hidden=false;
   yearFilter(controls,section==="expertise"?"Рік експертизи":"Рік захисту",years,year,showYear);
   function showYear(value){
    reportYears[section]=value;
