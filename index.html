@@ -398,6 +398,8 @@ button.pilot-status:hover{background:#dcecff;color:#15447f}
 .record-page .dialog-head{margin-bottom:12px}
 .record-page .dialog-head h2{white-space:normal}
 .report-tabs{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));align-items:stretch}
+.report-tabs button[aria-pressed="true"]{background:#eee3fa;color:#59367c;box-shadow:inset 0 0 0 1px #ad83c7}
+.report-specialty-filter{display:grid;gap:4px;width:100%;margin-block:8px}
 .report-tabs button{min-width:0;min-height:44px;padding-inline:6px;overflow-wrap:anywhere}
 @media(max-width:600px){.report-tabs{grid-template-columns:repeat(6,minmax(0,1fr))}.report-tabs button{grid-column:span 2}.report-tabs button:nth-child(n+4){grid-column:span 3}}
 .report-groups{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr));gap:12px;margin-top:10px}
@@ -3808,7 +3810,7 @@ function renderAspirantReporting(workspace){
   grid.append(block);
  }
  category.classList.add("report-controls");category.append(total);
- workspace.replaceChildren(el("h3","Аспіранти"),category);
+ workspace.replaceChildren(category);
  if(scope.length)workspace.append(grid);
  else workspace.append(el("p","У цій категорії карток не знайдено"));
 }
@@ -3835,12 +3837,13 @@ function renderReporting(workspace){
  const sections=[["aspirants","Аспіранти"],["doctoralStudents","Докторанти"],["councils","Разові ради"],
   ["doctoralCouncils","Докторські ради"],["expertise","Експертиза"]];
  const nav=el("div");nav.className="toolbar report-tabs";nav.setAttribute("role","group");nav.setAttribute("aria-label","Види звітів");
- const body=el("div");
+ const body=el("div");body.setAttribute("role","region");
  for(const [key,label] of sections)nav.append(button(label,()=>{
   if(reportSection===key)return;
   reportSection=key;renderReporting(workspace);
   workspace.querySelector('.toolbar [aria-pressed="true"]').focus();
  },key===reportSection));
+ body.setAttribute("aria-label",sections.find(([key])=>key===reportSection)[1]);
  workspace.replaceChildren(nav,body);
  if(reportSection==="aspirants"){renderAspirantReporting(body);return;}
  const section=reportSection;
@@ -3849,10 +3852,14 @@ function renderReporting(workspace){
  const controls=el("div");controls.className="section-views report-year-control";controls.hidden=true;
  const summary=el("span");summary.className="report-total";summary.setAttribute("role","status");
  const header=el("div");header.className="toolbar report-controls";header.append(controls,summary);
- body.append(el("h3",reportTitle),header,grid);
+ body.append(header,grid);
  function show(total,groups,open=()=>openRosterSection(section),specialtyFilter=""){
   summary.textContent=total;
-  grid.replaceChildren(...groups.map(([title,counts])=>reportSummary(title,counts)));
+  grid.replaceChildren(...groups.map(([title,counts])=>{
+   const card=reportSummary(title,counts);
+   if(title==="За спеціальністю"&&section==="councils")card.classList.add("report-specialties");
+   return card;
+  }));
   body.querySelector(".report-open-section")?.remove();
   const actions=el("div");actions.className="toolbar report-open-section";
   actions.append(button("Відкрити розділ",open),button("Експорт в Excel",()=>{
@@ -3864,6 +3871,14 @@ function renderReporting(workspace){
   }));
   body.append(actions);
  }
+ function councilSpecialtyFilter(specialties,update){
+  const label=el("label","Спеціальність"),select=el("select");
+  label.className="report-specialty-filter";
+  select.append(new Option("Усі спеціальності",""),...specialties.map(value=>new Option(value,value)));
+  label.append(select);header.after(label);
+  select.onchange=()=>update(select.value);
+  update(select.value);
+ }
  function byYear(years,load){
   if(!body.isConnected)return;
   const year=years.includes(reportYears[section])?reportYears[section]:years[0];
@@ -3872,6 +3887,7 @@ function renderReporting(workspace){
   function showYear(value){
    reportYears[section]=value;
    controls.querySelector("label + label")?.remove();
+   body.querySelector(".report-specialty-filter")?.remove();
    summary.textContent="Завантаження звіту…";grid.replaceChildren();
    body.querySelector(".report-open-section")?.remove();
    load(value).then(render=>{
@@ -3891,23 +3907,27 @@ function renderReporting(workspace){
    ["За статусом",reportCounts(roster,rosterReportStatus)]
   ]);
  }else if(section==="doctoralCouncils"){
-  const today=kyivCalendar.format(new Date());
   const defenses=new Map();
   for(const [number,years] of Object.entries(doctoralCouncilDefenses)){
    for(const [year,names] of Object.entries(years)){
-    for(const name of names)defenses.set([number,year,councilNameKey(name)].join(":"),year);
+    for(const name of names)defenses.set([number,year,councilNameKey(name)].join(":"),{number,year});
    }
   }
   for(const [number,date,name,degree] of doctoralDefenseAnnouncements2026){
    if(/^(?:доктор|кандидат) /i.test(degree)){
     const year=date.slice(0,4);
-    defenses.set([number,year,councilNameKey(name)].join(":"),year);
+    defenses.set([number,year,councilNameKey(name)].join(":"),{number,year});
    }
   }
-  show("Усього рад · "+doctoralCouncilRecords.length,[
-   ["За статусом ради",reportCounts(doctoralCouncilRecords,record=>doctoralCouncilStatus(record,today)||"Діючі")],
-   ["Захисти за роками",reportCounts(defenses.values(),year=>year).reverse()]
-  ]);
+  const specialties=[...new Set(doctoralCouncilRecords.flatMap(record=>record[4]))].sort(rosterCollator.compare);
+  councilSpecialtyFilter(specialties,selected=>{
+   const councils=doctoralCouncilRecords.filter(record=>!selected||record[4].includes(selected));
+   const numbers=new Set(councils.map(([number])=>number));
+   const matches=[...defenses.values()].filter(({number})=>numbers.has(number));
+   show("Усього рад · "+councils.length,[
+    [selected?"Захисти у відібраних радах за роками":"Захисти за роками",reportCounts(matches,record=>record.year).reverse()]
+   ],()=>openRosterSection(section),selected);
+  });
  }else if(section==="expertise"){
   byYear(expertiseReportYears(),async year=>{
    const registry=await loadCouncilRegistry(year);
@@ -3944,10 +3964,15 @@ function renderReporting(workspace){
     const registry=await loadCouncilRegistry(year,false,feed);
     const defenses=registry?.defenses??[];
     const today=kyivCalendar.format(new Date());
-    return ()=>show("Разових рад · "+defenses.length,[
-     ["За датою захисту",reportCounts(defenses,defense=>defense.date<today?"Дата минула":defense.date===today?"Сьогодні":"Заплановано")],
-     ["За спеціальністю",reportCounts(defenses,defense=>defense.specialty||"Спеціальність не зазначено")]
-    ],()=>{selectedCouncilYear=year;openRosterSection(section);});
+    const specialtyOf=defense=>defense.specialty||"Спеціальність не зазначено";
+    const specialties=reportCounts(defenses,specialtyOf).map(([name])=>name);
+    return ()=>councilSpecialtyFilter(specialties,selected=>{
+     const matches=defenses.filter(defense=>!selected||specialtyOf(defense)===selected);
+     show("Разових рад · "+matches.length,[
+      ["За датою захисту",reportCounts(matches,defense=>defense.date<today?"Дата минула":defense.date===today?"Сьогодні":"Заплановано")],
+      ["За спеціальністю",reportCounts(matches,specialtyOf)]
+     ],()=>{selectedCouncilYear=year;openRosterSection(section);},selected);
+    });
    });
   });
  }
