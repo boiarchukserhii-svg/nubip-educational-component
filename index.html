@@ -425,6 +425,11 @@ button.pilot-status:hover{background:#dcecff;color:#15447f}
 @media(min-width:851px) and (orientation:landscape), (min-width:1101px){
  #homeDeadlines{grid-column:2}
 }
+.upcoming-deadlines .report-groups{grid-template-columns:repeat(2,minmax(0,1fr))}
+.deadline-list{display:grid;gap:6px;max-height:180px;overflow-y:auto;scrollbar-gutter:stable;padding:2px}
+.deadline-list button{min-width:0}
+.deadline-list span{min-width:0;overflow-wrap:anywhere}
+@media(max-width:600px){.deadline-list button{flex-wrap:wrap;gap:2px}}
 .upcoming-deadlines h4{margin:0 0 6px}
 .upcoming-deadlines time{white-space:nowrap;flex:none}
 </style></head><body>
@@ -1991,10 +1996,12 @@ function renderUpcomingDeadlines(){
   const block=el("div");block.className="workspace-card report-group";
   block.append(el("h4",title));
   if(!events.length)block.append(el("p",empty));
+  const list=el("div");list.className="deadline-list";
   for(const [date,label,open] of events.sort((a,b)=>a[0].localeCompare(b[0])||rosterCollator.compare(a[1],b[1]))){
    const action=button("",open),time=el("time",dateLabel(date));time.dateTime=date;
-   action.append(el("span",label),time);block.append(action);
+   action.append(el("span",label),time);list.append(action);
   }
+  if(events.length)block.append(list);
   return block;
  }
  const terms=doctoralCouncilRecords.filter(([,order,,date])=>order&&inRange(date)).map(record=>
