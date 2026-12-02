@@ -3850,7 +3850,7 @@ function renderReporting(workspace){
  const summary=el("span");summary.className="report-total";summary.setAttribute("role","status");
  const header=el("div");header.className="toolbar report-controls";header.append(controls,summary);
  body.append(el("h3",reportTitle),header,grid);
- function show(total,groups,open=()=>openRosterSection(section)){
+ function show(total,groups,open=()=>openRosterSection(section),specialtyFilter=""){
   summary.textContent=total;
   grid.replaceChildren(...groups.map(([title,counts])=>reportSummary(title,counts)));
   body.querySelector(".report-open-section")?.remove();
@@ -3859,6 +3859,7 @@ function renderReporting(workspace){
    const rows=[["Група","Показник","Кількість"],...groups.flatMap(([title,counts])=>counts.map(([label,count])=>[title,label,count]))];
    const parameters=[["Розділ",reportTitle],["Підсумок",total]];
    if(reportYears[section])parameters.push(["Рік",reportYears[section]]);
+   if(specialtyFilter)parameters.push(["Спеціальність",specialtyFilter]);
    downloadReportWorkbook(councilWorkbook(rows,parameters,"Звіт",[40,54,18]),"zvit-"+section+".xlsx");
   }));
   body.append(actions);
@@ -3870,10 +3871,11 @@ function renderReporting(workspace){
   yearFilter(controls,section==="expertise"?"Рік експертизи":"Рік захисту",years,year,showYear);
   function showYear(value){
    reportYears[section]=value;
+   controls.querySelector("label + label")?.remove();
    summary.textContent="Завантаження звіту…";grid.replaceChildren();
    body.querySelector(".report-open-section")?.remove();
-   load(value).then(result=>{
-    if(body.isConnected&&reportYears[section]===value)show(...result);
+   load(value).then(render=>{
+    if(body.isConnected&&reportYears[section]===value)render();
    }).catch(()=>{
     if(body.isConnected&&reportYears[section]===value)summary.textContent="Не вдалося завантажити звіт за обраний рік";
    });
@@ -3910,10 +3912,28 @@ function renderReporting(workspace){
   byYear(expertiseReportYears(),async year=>{
    const registry=await loadCouncilRegistry(year);
    const records=expertiseRecords(year,registry);
-   const experts=readRecord(dissertationExpertiseKey)??{};
-   return ["Карток експертиз · "+records.length,[
-    ["За кількістю призначених експертів",reportCounts(records,defense=>String(experts[expertiseEntryKey(year,defense)]?.length??0))]
-   ],()=>{selectedExpertiseYear=year;openRosterSection(section);}];
+   const people=studentsByCouncilName();
+   const referrals=readExpertiseReferrals();
+   const studentsById=new Map(students.map(student=>[student.id,student]));
+   const specialtyOf=record=>{
+    const studentId=referrals[record.referralId]?.studentId;
+    const student=studentId==null?councilStudent(record,people):studentsById.get(studentId);
+    return String(record.specialty||student?.specialty||"").trim()||"Спеціальність не зазначено";
+   };
+   const specialties=reportCounts(records,specialtyOf);
+   return ()=>{
+    const label=el("label","Спеціальність"),select=el("select");
+    select.append(new Option("Усі спеціальності",""),...specialties.map(([name])=>new Option(name,name)));
+    label.append(select);controls.append(label);
+    function update(){
+     const groups=select.value?specialties.filter(([name])=>name===select.value):specialties;
+     const count=select.value?groups[0]?.[1]??0:records.length;
+     show("Карток експертиз · "+count,[["За спеціальністю",groups]],()=>{
+      selectedExpertiseYear=year;openRosterSection(section);
+     },select.value);
+    }
+    select.onchange=update;update();
+   };
   });
  }else{
   summary.textContent="Завантаження років…";
@@ -3924,10 +3944,10 @@ function renderReporting(workspace){
     const registry=await loadCouncilRegistry(year,false,feed);
     const defenses=registry?.defenses??[];
     const today=kyivCalendar.format(new Date());
-    return ["Разових рад · "+defenses.length,[
+    return ()=>show("Разових рад · "+defenses.length,[
      ["За датою захисту",reportCounts(defenses,defense=>defense.date<today?"Дата минула":defense.date===today?"Сьогодні":"Заплановано")],
      ["За спеціальністю",reportCounts(defenses,defense=>defense.specialty||"Спеціальність не зазначено")]
-    ],()=>{selectedCouncilYear=year;openRosterSection(section);}];
+    ],()=>{selectedCouncilYear=year;openRosterSection(section);});
    });
   });
  }
