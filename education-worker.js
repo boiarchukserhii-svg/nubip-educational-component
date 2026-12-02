@@ -2,8 +2,8 @@
 
 const home = new URL("./", self.location.href);
 const prefix = "nubip-educational-component-app-";
-const cacheName = prefix + "2026-12-03.1";
-const assetUrls = ["education-install.js?v=2026-12-03.1", "education-sync.js?v=2026-12-03.1", "manifest.webmanifest",
+const cacheName = prefix + "2026-12-03.2";
+const assetUrls = ["education-install.js?v=2026-12-03.2", "education-sync.js?v=2026-12-03.2", "manifest.webmanifest", "doctoral-council-data.js?v=2026-12-03.2",
   "education-192.png", "education-512.png"].map(path => new URL(path, home).href);
 
 self.addEventListener("install", event => {
