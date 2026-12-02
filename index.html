@@ -3857,7 +3857,7 @@ function renderReporting(workspace){
   summary.textContent=total;
   grid.replaceChildren(...groups.map(([title,counts])=>{
    const card=reportSummary(title,counts);
-   if(title==="За спеціальністю")card.classList.add("report-specialties");
+   if(title==="За спеціальністю"||section==="expertise")card.classList.add("report-specialties");
    return card;
   }));
   body.querySelector(".report-open-section")?.remove();
@@ -3956,11 +3956,22 @@ function renderReporting(workspace){
     const student=studentId==null?councilStudent(record,people):studentsById.get(studentId);
     return String(record.specialty||student?.specialty||"").trim()||"Спеціальність не зазначено";
    };
-   const specialties=reportCounts(records,specialtyOf);
-   return ()=>reportSpecialtyFilter(specialties.map(([name])=>name),selected=>{
-    const groups=selected?specialties.filter(([name])=>name===selected):specialties;
-    const count=selected?groups[0]?.[1]??0:records.length;
-    show("Карток експертиз · "+count,[["За спеціальністю",groups]],()=>{
+   const assignments=readRecord(dissertationExpertiseKey)??{};
+   const bySpecialty=new Map(),allExperts=new Set();
+   for(const record of records){
+    const specialty=specialtyOf(record);
+    if(!bySpecialty.has(specialty))bySpecialty.set(specialty,new Set());
+    for(const expert of assignments[expertiseEntryKey(year,record)]??[]){
+     const key=councilNameKey(expert.name)||expert.key;
+     if(!key)continue;
+     bySpecialty.get(specialty).add(key);allExperts.add(key);
+    }
+   }
+   const specialties=[...bySpecialty.keys()].sort(rosterCollator.compare);
+   return ()=>reportSpecialtyFilter(specialties,selected=>{
+    const groups=(selected?[selected]:specialties).map(name=>[name,bySpecialty.get(name).size]);
+    const count=selected?bySpecialty.get(selected).size:allExperts.size;
+    show("Унікальних експертів · "+count,[["Експерти за спеціальністю",groups]],()=>{
      selectedExpertiseYear=year;openRosterSection(section);
     },selected);
    });
