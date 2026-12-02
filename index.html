@@ -428,6 +428,8 @@ button.pilot-status:hover{background:#dcecff;color:#15447f}
 .upcoming-deadlines .report-groups{grid-template-columns:repeat(2,minmax(0,1fr))}
 .deadline-list{display:grid;gap:6px;max-height:180px;overflow-y:auto;scrollbar-gutter:stable;padding:2px}
 .deadline-list button{min-width:0}
+.deadline-label>span{display:block}
+.deadline-list time{max-width:100%}
 .deadline-list span{min-width:0;overflow-wrap:anywhere}
 @media(max-width:600px){.deadline-list button{flex-wrap:wrap;gap:2px}}
 .upcoming-deadlines h4{margin:0 0 6px}
@@ -1982,12 +1984,15 @@ function renderUpcomingDeadlines(){
  const heading=el("h3","Найближчі строки");heading.id="upcomingDeadlinesTitle";
  panel.setAttribute("aria-labelledby",heading.id);
  const today=kyivCalendar.format(new Date());
- const horizon=days=>{
-  const date=new Date(today+"T00:00:00Z");
+ const shiftDate=(value,days)=>{
+  if(!/^\d{4}-\d{2}-\d{2}$/.test(value??""))return "";
+  const date=new Date(value+"T00:00:00Z");
+  if(!Number.isFinite(date.getTime()))return "";
   date.setUTCDate(date.getUTCDate()+days);
   return date.toISOString().slice(0,10);
  };
- const end=horizon(90),accreditationEnd=horizon(180);
+ const end=shiftDate(today,90),accreditationEnd=shiftDate(today,180);
+ const test=new URLSearchParams(location.search).get("preview")==="deadline-rules";
  const inRange=(date,until=end)=>/^\d{4}-\d{2}-\d{2}$/.test(date??"")&&date>=today&&date<=until;
  const period=el("p",dateLabel(today)+" – "+dateLabel(end));
  const status=el("p");status.setAttribute("role","status");
@@ -1997,9 +2002,13 @@ function renderUpcomingDeadlines(){
   block.append(el("h4",title));
   if(!events.length)block.append(el("p",empty));
   const list=el("div");list.className="deadline-list";
-  for(const [date,label,open] of events.sort((a,b)=>a[0].localeCompare(b[0])||rosterCollator.compare(a[1],b[1]))){
-   const action=button("",open),time=el("time",dateLabel(date));time.dateTime=date;
-   action.append(el("span",label),time);list.append(action);
+  for(const [date,label,open,lines,dateText] of events.sort((a,b)=>a[0].localeCompare(b[0])||rosterCollator.compare(a[1],b[1]))){
+   const action=open?button("",open):el("div");
+   if(!open)action.className="report-metric";
+   const time=el("time",dateText??dateLabel(date));time.dateTime=date;
+   const caption=el("span");caption.className="deadline-label";
+   caption.append(...(lines??[label]).filter(Boolean).map(line=>el("span",line)));
+   action.append(caption,time);list.append(action);
   }
   if(events.length)block.append(list);
   return block;
@@ -2013,22 +2022,65 @@ function renderUpcomingDeadlines(){
   ...currentAspirants.map(student=>[registryStudents.get(student.id)??student,()=>openStudent(student),"Аспірантура"]),
   ...currentDoctoralStudents.map(card=>[card,()=>openDoctoralStudent(card),"Докторантура"])
  ];
- const learnerEvent=([card,open,kind],date)=>[date,displayPersonName(card.name)+" · "+kind,open];
+ const nameLines=name=>{
+  const [surname,...rest]=displayPersonName(name).split(/\s+/);
+  return [surname,rest.join(" ")];
+ };
+ const learnerEvent=([card,open,kind],date)=>[date,displayPersonName(card.name),open,[...nameLines(card.name),kind]];
+ const defenseEvent=(date,code,name,open)=>[date,displayPersonName(name),open,[code,...nameLines(name)]];
  const completions=learners.filter(([card])=>inRange(card.end)).map(learner=>learnerEvent(learner,learner[0].end));
  const leaveEnds=learners.filter(([card])=>/академ.*відпуст/iu.test(card.status??"")&&inRange(card.leaveEnd))
   .map(learner=>learnerEvent(learner,learner[0].leaveEnd));
  const accreditationEnds=accreditationPrograms.filter(program=>inRange(program.validUntil,accreditationEnd)).map(program=>
   [program.validUntil,program.name,()=>openAccreditationProgram(program)]);
- groups.append(termGroup,
-  eventGroup("Завершення навчання",completions,"У цьому періоді немає дат завершення навчання"),
+ if(test){
+  const appointments=[],approvals=[];
+  for(const student of currentAspirants){
+   const card=registryStudents.get(student.id)??student;
+   const open=()=>openStudent(student);
+   const history=card.history??[];
+   const cancelled=new Set(history.map(entry=>entry.undoOf).filter(Number.isInteger));
+   const reinstatements=history.filter((entry,index)=>!cancelled.has(index)&&!Number.isInteger(entry.correctionOf)&&!Number.isInteger(entry.undoOf)
+    &&/поновлен|поновити/iu.test(entry.action??"")&&!/академ.*відпуст/iu.test(entry.action??"")
+    &&/^\d{4}-\d{2}-\d{2}$/.test(entry.date??"")&&entry.date<=today);
+   const dates=[card.start,...reinstatements.map(entry=>entry.date)].filter(Boolean).sort();
+   const appointment=shiftDate(dates.at(-1),30);
+   const approval=shiftDate(card.start,60);
+   if(inRange(appointment))appointments.push(learnerEvent([card,open,"Аспірантура"],appointment));
+   if(inRange(approval))approvals.push(learnerEvent([card,open,"Аспірантура"],approval));
+  }
+  groups.append(
+   eventGroup("Призначення наукових керівників",appointments,"Немає строків у цьому періоді"),
+   eventGroup("Затвердження тем дисертацій та індивідуальних планів наукової/навчальної роботи",approvals,"Немає строків у цьому періоді")
+  );
+ }
+ groups.append(
   eventGroup("Завершення академічних відпусток",leaveEnds,"У цьому періоді немає зазначених дат завершення відпусток"),
-  eventGroup("Завершення акредитації ОНП · 180 днів",accreditationEnds,"До "+dateLabel(accreditationEnd)+" строк дії акредитацій не спливає")
+  eventGroup("Завершення навчання",completions,"У цьому періоді немає дат завершення навчання")
+ );
+ if(test){
+  const reporting=[];
+  for(let year=Number(today.slice(0,4));year<=Number(end.slice(0,4));year++){
+   for(const month of ["06","12"]){
+    const start=year+"-"+month+"-15",finish=year+"-"+month+"-30";
+    if(finish>=today&&start<=end)reporting.push([start,"Звітування аспірантів",null,["Період звітування"],dateLabel(start)+" – "+dateLabel(finish)]);
+   }
+  }
+  groups.append(eventGroup("Звітування аспірантів",reporting,"У цьому періоді немає звітування"));
+ }
+ const scheduled=eventGroup("Заплановані захисти",[],"Завантаження дат захистів…");
+ groups.append(scheduled);
+ const orders=eventGroup("Замовлення документів про освіту",[],"Завантаження дат захистів…");
+ if(test)groups.append(orders);
+ groups.append(
+  eventGroup("Завершення акредитації ОНП · 180 днів",accreditationEnds,"До "+dateLabel(accreditationEnd)+" строк дії акредитацій не спливає"),
+  termGroup
  );
  panel.append(heading,period,status,groups);
  status.textContent="Завантаження дат захистів…";
- const doctoral=doctoralDefenseAnnouncements2026.filter(([,date,,degree])=>inRange(date)&&/^(?:доктор|кандидат) /i.test(degree))
-  .map(([number,date,name])=>[date,"Д 26.004."+number+" · "+displayPersonName(name),()=>openRatingDoctoralDefense(number,date.slice(0,4),name)]);
- const years=[...new Set([Number(today.slice(0,4)),Number(end.slice(0,4))])];
+ const doctoral=doctoralDefenseAnnouncements2026.filter(([,date,,degree])=>/^(?:доктор|кандидат) /i.test(degree))
+  .map(([number,date,name])=>defenseEvent(date,"Д 26.004."+number,name,()=>openRatingDoctoralDefense(number,date.slice(0,4),name)));
+ const years=[...new Set([test?Number(shiftDate(today,-30).slice(0,4)):Number(today.slice(0,4)),Number(today.slice(0,4)),Number(end.slice(0,4))])];
  Promise.allSettled(years.map(year=>loadCouncilRegistry(year))).then(results=>{
   if(!panel.isConnected)return;
   const events=[...doctoral];
@@ -2037,16 +2089,21 @@ function renderUpcomingDeadlines(){
    if(result.status!=="fulfilled"||!result.value)continue;
    const {defenses,membersByDefense}=result.value;
    for(const defense of defenses){
-    if(!inRange(defense.date)||seen.has(defense.defense_id))continue;
+    if(seen.has(defense.defense_id))continue;
     seen.add(defense.defense_id);
     const name=displayPersonName(defense.candidate_display||defense.candidate);
-    events.push([defense.date,defense.council+" · "+name,()=>openCouncilDetails(defense,membersByDefense.get(defense.defense_id)??[])]);
+    events.push(defenseEvent(defense.date,defense.council,name,()=>openCouncilDetails(defense,membersByDefense.get(defense.defense_id)??[])));
    }
   }
   const incomplete=results.some(result=>result.status==="rejected"||!result.value);
   status.textContent=incomplete?"Частину дат захистів не вдалося завантажити":"";
   status.hidden=!incomplete;
-  groups.prepend(eventGroup("Заплановані захисти",events,incomplete?"Доступних дат захистів поки немає":"У цьому періоді немає запланованих захистів"));
+  scheduled.replaceWith(eventGroup("Заплановані захисти",events.filter(([date])=>inRange(date)),incomplete?"Доступних дат захистів поки немає":"У цьому періоді немає запланованих захистів"));
+  if(test){
+   const deadlines=events.filter(([date])=>date<=today&&inRange(shiftDate(date,30)))
+    .map(([date,...details])=>[shiftDate(date,30),...details]);
+   orders.replaceWith(eventGroup("Замовлення документів про освіту",deadlines,"У цьому періоді немає строків після дати захисту"));
+  }
  });
  return panel;
 }
