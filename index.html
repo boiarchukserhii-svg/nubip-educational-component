@@ -428,7 +428,11 @@ button.pilot-status:hover{background:#dcecff;color:#15447f}
 .upcoming-deadlines .report-groups{grid-template-columns:repeat(2,minmax(0,1fr))}
 .deadline-list{display:grid;gap:6px;max-height:180px;overflow-y:auto;scrollbar-gutter:stable;padding:2px}
 .deadline-list button{min-width:0}
-.deadline-label>span{display:block}
+.deadline-label>span,.upcoming-deadlines h4>span{display:block}
+.deadline-meta{color:#536985;font-size:.82em;font-weight:400}
+.deadline-date{display:flex;align-items:center;gap:4px}
+.deadline-warning{color:#b42318;font-weight:700;font-size:1.15em}
+.deadline-list time{white-space:normal}
 .deadline-list time{max-width:100%}
 .deadline-list span{min-width:0;overflow-wrap:anywhere}
 @media(max-width:600px){.deadline-list button{flex-wrap:wrap;gap:2px}}
@@ -1979,6 +1983,9 @@ function homeCaption(section,label){
  }
  return caption;
 }
+const deadlineRulesPreview=new URLSearchParams(location.search).get("preview")==="deadline-rules";
+const accreditationPlansKey="nubip-accreditation-planned-dates-v1";
+const plannedAccreditationDate=program=>cloudUser?(readRecord(accreditationPlansKey)?.[accreditationProgramKey(program)]??""):"";
 function renderUpcomingDeadlines(){
  const panel=el("section");panel.className="upcoming-deadlines";
  const heading=el("h3","Найближчі строки");heading.id="upcomingDeadlinesTitle";
@@ -1992,29 +1999,50 @@ function renderUpcomingDeadlines(){
   return date.toISOString().slice(0,10);
  };
  const end=shiftDate(today,90),accreditationEnd=shiftDate(today,180);
- const test=new URLSearchParams(location.search).get("preview")==="deadline-rules";
+ const test=deadlineRulesPreview;
  const inRange=(date,until=end)=>/^\d{4}-\d{2}-\d{2}$/.test(date??"")&&date>=today&&date<=until;
  const period=el("p",dateLabel(today)+" – "+dateLabel(end));
  const status=el("p");status.setAttribute("role","status");
  const groups=el("div");groups.className="report-groups";
- function eventGroup(title,events,empty){
+ function eventGroup(title,events,empty,alert=false){
   const block=el("div");block.className="workspace-card report-group";
-  block.append(el("h4",title));
+  const heading=el("h4");
+  heading.append(...(Array.isArray(title)?title.map(line=>el("span",line)):[title]));
+  block.append(heading);
   if(!events.length)block.append(el("p",empty));
   const list=el("div");list.className="deadline-list";
   for(const [date,label,open,lines,dateText] of events.sort((a,b)=>a[0].localeCompare(b[0])||rosterCollator.compare(a[1],b[1]))){
    const action=open?button("",open):el("div");
    if(!open)action.className="report-metric";
-   const time=el("time",dateText??dateLabel(date));time.dateTime=date;
+   const time=date?el("time",dateText??dateLabel(date)):el("span",dateText??"Дату не зазначено");
+   if(date)time.dateTime=date;
+   let workdays=0;
+   if(alert&&test&&date){
+    for(let day=shiftDate(today,1);day&&day<=date&&workdays<=5;day=shiftDate(day,1)){
+     const weekday=new Date(day+"T00:00:00Z").getUTCDay();
+     if(weekday!==0&&weekday!==6)workdays++;
+    }
+   }
    const caption=el("span");caption.className="deadline-label";
-   caption.append(...(lines??[label]).filter(Boolean).map(line=>el("span",line)));
-   action.append(caption,time);list.append(action);
+   for(const line of (lines??[label]).filter(Boolean)){
+    const text=el("span",typeof line==="string"?line:line.meta);
+    if(typeof line!=="string")text.className="deadline-meta";
+    caption.append(text);
+   }
+   const dateBlock=el("span");dateBlock.className="deadline-date";
+   if(alert&&test&&date&&workdays<=5){
+    const warning=el("span","⧖");warning.className="deadline-warning";
+    warning.title=date===today?"Строк спливає сьогодні":workdays+" роб. дн. до завершення";
+    warning.setAttribute("aria-label",warning.title);warning.setAttribute("role","img");dateBlock.append(warning);
+   }
+   dateBlock.append(time);
+   action.append(caption,dateBlock);list.append(action);
   }
   if(events.length)block.append(list);
   return block;
  }
  const terms=doctoralCouncilRecords.filter(([,order,,date])=>order&&inRange(date)).map(record=>
-  [record[3],"Д 26.004."+record[0],()=>openDoctoralCouncilDetails(record)]);
+  [record[3],"Д 26.004."+record[0],()=>openDoctoralCouncilDetails(record),test?["Д 26.004."+record[0],{meta:"Голова ради"},...(record[5]?nameLines(record[5]):["Не зазначено"])]:null]);
  const termGroup=eventGroup("Завершення повноважень докторських рад",terms,"У цьому періоді строки повноважень рад не спливають");
  const currentAspirants=students.filter(student=>!isArchived(student));
  const currentDoctoralStudents=doctoralRoster().filter(card=>!doctoralArchived(card));
@@ -2022,17 +2050,22 @@ function renderUpcomingDeadlines(){
   ...currentAspirants.map(student=>[registryStudents.get(student.id)??student,()=>openStudent(student),"Аспірантура"]),
   ...currentDoctoralStudents.map(card=>[card,()=>openDoctoralStudent(card),"Докторантура"])
  ];
- const nameLines=name=>{
+ function nameLines(name){
   const [surname,...rest]=displayPersonName(name).split(/\s+/);
   return [surname,rest.join(" ")];
  };
- const learnerEvent=([card,open,kind],date)=>[date,displayPersonName(card.name),open,[...nameLines(card.name),kind]];
- const defenseEvent=(date,code,name,open)=>[date,displayPersonName(name),open,[code,...nameLines(name)]];
+ const learnerEvent=([card,open,kind],date)=>[date,displayPersonName(card.name),open,[...nameLines(card.name),test?{meta:kind}:kind]];
+ const defenseEvent=(date,code,name,open,degree)=>[date,displayPersonName(name),open,[code,...nameLines(name),...(test?[{meta:degree}]:[])]];
  const completions=learners.filter(([card])=>inRange(card.end)).map(learner=>learnerEvent(learner,learner[0].end));
  const leaveEnds=learners.filter(([card])=>/академ.*відпуст/iu.test(card.status??"")&&inRange(card.leaveEnd))
   .map(learner=>learnerEvent(learner,learner[0].leaveEnd));
- const accreditationEnds=accreditationPrograms.filter(program=>inRange(program.validUntil,accreditationEnd)).map(program=>
-  [program.validUntil,program.name,()=>openAccreditationProgram(program)]);
+ const accreditationEnds=accreditationPrograms.flatMap(program=>{
+  const planned=test?plannedAccreditationDate(program):"";
+  if(!inRange(program.validUntil,accreditationEnd)&&!inRange(planned,accreditationEnd))return [];
+  return [[planned||program.validUntil,program.name,()=>openAccreditationProgram(program),
+   test?[program.name,{meta:planned?"Запланована акредитація":"Дата акредитації не зазначена"}]:null,
+   test&&!planned?"Діє до "+dateLabel(program.validUntil):null]];
+ });
  if(test){
   const appointments=[],approvals=[];
   for(const student of currentAspirants){
@@ -2041,29 +2074,30 @@ function renderUpcomingDeadlines(){
    const history=card.history??[];
    const cancelled=new Set(history.map(entry=>entry.undoOf).filter(Number.isInteger));
    const reinstatements=history.filter((entry,index)=>!cancelled.has(index)&&!Number.isInteger(entry.correctionOf)&&!Number.isInteger(entry.undoOf)
-    &&/поновлен|поновити/iu.test(entry.action??"")&&!/академ.*відпуст/iu.test(entry.action??"")
+    &&/поновл.*(?:іншого\s+ЗВО|відрахуван)/iu.test(entry.action??"")
     &&/^\d{4}-\d{2}-\d{2}$/.test(entry.date??"")&&entry.date<=today);
    const dates=[card.start,...reinstatements.map(entry=>entry.date)].filter(Boolean).sort();
    const appointment=shiftDate(dates.at(-1),30);
    const approval=shiftDate(card.start,60);
-   if(inRange(appointment))appointments.push(learnerEvent([card,open,"Аспірантура"],appointment));
-   if(inRange(approval))approvals.push(learnerEvent([card,open,"Аспірантура"],approval));
+   if(!card.supervisor?.trim()||/^(?:не зазначено|не вказано|[—–-])$/iu.test(card.supervisor.trim()))appointments.push(learnerEvent([card,open,"Аспірантура"],appointment));
+   const protocol=readApproval(student);
+   if(!String(protocol.number??"").trim()||!protocol.date)approvals.push(learnerEvent([card,open,"Аспірантура"],approval));
   }
   groups.append(
-   eventGroup("Призначення наукових керівників",appointments,"Немає строків у цьому періоді"),
-   eventGroup("Затвердження тем дисертацій та індивідуальних планів наукової/навчальної роботи",approvals,"Немає строків у цьому періоді")
+   eventGroup("Призначення наукових керівників",appointments,"У всіх картках контингенту зазначено керівника"),
+   eventGroup(["Затвердження тем дисертацій","та індивідуальних планів"],approvals,"У всіх картках контингенту внесено номер і дату протоколу")
   );
  }
  groups.append(
-  eventGroup("Завершення академічних відпусток",leaveEnds,"У цьому періоді немає зазначених дат завершення відпусток"),
-  eventGroup("Завершення навчання",completions,"У цьому періоді немає дат завершення навчання")
+  eventGroup("Завершення академічних відпусток",leaveEnds,"У цьому періоді немає зазначених дат завершення відпусток",true),
+  eventGroup("Завершення навчання",completions,"У цьому періоді немає дат завершення навчання",true)
  );
  if(test){
   const reporting=[];
   for(let year=Number(today.slice(0,4));year<=Number(end.slice(0,4));year++){
    for(const month of ["06","12"]){
     const start=year+"-"+month+"-15",finish=year+"-"+month+"-30";
-    if(finish>=today&&start<=end)reporting.push([start,"Звітування аспірантів",null,["Період звітування"],dateLabel(start)+" – "+dateLabel(finish)]);
+    if(finish>=today&&start<=end)reporting.push([start,"Звітування аспірантів",null,[],dateLabel(start)+" – "+dateLabel(finish)]);
    }
   }
   groups.append(eventGroup("Звітування аспірантів",reporting,"У цьому періоді немає звітування"));
@@ -2073,17 +2107,30 @@ function renderUpcomingDeadlines(){
  const orders=eventGroup("Замовлення документів про освіту",[],"Завантаження дат захистів…");
  if(test)groups.append(orders);
  groups.append(
-  eventGroup("Завершення акредитації ОНП · 180 днів",accreditationEnds,"До "+dateLabel(accreditationEnd)+" строк дії акредитацій не спливає"),
+  eventGroup(test?"Завершення акредитації ОНП":"Завершення акредитації ОНП · 180 днів",accreditationEnds,"До "+dateLabel(accreditationEnd)+" строк дії акредитацій не спливає"),
   termGroup
  );
  panel.append(heading,period,status,groups);
  status.textContent="Завантаження дат захистів…";
+ const degreeLabel=degree=>/^кандидат/iu.test(degree)?"Кандидат наук":"Доктор наук";
  const doctoral=doctoralDefenseAnnouncements2026.filter(([,date,,degree])=>/^(?:доктор|кандидат) /i.test(degree))
-  .map(([number,date,name])=>defenseEvent(date,"Д 26.004."+number,name,()=>openRatingDoctoralDefense(number,date.slice(0,4),name)));
+  .map(([number,date,name,degree])=>defenseEvent(date,"Д 26.004."+number,name,()=>openRatingDoctoralDefense(number,date.slice(0,4),name),degreeLabel(degree)));
  const years=[...new Set([test?Number(shiftDate(today,-30).slice(0,4)):Number(today.slice(0,4)),Number(today.slice(0,4)),Number(end.slice(0,4))])];
- Promise.allSettled(years.map(year=>loadCouncilRegistry(year))).then(results=>{
+ const feed=test?readCouncilData(defenseAnnouncementsUrl).catch(()=>null):null;
+ Promise.all([Promise.allSettled(years.map(year=>loadCouncilRegistry(year,false,feed??undefined))),feed]).then(([results,announcements])=>{
   if(!panel.isConnected)return;
-  const events=[...doctoral];
+  const events=[...doctoral],phdEvents=[];
+  for(const item of announcements?.items??[]){
+   const degree=String(item.degree_full||item.degree||"");
+   if(!/^(?:кандидат|доктор)(?!\s+філософ)/iu.test(degree)||!inRange(item.date))continue;
+   const name=item.person_display||item.person,code=item.council;
+   const url=councilAnnouncementUrl(item.url);
+   if(!name||!code||!url||events.some(event=>event[0]===item.date&&event[3]?.[0]===code&&event[1]===displayPersonName(name)))continue;
+   const number=String(code).match(/26\.004\.(\d{2})\s*$/u)?.[1];
+   const open=number?()=>openRatingDoctoralDefense(number,item.date.slice(0,4),name,[number,item.date,name,degree,item.specialty,item.topic])
+    :()=>window.open(url,"_blank","noopener");
+   events.push(defenseEvent(item.date,code,name,open,degreeLabel(degree)));
+  }
   const seen=new Set();
   for(const result of results){
    if(result.status!=="fulfilled"||!result.value)continue;
@@ -2092,7 +2139,8 @@ function renderUpcomingDeadlines(){
     if(seen.has(defense.defense_id))continue;
     seen.add(defense.defense_id);
     const name=displayPersonName(defense.candidate_display||defense.candidate);
-    events.push(defenseEvent(defense.date,defense.council,name,()=>openCouncilDetails(defense,membersByDefense.get(defense.defense_id)??[])));
+    const event=defenseEvent(defense.date,defense.council,name,()=>openCouncilDetails(defense,membersByDefense.get(defense.defense_id)??[]),"Доктор філософії");
+    events.push(event);phdEvents.push(event);
    }
   }
   const incomplete=results.some(result=>result.status==="rejected"||!result.value);
@@ -2100,7 +2148,7 @@ function renderUpcomingDeadlines(){
   status.hidden=!incomplete;
   scheduled.replaceWith(eventGroup("Заплановані захисти",events.filter(([date])=>inRange(date)),incomplete?"Доступних дат захистів поки немає":"У цьому періоді немає запланованих захистів"));
   if(test){
-   const deadlines=events.filter(([date])=>date<=today&&inRange(shiftDate(date,30)))
+   const deadlines=phdEvents.filter(([date])=>date<=today&&inRange(shiftDate(date,30)))
     .map(([date,...details])=>[shiftDate(date,30),...details]);
    orders.replaceWith(eventGroup("Замовлення документів про освіту",deadlines,"У цьому періоді немає строків після дати захисту"));
   }
@@ -2819,10 +2867,10 @@ const ratingCriteria=[
  [86,"Акредитація та ліцензування ОНП доктора філософії",[["Гарант ОНП · рівень А і Б","200 год"],["Члени проєктної групи","100 год на всіх"]]],
  [87,"Постакредитаційний супровід акредитованих ОНП доктора філософії",[["Гарант ОНП","125 год"],["Члени проєктної групи","125 год"]]]
 ];
-function openRatingDoctoralDefense(number,year,candidate){
+function openRatingDoctoralDefense(number,year,candidate,announcement=null){
  $("doctoralDefenseDetailsTitle").textContent="Захист дисертації";
  const body=$("doctoralDefenseDetailsBody");
- const record=doctoralDefenseAnnouncements2026.find(([id,date,name])=>id===number&&date.startsWith(year+"-")&&councilNameKey(name)===councilNameKey(candidate));
+ const record=announcement??doctoralDefenseAnnouncements2026.find(([id,date,name])=>id===number&&date.startsWith(year+"-")&&councilNameKey(name)===councilNameKey(candidate));
  const fields=el("dl");fields.className="profile-fields";
  const details=[["Спеціалізована вчена рада","Д 26.004."+number]];
  if(record){
@@ -3566,6 +3614,31 @@ function renderAccreditationProgram(program){
  actions.append(group);
  const body=$("accreditationProgramBody");
  body.replaceChildren(fields,actions);
+ if(deadlineRulesPreview){
+  const planned=plannedAccreditationDate(program);
+  fields.append(el("dt","Запланована дата акредитації"),el("dd",planned?dateLabel(planned):"Не зазначено"));
+  if(cloudUser&&cloudState){
+   const revision=cloudState.revision;
+   const form=el("form"),label=el("label","Запланована дата акредитації"),input=el("input");
+   input.type="date";input.value=planned;label.append(input);
+   const save=el("button","Зберегти дату");save.type="submit";
+   const message=el("p");message.setAttribute("role","status");
+   form.append(label,save,message);body.append(form);
+   form.onsubmit=async event=>{
+    event.preventDefault();
+    if(!cloudUser||cloudState?.revision!==revision){
+     message.textContent="Дані змінилися. Відкрийте картку знову";return;
+    }
+    save.disabled=true;
+    try{
+     const dates={...(readRecord(accreditationPlansKey)??{})},key=accreditationProgramKey(program);
+     if(input.value)dates[key]=input.value;else delete dates[key];
+     await writeRecord(accreditationPlansKey,dates);
+     renderAccreditationProgram(program);
+    }catch(error){message.textContent=syncError(error);save.disabled=false;}
+   };
+  }
+ }
  if(cloudUser&&cloudState){
   const edit=button(guarantor?"Редагувати гаранта":"Додати гаранта",()=>{
    const revision=cloudState?.revision;
