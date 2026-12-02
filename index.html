@@ -685,14 +685,13 @@ const workspaceNames={
  doctoralCouncils:"Докторські спеціалізовані вчені ради",
  plans:"Навчальні плани ОНП",
  academicStaff:"Науково-педагогічні працівники",
- academicStaffArchive:"Архів науково-педагогічних працівників",
+ academicStaffArchive:"Без активності за рік",
  ratingIndicators:"Показники рейтингу науково-педагогічних працівників",
  accreditation:"Акредитація освітньо-наукових програм",
  supervisors:"Наукові керівники аспірантів",
  expertise:"Експертиза дисертацій",
  councils:"Разові спеціалізовані вчені ради",
- supervisorsArchive:"Архів наукових керівників",
- expertiseArchive:"Архів експертиз"
+ supervisorsArchive:"Архів наукових керівників"
 };
 const councilDirectory="https://boiarchukserhii-svg.github.io/nubip-council-members/";
 const attestationLinks={
@@ -2640,7 +2639,8 @@ const preliminaryReviewKey="nubip-preliminary-review-v1";
 const ratingApprovalKey="nubip-rating-approvals-v1";
 const dissertationExpertiseKey="nubip-dissertation-expertise-v1";
 const expertiseReferralsKey="nubip-dissertation-expertise-referrals-v1";
-let selectedExpertiseYear,selectedExpertiseArchiveYear;
+let selectedExpertiseYear;
+const legacyExpertiseYear=2026;
 const currentExpertiseYear=()=>Number(kyivCalendar.format(new Date()).slice(0,4));
 const readExpertiseReferrals=()=>cloudUser?readRecord(expertiseReferralsKey)??{}:{};
 async function referToExpertise(student){
@@ -2878,13 +2878,12 @@ function expertiseRecords(year,registry,assignments=readRecord(dissertationExper
  }
  records.sort((a,b)=>rosterCollator.compare(a.candidate_display||a.candidate,b.candidate_display||b.candidate));
  // The 2026 workspace was initially populated from the annual council register.
- const legacyRosterYear=2026;
  return records.filter(defense=>defense.referralId||
   assignments[expertiseEntryKey(year,defense)]?.length||reviews[defense.preliminaryKey]||
-  (year===legacyRosterYear&&!defense.defense_id.startsWith("announcement:")));
+  (year===legacyExpertiseYear&&!defense.defense_id.startsWith("announcement:")));
 }
 
-function renderDissertationExpertise(workspace,archived=false){
+function renderDissertationExpertise(workspace){
  const currentYear=currentExpertiseYear();
  const yearsBar=el("div");yearsBar.className="section-views";
  const status=el("p","Завантаження реєстру…");status.setAttribute("role","status");
@@ -2892,20 +2891,18 @@ function renderDissertationExpertise(workspace,archived=false){
  search.type="search";search.value=workspaceQuery;label.append(search);label.hidden=true;
  const cards=el("div");cards.className="student-cards supervisor-cards";
  workspace.replaceChildren(yearsBar,label,cards,status);
- const available=new Set([currentYear]);
+ const available=new Set([currentYear,legacyExpertiseYear]);
  for(const referral of Object.values(readExpertiseReferrals()))available.add(referral.year);
  const assignments=readRecord(dissertationExpertiseKey)??{};
  const reviews=readRecord(preliminaryReviewKey)??{};
  for(const key of [...Object.keys(assignments).filter(key=>assignments[key]?.length),...Object.keys(reviews)]){
   if(/^\d{4}:/.test(key))available.add(Number(key.slice(0,4)));
  }
- const years=[...available].filter(year=>Number.isInteger(year)&&(archived?year<currentYear:year>=currentYear)).sort((a,b)=>b-a);
- if(!years.length){status.textContent="Архівних записів про експертизи поки немає";return;}
+ const years=[...available].filter(year=>Number.isInteger(year)).sort((a,b)=>b-a);
  label.hidden=false;
  let request=0;
  function showYear(year){
-  if(archived)selectedExpertiseArchiveYear=year;
-  else selectedExpertiseYear=year;
+  selectedExpertiseYear=year;
   const currentRequest=++request;
   cards.replaceChildren();status.hidden=false;status.textContent="Завантаження реєстру…";
   search.oninput=()=>{workspaceQuery=search.value;};
@@ -2931,8 +2928,7 @@ function renderDissertationExpertise(workspace,archived=false){
    if(request===currentRequest)status.textContent="Не вдалося завантажити реєстр разових рад";
   });
  }
- const selectedYear=archived?selectedExpertiseArchiveYear:selectedExpertiseYear;
- const year=years.includes(selectedYear)?selectedYear:years[0];
+ const year=years.includes(selectedExpertiseYear)?selectedExpertiseYear:currentYear;
  yearFilter(yearsBar,"Рік експертизи",years,year,showYear);
  showYear(year);
 }
@@ -3649,8 +3645,7 @@ function renderPreviewGlobalSearch(workspace){
 const sectionArchives={
  doctoralStudents:"doctoralStudentsArchive",
  academicStaff:"academicStaffArchive",
- supervisors:"supervisorsArchive",
- expertise:"expertiseArchive"
+ supervisors:"supervisorsArchive"
 };
 function sectionRoot(section){
  if(section==="doctoralYear1"||section==="doctoralYear2")return "doctoralStudents";
@@ -3665,7 +3660,7 @@ function renderSectionViews(){
  const archived=rosterCourse===archive;
  controls.replaceChildren(
   button(root==="doctoralStudents"?"У контингенті":"Основний список",()=>{if(archived||rosterCourse!==root)openRosterSection(root);},!archived),
-  button("Архів",()=>{if(!archived)openRosterSection(archive);},archived)
+  button(root==="academicStaff"?workspaceNames[archive]:"Архів",()=>{if(!archived)openRosterSection(archive);},archived)
  );
  if(root==="doctoralStudents"&&!archived){
   const label=el("label","Рік навчання"),select=el("select");
@@ -3693,10 +3688,6 @@ function renderWorkspace(){
  }
  if(["doctoralStudents","doctoralYear1","doctoralYear2","doctoralStudentsArchive"].includes(rosterCourse)){
   renderDoctoralStudents(workspace,rosterCourse);return;
- }
- if(rosterCourse==="expertiseArchive"){
-  renderDissertationExpertise(workspace,true);
-  return;
  }
  if(rosterCourse==="councils"){
   workspace.replaceChildren();
