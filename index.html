@@ -200,8 +200,9 @@ details{margin-top:12px}
 .council-card .candidate-name{margin:0;font-weight:650}
 .home-sections{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));grid-auto-rows:1fr;gap:12px}
 @media(min-width:851px) and (orientation:landscape), (min-width:1101px){
- .home-sections{grid-auto-flow:column;grid-template-rows:repeat(3,1fr)}
- .home-card.home-rating{grid-row:3}
+ .home-sections{grid-auto-flow:column;grid-template-rows:repeat(4,1fr)}
+ .home-card.home-report{grid-row:3}
+ .home-card.home-rating:not(.home-report){grid-row:4}
  .home-sections .home-card{position:relative;min-height:106px;padding:8px;gap:0;font-size:17px}
  .home-card .home-icon{position:absolute;inset-block-start:5px;inset-inline-start:6px;width:36px;height:27px}
  .home-card .home-caption{max-width:100%;line-height:1.2}
@@ -394,6 +395,10 @@ button.pilot-status:hover{background:#dcecff;color:#15447f}
 .record-page:not([hidden]){min-width:0;background:#fff;border:1px solid #dbe6f1;border-radius:16px;padding:clamp(12px,2vw,24px);overflow-wrap:anywhere}
 .record-page .dialog-head{margin-bottom:12px}
 .record-page .dialog-head h2{white-space:normal}
+.report-groups{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr));gap:12px;margin-top:10px}
+.report-group{display:grid;align-content:start;gap:6px;margin:0;min-width:0}
+.report-group button{display:flex;justify-content:space-between;align-items:center;gap:12px;text-align:start}
+.report-total{background:#f2eafa;border:1px solid #d9c5eb;color:#59367c}
 </style></head><body>
 <section id="cloudPanel" aria-label="Збереження даних" class="toolbar">
  <button id="cloudLogin" type="button" disabled>Увійти через Google</button>
@@ -431,7 +436,7 @@ button.pilot-status:hover{background:#dcecff;color:#15447f}
   <label>Статус<select id="previewStatus"></select></label>
   <label>Спеціальність<select id="previewSpecialty"></select></label>
  </div>
- <p id="previewAspirantsCount" role="status"></p>
+ <p id="previewAspirantsCount" role="status"></p><div id="reportRosterActions" class="toolbar" hidden></div>
 </div><div id="studentDirectory"></div><div id="sectionViews" class="toolbar section-views" role="group" aria-label="Перегляд розділу" hidden></div><div id="departmentWorkspace" hidden></div><div id="studentProfile" hidden><dl id="profile" class="profile-fields"></dl><section id="studentCouncils" class="council-profile" hidden></section><div class="diploma-block" id="profileDiploma" hidden><h3>Диплом доктора філософії</h3><dl id="profileDiplomaDetails" class="profile-fields"></dl></div><details id="studyHistory"><summary>Історія навчання</summary><ol id="studyHistoryList"></ol></details><div id="years" class="toolbar" role="group" aria-label="Рік навчання"></div><div id="yearContent" hidden><div class="toolbar" aria-label="Навчальний план"><button id="chooseElective" type="button" aria-haspopup="dialog">Обрати вибіркову дисципліну</button><button id="addCourse" class="primary" type="button">Додати дисципліну</button></div><div class="academic-schedule" aria-labelledby="scheduleTitle"><h3 id="scheduleTitle">Графік освітнього процесу</h3><label>Форма навчання<select id="studyMode"><option value="fullTime">Денна</option><option value="partTime">Заочна</option></select></label><ul id="scheduleDates"></ul><button id="editSchedule" type="button" hidden>Внести графік півріччя</button><p><a href="https://nubip.edu.ua/hrafik-osvitnoho-protsesu-6" target="_blank" rel="noopener">Офіційний графік НУБіП на 2026–2027 н. р.</a></p></div><h3>Дисципліни</h3><div id="courses"></div></div><p id="notice" role="status"></p></div></section>
 <section id="councilDetails" aria-labelledby="councilDetailsTitle" class="record-page" hidden><div class="dialog-head"><h2 id="councilDetailsTitle"></h2><div class="dialog-navigation" role="group" aria-label="Навігація картки"><button type="button" class="primary" data-close="councilDetails">Назад</button><button type="button" data-card-home>На головну</button></div></div><div id="councilDetailsBody"></div></section>
 <section id="doctoralCouncilDefenses" aria-labelledby="doctoralCouncilDefensesTitle" class="record-page" hidden>
@@ -488,7 +493,7 @@ button.pilot-status:hover{background:#dcecff;color:#15447f}
 <dialog id="electivePicker" aria-labelledby="electivePickerTitle"><form id="electivePickerForm"><div class="dialog-head"><h2 id="electivePickerTitle">Вибіркова дисципліна</h2><button type="button" data-close="electivePicker" aria-label="Закрити">✕</button></div><label>Дисципліна<select id="electiveOption" required></select></label><p id="electivePickerError" class="error" role="alert"></p><button class="primary">Підтвердити вибір</button></form></dialog>
 <dialog id="scheduleDialog" aria-labelledby="scheduleEditTitle"><form id="scheduleForm"><div class="dialog-head"><h2 id="scheduleEditTitle"></h2><button type="button" data-close="scheduleDialog" aria-label="Закрити">✕</button></div><p>Внесіть дати із затвердженого графіка. Для кожного періоду можна залишити обидві дати порожніми.</p><div class="stack" id="scheduleFields"></div><p id="scheduleError" role="alert" class="error"></p><button class="primary">Зберегти графік</button></form></dialog><script>"use strict";
 
-function councilWorkbook(rows, filters){
+function councilWorkbook(rows, filters, sheetName="Відомість", widths=[46,18,18,12]){
  const spreadsheet="http://schemas.openxmlformats.org/spreadsheetml/2006/main";
  const relationships="http://schemas.openxmlformats.org/officeDocument/2006/relationships";
  const xml='<?xml version="1.0" encoding="UTF-8" standalone="yes"?>';
@@ -514,9 +519,9 @@ function councilWorkbook(rows, filters){
  const files={
   "[Content_Types].xml":xml+'<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/><Override PartName="/xl/worksheets/sheet2.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/></Types>',
   "_rels/.rels":rels([["officeDocument","xl/workbook.xml"]]),
-  "xl/workbook.xml":xml+'<workbook xmlns="'+spreadsheet+'" xmlns:r="'+relationships+'"><bookViews><workbookView/></bookViews><sheets><sheet name="Відомість" sheetId="1" r:id="rId1"/><sheet name="Параметри" sheetId="2" r:id="rId2"/></sheets></workbook>',
+  "xl/workbook.xml":xml+'<workbook xmlns="'+spreadsheet+'" xmlns:r="'+relationships+'"><bookViews><workbookView/></bookViews><sheets><sheet name="'+escapeXml(sheetName)+'" sheetId="1" r:id="rId1"/><sheet name="Параметри" sheetId="2" r:id="rId2"/></sheets></workbook>',
   "xl/_rels/workbook.xml.rels":rels([["worksheet","worksheets/sheet1.xml"],["worksheet","worksheets/sheet2.xml"]]),
-  "xl/worksheets/sheet1.xml":worksheet(rows,[46,18,18,12],true),
+  "xl/worksheets/sheet1.xml":worksheet(rows,widths,true),
   "xl/worksheets/sheet2.xml":worksheet([["Параметр","Значення"],...filters],[25,65],false)
  };
  return councilWorkbookZip(files);
@@ -667,6 +672,7 @@ const fixApostrophe=value=>String(value??"").replace(/\x60/g,"'");
 const correctRegistryPersonName=value=>typeof value==="string"?value.replace(/(^|[^\p{L}])Мірошниченко(?=\s+Валентина\s+Іванівна(?:$|[^\p{L}]))/giu,"$1Мірошніченко"):value;
 const cleanStudentName=value=>fixApostrophe(value).trim().replace(/^(Чжен\s+Яньцзя)\s+[-‐‑–—]$/iu,"$1");
 const displayPersonName=value=>cleanStudentName(correctRegistryPersonName(value)).replace(/^\S+/,surname=>surname.toLocaleUpperCase("uk"));
+const rosterReportStatus=student=>student.status||"Статус не зазначено";
 const searchableName=value=>fixApostrophe(value).replace(/[’ʼ]/g,"'").toLocaleLowerCase("uk");
 function readSavedRoster(roster){
  return Array.isArray(roster)?roster.filter(student=>student&&Number.isInteger(student.cohort))
@@ -690,6 +696,7 @@ const workspaceNames={
  plans:"Навчальні плани ОНП",
  academicStaff:"Науково-педагогічні працівники",
  academicStaffArchive:"Без активності за рік",
+ reporting:"Звітність і аналітика",
  ratingIndicators:"Показники рейтингу науково-педагогічних працівників",
  accreditation:"Акредитація освітньо-наукових програм",
  supervisors:"Наукові керівники аспірантів",
@@ -854,13 +861,13 @@ function renderStudents(){
   const courseOptions=[...new Set(scope.map(courseNumber))].sort((a,b)=>a-b).map(number=>[String(number),courseLabel(number)]);
   const options=values=>[...new Set(values.filter(Boolean))].sort(rosterCollator.compare).map(value=>[value,value]);
   previewYear=fillPreviewFilter("previewYear","Усі роки навчання",courseOptions,previewYear);
-  previewStatus=fillPreviewFilter("previewStatus","Усі статуси",options(scope.map(student=>student.status)),previewStatus);
+  previewStatus=fillPreviewFilter("previewStatus","Усі статуси",options(scope.map(rosterReportStatus)),previewStatus);
   previewSpecialty=fillPreviewFilter("previewSpecialty","Усі спеціальності",options(scope.map(specialty)),previewSpecialty);
  }
  if(unified&&selected)return;
  const matches=scope.filter(student=>(!unified||(
     (!previewYear||String(courseNumber(student))===previewYear)
-    &&(!previewStatus||student.status===previewStatus)
+    &&(!previewStatus||rosterReportStatus(student)===previewStatus)
     &&(!previewSpecialty||specialty(student)===previewSpecialty)))
   && searchableName(student.name).includes(query)
   && (!rosterFilters.specialty||specialty(student)===rosterFilters.specialty)
@@ -868,7 +875,16 @@ function renderStudents(){
  const visible=matches.find(student=>student.id===selected?.id)??null;
  if(visible!==selected)selectStudent(visible);
  if(!selected)renderDirectory(matches);
- if(unified)$("previewAspirantsCount").textContent="Карток: "+matches.length;
+ if(unified){
+  $("previewAspirantsCount").textContent="Карток: "+matches.length;
+  const actions=$("reportRosterActions");
+  actions.hidden=!reportRoster;
+  if(reportRoster){
+   const download=button("Експорт в Excel",()=>exportReportRoster(matches));
+   download.disabled=!matches.length;
+   actions.replaceChildren(button("До звітності",()=>openRosterSection("reporting")),download);
+  }
+ }
 }
 function groupBySpecialty(matches){
  const specialties=new Map();
@@ -1869,6 +1885,8 @@ function homeIcon(section){
  }else if(section==="academicStaff"){
   person(18,13);person(32,10,1.12);person(46,13);
   page(24,29,16,13);
+ }else if(section==="reporting"){
+  page(20,6,24,34);path([25,32],[30,26],[34,29],[39,21]);
  }else if(section==="ratingIndicators"){
   path([15,9],[15,39],[52,39]);
   pen.strokeRect(22,27,6,12);pen.strokeRect(32,21,6,18);pen.strokeRect(42,13,6,26);
@@ -1919,11 +1937,12 @@ function homeCaption(section,label){
 function renderHome(workspace){
  const grid=el("div");grid.className="home-sections";
  if(previewAspirants)grid.classList.add("preview-home-sections");
- const sections=[1,"doctoralStudents","accreditation","supervisors","councils","doctoralCouncils","expertise","academicStaff","ratingIndicators"];
+ const sections=[1,"doctoralStudents","accreditation","supervisors","councils","doctoralCouncils","expertise","academicStaff","reporting","ratingIndicators"];
  for(const section of sections){
   const label=section===1?"Аспіранти":section==="supervisors"?"Наукові керівники":workspaceNames[section];
   const tile=button("",()=>openRosterSection(section===1?"aspirants":section));tile.className="home-card";
-  if(section==="ratingIndicators")tile.classList.add("home-rating");
+  if(["reporting","ratingIndicators"].includes(section))tile.classList.add("home-rating");
+  if(section==="reporting")tile.classList.add("home-report");
   tile.setAttribute("aria-label",label);
   tile.append(homeIcon(section),homeCaption(section,label));
   grid.append(tile);
@@ -3696,10 +3715,65 @@ function renderSectionViews(){
  );
  controls.classList.toggle("roster-category",root==="doctoralStudents");
 }
+let reportArchive=false,reportRoster=false;
+function exportReportRoster(matches){
+ const list=[...matches].sort((a,b)=>rosterCollator.compare(a.name,b.name));
+ const rows=[["ПІБ","Курс","Спеціальність","Форма навчання","Статус"],
+  ...list.map(student=>[displayPersonName(student.name),courseLabel(courseNumber(student)),specialty(student),student.mode??"",rosterReportStatus(student)])];
+ const filters=[["Категорія",previewArchive?"Архів":"У контингенті"],["Карток",list.length]];
+ const link=el("a");
+ link.href=URL.createObjectURL(councilWorkbook(rows,filters,"Список аспірантів",[42,22,42,24,30]));
+ link.download="spysok-aspirantiv.xlsx";
+ link.click();
+ setTimeout(()=>URL.revokeObjectURL(link.href),60000);
+}
+function openReportRoster(year="",status=""){
+ previewArchive=reportArchive;
+ previewYear=year;previewStatus=status;previewSpecialty="";
+ $("search").value="";
+ openRosterSection("aspirants",true);
+}
+function renderReporting(workspace){
+ const scope=students.filter(student=>isArchived(student)===reportArchive);
+ const category=el("div");category.className="toolbar roster-category";
+ category.setAttribute("role","group");category.setAttribute("aria-label","Категорія аспірантів");
+ for(const [label,archived] of [["У контингенті",false],["Архів",true]]){
+  category.append(button(label,()=>{
+   reportArchive=archived;renderReporting(workspace);
+   workspace.querySelector('.roster-category [aria-pressed="true"]').focus();
+  },reportArchive===archived));
+ }
+ const total=button("Усього карток · "+scope.length,()=>openReportRoster());
+ total.className="report-total";
+ const years=new Map(),statuses=new Map();
+ for(const student of scope){
+  const year=courseNumber(student),status=rosterReportStatus(student);
+  years.set(year,(years.get(year)??0)+1);
+  statuses.set(status,(statuses.get(status)??0)+1);
+ }
+ const grid=el("div");grid.className="report-groups";
+ for(const [title,groups,label,select] of [
+  ["За роком навчання",[...years].sort(([a],[b])=>a-b),courseLabel,year=>openReportRoster(String(year))],
+  ["За статусом",[...statuses].sort(([a],[b])=>rosterCollator.compare(a,b)),status=>status,status=>openReportRoster("",status)]
+ ]){
+  const block=el("div");block.className="workspace-card report-group";
+  block.append(el("h3",title));
+  for(const [key,count] of groups){
+   const metric=button("",()=>select(key));
+   metric.append(el("span",label(key)),el("strong",String(count)));
+   block.append(metric);
+  }
+  grid.append(block);
+ }
+ workspace.replaceChildren(el("h3","Аспіранти"),category,total);
+ if(scope.length)workspace.append(grid);
+ else workspace.append(el("p","У цій категорії карток не знайдено"));
+}
 function renderWorkspace(){
  const workspace=$("departmentWorkspace");
  if(rosterCourse==="globalSearch"){renderPreviewGlobalSearch(workspace);return;}
  if(rosterCourse==="home"){renderHome(workspace);return;}
+ if(rosterCourse==="reporting"){renderReporting(workspace);return;}
  if(rosterCourse==="accreditation"){renderAccreditation(workspace);return;}
  if(rosterCourse==="doctoralCouncils"){renderDoctoralCouncils(workspace);return;}
  if(rosterCourse==="academicStaff"||rosterCourse==="academicStaffArchive"){
@@ -4145,7 +4219,8 @@ mobileMenuToggle.onclick=()=>{
  const expanded=mobileMenuToggle.getAttribute("aria-expanded")==="true";
  mobileMenuToggle.setAttribute("aria-expanded",String(!expanded));
 };
-function openRosterSection(section){
+function openRosterSection(section,fromReport=false){
+ reportRoster=fromReport;
  closeRecordPages();
  mobileMenuToggle.setAttribute("aria-expanded","false");
  councilReturnFocus=null;
