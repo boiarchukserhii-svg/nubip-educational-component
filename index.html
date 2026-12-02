@@ -404,6 +404,9 @@ button.pilot-status:hover{background:#dcecff;color:#15447f}
 .preview-search-list button span{display:block;font-weight:400;margin-top:3px}
 .section-views:not([hidden]){display:flex;flex-wrap:wrap;align-items:end;gap:8px;margin-bottom:12px}
 .section-views label{display:grid;gap:4px;min-width:0}
+.record-page:not([hidden]){min-width:0;background:#fff;border:1px solid #dbe6f1;border-radius:16px;padding:clamp(12px,2vw,24px);overflow-wrap:anywhere}
+.record-page .dialog-head{margin-bottom:12px}
+.record-page .dialog-head h2{white-space:normal}
 </style></head><body>
 <section id="cloudPanel" aria-label="Збереження даних" class="toolbar">
  <button id="cloudLogin" type="button" disabled>Увійти через Google</button>
@@ -431,7 +434,7 @@ button.pilot-status:hover{background:#dcecff;color:#15447f}
 </nav></aside>
 <footer class="site-footer"><span>© Сергій БОЯРЧУК, 2026</span><button id="cloudLogout" type="button" hidden>Вийти</button></footer>
 </div>
-<section aria-labelledby="name"><div class="workspace-navigation"><nav id="previewBreadcrumbs" class="preview-breadcrumbs" aria-label="Навігаційний шлях" hidden></nav><div class="toolbar card-navigation" role="group" aria-label="Навігація картки"><button id="backToDirectory" class="primary" type="button" hidden>До карток аспірантів</button><button type="button" id="refreshWorkspace" class="workspace-refresh" aria-label="Оновити дані" title="Оновити дані" hidden><span aria-hidden="true">↻</span></button></div></div><div class="workspace-heading"><h2 id="name" tabindex="-1"></h2></div><p id="workspaceRefreshStatus" role="status" hidden></p><div id="directoryTools" class="directory-tools"><label>Пошук за ПІБ<input id="search" type="search"></label><button id="openRosterFilters" type="button" aria-haspopup="dialog">Фільтри</button></div><div id="previewAspirantsControls" hidden>
+<section id="workspacePage" aria-labelledby="name"><div class="workspace-navigation"><nav id="previewBreadcrumbs" class="preview-breadcrumbs" aria-label="Навігаційний шлях" hidden></nav><div class="toolbar card-navigation" role="group" aria-label="Навігація картки"><button id="backToDirectory" class="primary" type="button" hidden>До карток аспірантів</button><button type="button" id="refreshWorkspace" class="workspace-refresh" aria-label="Оновити дані" title="Оновити дані" hidden><span aria-hidden="true">↻</span></button></div></div><div class="workspace-heading"><h2 id="name" tabindex="-1"></h2></div><p id="workspaceRefreshStatus" role="status" hidden></p><div id="directoryTools" class="directory-tools"><label>Пошук за ПІБ<input id="search" type="search"></label><button id="openRosterFilters" type="button" aria-haspopup="dialog">Фільтри</button></div><div id="previewAspirantsControls" hidden>
  <div class="toolbar" role="group" aria-label="Категорія аспірантів">
   <button type="button" id="previewActive" aria-pressed="true">У контингенті</button>
   <button type="button" id="previewArchive" aria-pressed="false">Архів</button>
@@ -442,7 +445,30 @@ button.pilot-status:hover{background:#dcecff;color:#15447f}
   <label>Спеціальність<select id="previewSpecialty"></select></label>
  </div>
  <p id="previewAspirantsCount" role="status"></p>
-</div><div id="studentDirectory"></div><div id="sectionViews" class="toolbar section-views" role="group" aria-label="Перегляд розділу" hidden></div><div id="departmentWorkspace" hidden></div><div id="studentProfile" hidden><dl id="profile" class="profile-fields"></dl><section id="studentCouncils" class="council-profile" hidden></section><div class="diploma-block" id="profileDiploma" hidden><h3>Диплом доктора філософії</h3><dl id="profileDiplomaDetails" class="profile-fields"></dl></div><details id="studyHistory"><summary>Історія навчання</summary><ol id="studyHistoryList"></ol></details><div id="years" class="toolbar" role="group" aria-label="Рік навчання"></div><div id="yearContent" hidden><div class="toolbar" aria-label="Навчальний план"><button id="chooseElective" type="button" aria-haspopup="dialog">Обрати вибіркову дисципліну</button><button id="addCourse" class="primary" type="button">Додати дисципліну</button></div><div class="academic-schedule" aria-labelledby="scheduleTitle"><h3 id="scheduleTitle">Графік освітнього процесу</h3><label>Форма навчання<select id="studyMode"><option value="fullTime">Денна</option><option value="partTime">Заочна</option></select></label><ul id="scheduleDates"></ul><button id="editSchedule" type="button" hidden>Внести графік півріччя</button><p><a href="https://nubip.edu.ua/hrafik-osvitnoho-protsesu-6" target="_blank" rel="noopener">Офіційний графік НУБіП на 2026–2027 н. р.</a></p></div><h3>Дисципліни</h3><div id="courses"></div></div><p id="notice" role="status"></p></div></section></div>
+</div><div id="studentDirectory"></div><div id="sectionViews" class="toolbar section-views" role="group" aria-label="Перегляд розділу" hidden></div><div id="departmentWorkspace" hidden></div><div id="studentProfile" hidden><dl id="profile" class="profile-fields"></dl><section id="studentCouncils" class="council-profile" hidden></section><div class="diploma-block" id="profileDiploma" hidden><h3>Диплом доктора філософії</h3><dl id="profileDiplomaDetails" class="profile-fields"></dl></div><details id="studyHistory"><summary>Історія навчання</summary><ol id="studyHistoryList"></ol></details><div id="years" class="toolbar" role="group" aria-label="Рік навчання"></div><div id="yearContent" hidden><div class="toolbar" aria-label="Навчальний план"><button id="chooseElective" type="button" aria-haspopup="dialog">Обрати вибіркову дисципліну</button><button id="addCourse" class="primary" type="button">Додати дисципліну</button></div><div class="academic-schedule" aria-labelledby="scheduleTitle"><h3 id="scheduleTitle">Графік освітнього процесу</h3><label>Форма навчання<select id="studyMode"><option value="fullTime">Денна</option><option value="partTime">Заочна</option></select></label><ul id="scheduleDates"></ul><button id="editSchedule" type="button" hidden>Внести графік півріччя</button><p><a href="https://nubip.edu.ua/hrafik-osvitnoho-protsesu-6" target="_blank" rel="noopener">Офіційний графік НУБіП на 2026–2027 н. р.</a></p></div><h3>Дисципліни</h3><div id="courses"></div></div><p id="notice" role="status"></p></div></section>
+<section id="councilDetails" aria-labelledby="councilDetailsTitle" class="record-page" hidden><div class="dialog-head"><h2 id="councilDetailsTitle"></h2><div class="dialog-navigation" role="group" aria-label="Навігація картки"><button type="button" class="primary" data-close="councilDetails">Назад</button><button type="button" data-card-home>На головну</button></div></div><div id="councilDetailsBody"></div></section>
+<section id="doctoralCouncilDefenses" aria-labelledby="doctoralCouncilDefensesTitle" class="record-page" hidden>
+ <div class="dialog-head"><h2 id="doctoralCouncilDefensesTitle">Захист дисертацій у спеціалізованій вченій раді</h2><button type="button" class="primary" data-close="doctoralCouncilDefenses">Назад до картки ради</button></div>
+ <div id="doctoralCouncilDefensesBody"></div>
+</section>
+<section id="doctoralStudentDetails" aria-labelledby="doctoralStudentDetailsTitle" class="record-page" hidden>
+ <div class="dialog-head"><h2 id="doctoralStudentDetailsTitle"></h2><div class="dialog-navigation"><button type="button" class="primary" data-close="doctoralStudentDetails">Назад</button><button type="button" data-card-home>На головну</button></div></div>
+ <div id="doctoralStudentDetailsBody"></div>
+</section>
+<section id="accreditationProgram" aria-labelledby="accreditationProgramTitle" class="record-page" hidden>
+ <div class="dialog-head"><h2 id="accreditationProgramTitle"></h2><div class="dialog-navigation"><button type="button" class="primary" data-close="accreditationProgram">Назад</button><button type="button" data-card-home>На головну</button></div></div>
+ <div id="accreditationProgramBody"></div>
+</section>
+<section id="dissertationExpertise" aria-labelledby="dissertationExpertiseTitle" class="record-page" hidden>
+ <div class="dialog-head"><h2 id="dissertationExpertiseTitle"></h2><div class="dialog-navigation"><button type="button" class="primary" data-close="dissertationExpertise">Назад</button><button type="button" data-card-home>На головну</button></div></div>
+ <div id="dissertationExpertiseBody"></div>
+</section>
+<section id="supervisorProfile" aria-labelledby="pilotName" class="record-page" hidden><div class="dialog-head"><div class="pilot-heading"><span class="student-icon" aria-hidden="true"></span><div><h2 id="pilotName"></h2><div id="pilotCount" class="muted"></div></div></div><div class="dialog-navigation" role="group" aria-label="Навігація картки"><button type="button" class="primary" data-close="supervisorProfile">Назад</button><button type="button" data-card-home>На головну</button></div></div><div class="pilot-controls"><nav id="pilotTabs" aria-label="Розділи картки керівника"></nav></div><div id="pilotContent"></div></section>
+<section id="activeSupervisor" aria-labelledby="activeSupervisorTitle" class="record-page" hidden>
+ <div class="dialog-head"><div class="pilot-heading"><span class="student-icon" aria-hidden="true"></span><h2 id="activeSupervisorTitle"></h2></div><div class="dialog-navigation"><button type="button" class="primary" data-close="activeSupervisor">Назад</button><button type="button" data-card-home>На головну</button></div></div>
+ <div id="activeSupervisorBody"></div>
+</section>
+</div>
 </main>
 <dialog id="rosterFilters" aria-labelledby="rosterFiltersTitle"><div class="dialog-head"><h2 id="rosterFiltersTitle">Фільтри</h2><button type="button" data-close="rosterFilters" aria-label="Закрити">✕</button></div><div class="roster-filters"><label>Спеціальність<select id="specialtyFilter"></select></label><label>ОНП<select id="programFilter"></select></label></div><div class="toolbar"><button id="resetRosterFilters" type="button">Скинути</button><button id="applyRosterFilters" class="primary" type="button">Застосувати</button></div></dialog>
 <dialog id="approvalDialog" aria-labelledby="approvalTitle"><form id="approvalForm"><div class="dialog-head"><h2 id="approvalTitle">Затвердження теми</h2><button type="button" data-close="approvalDialog" aria-label="Закрити">✕</button></div><div class="field-row"><label>Номер протоколу<input id="approvalNumber" maxlength="80" required></label><label>Дата протоколу<input id="approvalDate" type="date" required></label></div><p id="approvalError" class="error" role="alert"></p><button class="primary">Зберегти протокол</button></form></dialog>
@@ -452,40 +478,25 @@ button.pilot-status:hover{background:#dcecff;color:#15447f}
 <label>Назва дисципліни<input id="courseName" required maxlength="200"></label>
 <div class="field-row toolbar"><label>Рік навчання<select id="courseYear"><option>1</option><option>2</option><option>3</option><option>4</option></select></label><label>Півріччя<select id="courseTerm"><option>1</option><option>2</option></select></label><label>Кредити ЄКТС<input id="courseCredits" type="number" min="0.01" step="0.01" required></label><label>Форма контролю<select id="courseControl" required><option value="" disabled>Не зазначено</option><option>Екзамен</option><option>Залік</option><option>Диференційований залік</option><option>Інше</option></select></label><label>Тип дисципліни<select id="courseKind" required><option value="" disabled>Не зазначено</option><option>Обов’язкова</option><option>Вибіркова</option></select></label></div>
 <p id="planError" role="alert" class="error"></p><div class="toolbar"><button class="primary">Зберегти дисципліну</button><button type="button" id="removeCourse" hidden>Видалити дисципліну</button></div></form></dialog>
-<dialog id="doctoralCouncilDefenses" aria-labelledby="doctoralCouncilDefensesTitle">
- <div class="dialog-head"><h2 id="doctoralCouncilDefensesTitle">Захист дисертацій у спеціалізованій вченій раді</h2><button type="button" class="primary" data-close="doctoralCouncilDefenses">Назад до картки ради</button></div>
- <div id="doctoralCouncilDefensesBody"></div>
-</dialog>
+
 <dialog id="doctoralCouncilComposition" aria-labelledby="doctoralCouncilCompositionTitle">
  <div class="dialog-head"><h2 id="doctoralCouncilCompositionTitle">Склад спеціалізованої вченої ради</h2><button type="button" class="primary" data-close="doctoralCouncilComposition">Назад до картки ради</button></div>
  <div id="doctoralCouncilCompositionBody"></div>
 </dialog>
-<dialog id="doctoralStudentDetails" aria-labelledby="doctoralStudentDetailsTitle">
- <div class="dialog-head"><h2 id="doctoralStudentDetailsTitle"></h2><div class="dialog-navigation"><button type="button" class="primary" data-close="doctoralStudentDetails">Назад</button><button type="button" data-card-home>На головну</button></div></div>
- <div id="doctoralStudentDetailsBody"></div>
-</dialog>
+
 <dialog id="accreditationProjectGroup" aria-labelledby="accreditationProjectGroupTitle">
  <div class="dialog-head"><h2 id="accreditationProjectGroupTitle">Проєктна група</h2><button type="button" class="primary" data-close="accreditationProjectGroup">Назад до картки ОНП</button></div>
  <div id="accreditationProjectGroupBody"></div>
 </dialog>
-<dialog id="accreditationProgram" aria-labelledby="accreditationProgramTitle">
- <div class="dialog-head"><h2 id="accreditationProgramTitle"></h2><div class="dialog-navigation"><button type="button" class="primary" data-close="accreditationProgram">Назад</button><button type="button" data-card-home>На головну</button></div></div>
- <div id="accreditationProgramBody"></div>
-</dialog>
-<dialog id="dissertationExpertise" aria-labelledby="dissertationExpertiseTitle">
- <div class="dialog-head"><h2 id="dissertationExpertiseTitle"></h2><div class="dialog-navigation"><button type="button" class="primary" data-close="dissertationExpertise">Назад</button><button type="button" data-card-home>На головну</button></div></div>
- <div id="dissertationExpertiseBody"></div>
-</dialog>
+
+
 <dialog id="doctoralDefenseDetails" aria-labelledby="doctoralDefenseDetailsTitle">
  <div class="dialog-head"><h2 id="doctoralDefenseDetailsTitle"></h2><div class="dialog-navigation"><button type="button" class="primary" data-close="doctoralDefenseDetails">Назад</button><button type="button" data-card-home>На головну</button></div></div>
  <div id="doctoralDefenseDetailsBody"></div>
 </dialog>
-<dialog id="councilDetails" aria-labelledby="councilDetailsTitle"><div class="dialog-head"><h2 id="councilDetailsTitle"></h2><div class="dialog-navigation" role="group" aria-label="Навігація картки"><button type="button" class="primary" data-close="councilDetails">Назад</button><button type="button" data-card-home>На головну</button></div></div><div id="councilDetailsBody"></div></dialog>
-<dialog id="supervisorProfile" aria-labelledby="pilotName"><div class="dialog-head"><div class="pilot-heading"><span class="student-icon" aria-hidden="true"></span><div><h2 id="pilotName"></h2><div id="pilotCount" class="muted"></div></div></div><div class="dialog-navigation" role="group" aria-label="Навігація картки"><button type="button" class="primary" data-close="supervisorProfile">Назад</button><button type="button" data-card-home>На головну</button></div></div><div class="pilot-controls"><nav id="pilotTabs" aria-label="Розділи картки керівника"></nav></div><div id="pilotContent"></div></dialog>
-<dialog id="activeSupervisor" aria-labelledby="activeSupervisorTitle">
- <div class="dialog-head"><div class="pilot-heading"><span class="student-icon" aria-hidden="true"></span><h2 id="activeSupervisorTitle"></h2></div><div class="dialog-navigation"><button type="button" class="primary" data-close="activeSupervisor">Назад</button><button type="button" data-card-home>На головну</button></div></div>
- <div id="activeSupervisorBody"></div>
-</dialog>
+
+
+
 <dialog id="supervisorStudent" aria-labelledby="supervisorStudentTitle"><div class="dialog-head"><h2 id="supervisorStudentTitle"></h2><div class="dialog-navigation" role="group" aria-label="Навігація картки"><button type="button" class="primary" data-close="supervisorStudent">Назад</button><button type="button" data-card-home>На головну</button></div></div><dl id="supervisorStudentFacts" class="profile-fields"></dl><section id="shortStudentCouncils" class="council-profile" hidden></section><button id="supervisorOpenProfile" type="button">Відкрити повну картку</button></dialog>
 <dialog id="electivePicker" aria-labelledby="electivePickerTitle"><form id="electivePickerForm"><div class="dialog-head"><h2 id="electivePickerTitle">Вибіркова дисципліна</h2><button type="button" data-close="electivePicker" aria-label="Закрити">✕</button></div><label>Дисципліна<select id="electiveOption" required></select></label><p id="electivePickerError" class="error" role="alert"></p><button class="primary">Підтвердити вибір</button></form></dialog>
 <dialog id="scheduleDialog" aria-labelledby="scheduleEditTitle"><form id="scheduleForm"><div class="dialog-head"><h2 id="scheduleEditTitle"></h2><button type="button" data-close="scheduleDialog" aria-label="Закрити">✕</button></div><p>Внесіть дати із затвердженого графіка. Для кожного періоду можна залишити обидві дати порожніми.</p><div class="stack" id="scheduleFields"></div><p id="scheduleError" role="alert" class="error"></p><button class="primary">Зберегти графік</button></form></dialog><script>"use strict";
@@ -613,6 +624,7 @@ function refreshData(){
  const current=students.find(student=>student.id===previous?.id)??null;
  if(previous&&(!current||isArchived(previous)!==isArchived(current))){
   for(const dialog of document.querySelectorAll("dialog[open]"))dialog.close();
+  closeRecordPages();
  }
  selectStudent(current);
  if($("supervisorStudent").open){
@@ -885,6 +897,15 @@ function groupBySpecialty(matches){
  return specialties;
 }
 function openStudent(student,returnToCouncil=null){
+ if(recordPages.length){
+  const origin=recordPages.map(({view})=>view);
+  const scroll=window.scrollY;
+  closeRecordPages();
+  returnToCouncil??=()=>{
+   for(const view of origin)showRecordPage(view);
+   window.scrollTo(0,scroll);
+  };
+ }
  previewCouncilOrigin=returnToCouncil;
  if(rosterCourse==="aspirants")previewReturnScroll=window.scrollY;
  selectStudent(student);
@@ -1210,7 +1231,7 @@ function appendCouncilGroup(target,title,entries,showCandidate,studentDefenseMem
    const meta=el("div");meta.className="student-defense-meta";
    const open=button(council,()=>openCouncilDetails(defense,studentDefenseMembers.get(defense_id)??[]));
    open.className="student-defense-code";
-   open.setAttribute("aria-haspopup","dialog");
+
    const dateBlock=el("time",dateLabel(date));dateBlock.className="student-defense-date";
    if(date)dateBlock.dateTime=date;
    meta.append(open,dateBlock);item.append(meta);
@@ -1260,7 +1281,7 @@ function studentRows(records,label,showYear=false,openStudent=showSupervisorStud
    const statusLabel=label??student.status??"Статус не зазначено";
    const status=button(statusLabel,()=>openStudent(student));status.className="pilot-status";
    status.setAttribute("aria-label",statusLabel+" — відкрити картку: "+name);
-   status.setAttribute("aria-haspopup","dialog");
+
    details.append(el("strong",name));
    const year=courseNumber(student);
    if(showYear&&year>0)details.append(el("div",year+" рік навчання"));
@@ -1272,7 +1293,7 @@ function studentRows(records,label,showYear=false,openStudent=showSupervisorStud
 function openActiveSupervisor(name,members,allMembers){
  $("activeSupervisorTitle").textContent=displayPersonName(name);
  const profile=button("Картка НПП",()=>openSupervisorProfile(name,members,allMembers));
- profile.setAttribute("aria-haspopup","dialog");
+
  $("activeSupervisorBody").replaceChildren(el("h3","Аспіранти · "+members.length),studentRows(members,undefined,true),profile);
  showRefreshableCard($("activeSupervisor"),()=>{
   const group=supervisorGroups(councilNameKey).get(councilNameKey(name));
@@ -1503,10 +1524,7 @@ function renderSupervisorStudent(student){
 $("supervisorOpenProfile").onclick=()=>{
  const student=students.find(item=>item.id===supervisorStudentId);
  $("supervisorStudent").close();
- $("supervisorProfile").close();
- $("activeSupervisor").close();
- if(!student)return;
- selectStudent(student);render();$("name").focus();
+ if(student)openStudent(student);
 };
 function supervisorNames(card){
  return String(card.supervisor??"").split(/[;\n]+/).map(name=>name.replace(/\s+/g," ").trim()).filter(Boolean);
@@ -1537,7 +1555,7 @@ function renderSupervisors(list,query,archive){
    if(archive)openSupervisorProfile(name,members,allMembers);
    else openActiveSupervisor(name,members,allMembers);
   },!archive);
-  card.setAttribute("aria-haspopup","dialog");
+
   cards.append(card);
  }
  list.append(cards.childElementCount?cards:el("p","Наукових керівників за цими умовами не знайдено"));
@@ -1589,7 +1607,7 @@ function renderAcademicStaff(workspace,archive){
     ||Boolean(currentRegistry&&allMembers.some(student=>councilsForStudent(currentRegistry,student).length));
    if(active===archive)continue;
    const card=personCard(name,"",()=>openSupervisorProfile(name,members,allMembers),true);
-   card.setAttribute("aria-haspopup","dialog");
+
    cards.append(card);
   }
   empty.hidden=Boolean(cards.childElementCount);
@@ -1689,7 +1707,7 @@ function councilCard(defense,members,student){
  const card=el("article");card.className="workspace-card council-card";
  const title=el("h3"), details=button(defense.council,()=>openCouncilDetails(defense,members));
  details.className="council-open council-highlight";
- details.setAttribute("aria-haspopup","dialog");
+
  title.append(details);
  const candidateName=displayPersonName(defense.candidate_display||defense.candidate);
  const candidate=el("p");candidate.className="candidate-name";
@@ -1742,8 +1760,7 @@ function openCouncilDetails(defense,members){
   const student=councilStudent(defense,studentsByCouncilName());
   if(student){
    const open=button("Відкрити картку аспіранта",()=>{
-    $("councilDetails").close();
-    openStudent(student,()=>openCouncilDetails(defense,members));
+    openStudent(student);
    });
    card.append(open);
   }
@@ -1751,7 +1768,7 @@ function openCouncilDetails(defense,members){
  showRefreshableCard($("councilDetails"),async()=>{
   const year=Number(defense.date?.slice(0,4));
   const registry=year?await loadCouncilRegistry(year,true):null;
-  if(!$("councilDetails").open)return;
+  if(!viewIsOpen($("councilDetails")))return;
   const current=registry?.defenses.find(item=>item.defense_id===defense.defense_id||item.source_url===defense.source_url);
   if(current)openCouncilDetails(current,registry.membersByDefense.get(current.defense_id)??[]);
  });
@@ -2499,7 +2516,8 @@ function openDoctoralCouncilDefenses(number){
     c===number&&date.startsWith(year+"-")&&councilNameKey(candidate)===councilNameKey(name)&&/^(?:доктор|кандидат) /i.test(degree));
    if(year==="2026"||announcement){
     const details=button("Захист дисертації",()=>openRatingDoctoralDefense(number,year,name));
-    details.setAttribute("aria-haspopup","dialog");
+
+details.setAttribute("aria-haspopup","dialog");
     details.setAttribute("aria-label","Захист дисертації · "+displayPersonName(name));
     card.classList.add("doctoral-defense-card");
     card.append(details);
@@ -2534,7 +2552,7 @@ function openDoctoralCouncilDetails(record){
  composition.className="primary";
  composition.setAttribute("aria-haspopup","dialog");
  const defenses=button("Захист дисертацій",()=>openDoctoralCouncilDefenses(number));
- defenses.setAttribute("aria-haspopup","dialog");
+
  const actions=el("div");actions.className="doctoral-council-actions";
  actions.append(composition,defenses);
  body.append(el("h3","Керівництво ради"),leadership,actions);
@@ -2557,7 +2575,7 @@ function renderDoctoralMembership(panel,name,year){
   const member=doctoralCouncilMembers[number].find(([person])=>councilNameKey(person)===key);
   if(!member)continue;
   const code=button("Д 26.004."+number,()=>openDoctoralCouncilDetails(record));code.className="pilot-code";
-  code.setAttribute("aria-haspopup","dialog");
+
   const row=el("li");
   row.append(code,el("strong",councilLeadershipRoles[member[3]]??"Член ради"));
   list.append(row);
@@ -2609,7 +2627,7 @@ function renderDoctoralCouncils(workspace){
   const heading=el("h3");
   const open=button(code,()=>openDoctoralCouncilDetails(record));
   open.className="council-open council-highlight";
-  open.setAttribute("aria-haspopup","dialog");heading.append(open);
+  heading.append(open);
   const codes=el("div");codes.className="doctoral-specialty-codes";
   codes.append(...specialties.map(value=>el("div",value.split(" · ")[0])));
   card.append(heading,codes);
@@ -2864,7 +2882,7 @@ function openDissertationExpertise(defense,year,directory){
  update();
  showRefreshableCard(dialog,async()=>{
   const registry=await loadCouncilRegistry(year,true);
-  if(!dialog.open)return;
+  if(!viewIsOpen(dialog))return;
   const current=expertiseRecords(year,registry).find(item=>expertiseEntryKey(year,item)===entry
    ||(defense.referralId&&item.referralId===defense.referralId));
   openDissertationExpertise(current??defense,year,staffDirectory(registry?[registry]:[]));
@@ -2941,7 +2959,7 @@ function renderDissertationExpertise(workspace,archived=false){
      const name=defense.candidate_display||defense.candidate;
      if(!councilNameKey(name).includes(query))continue;
      const card=personCard(name,"",()=>openDissertationExpertise(defense,year,directory),true);
-     card.setAttribute("aria-haspopup","dialog");cards.append(card);
+     cards.append(card);
     }
     status.hidden=Boolean(cards.childElementCount);
     status.textContent="Карток за цим запитом не знайдено";
@@ -3159,7 +3177,7 @@ function renderRatingIndicators(workspace){
    for(const {defense,role} of once){
     const row=el("li"),description=el("div");
     const code=button(defense.council,()=>openCouncilDetails(defense,registry.membersByDefense.get(defense.defense_id)??[]));
-    code.className="pilot-code";code.setAttribute("aria-haspopup","dialog");
+    code.className="pilot-code";
     description.append(ratingActivityName(displayPersonName(defense.candidate_display||defense.candidate)),el("div",dateLabel(defense.date)+" · "+role));
     const value=el("strong","32 год");value.className="rating-hours";
     row.append(code,description,value);onceRows.push(row);
@@ -3498,7 +3516,7 @@ function renderAccreditation(workspace){
   const status=accreditationProgramStatus(program);
   const details=button(status,()=>openAccreditationProgram(program));
   details.className="accreditation-status";
-  details.setAttribute("aria-haspopup","dialog");
+
   details.setAttribute("aria-label",status+" · "+program.name);
   const heading=el("div");heading.className="accreditation-heading";
   const code=el("span",program.code);code.className="accreditation-code";
@@ -3552,7 +3570,7 @@ function openDoctoralStudent(card){
    try{
     const current=readRecord(doctoralRosterKey)??[];
     await writeRecord(doctoralRosterKey,current.map(row=>row.id===card.id?{...row,year:select.value?Number(select.value):null,consultant:fixApostrophe(consultant.value).trim().replace(/\s+/g," ")}:row));
-    dialog.close();
+    closeView(dialog);
    }catch(error){status.textContent=syncError(error);save.disabled=false;}
   });
   body.append(label,consultantLabel,save,status);
@@ -3585,7 +3603,7 @@ function renderDoctoralStudents(workspace,section){
    for(const student of students){
     const subtitle=archive?student.status:student.status==="Продовжено академвідпустку"?"Академвідпустка":student.form;
     const card=personCard(student.name,subtitle,()=>openDoctoralStudent(student),true);
-    card.setAttribute("aria-haspopup","dialog");
+
     cards.append(card);
    }
    block.append(cards);
@@ -4065,7 +4083,35 @@ $("approvalForm").onsubmit=async event=>{
   render();
  } catch(error){$("approvalError").textContent=syncError(error);}
 };
-for(const button of document.querySelectorAll("[data-close]"))button.onclick=()=>$(button.dataset.close).close();
+const recordPages=[];
+const isRecordPage=view=>view.classList.contains("record-page");
+const viewIsOpen=view=>isRecordPage(view)?recordPages.some(entry=>entry.view===view):view.open;
+function showRecordPage(view){
+ if(recordPages.at(-1)?.view===view)return;
+ const parent=recordPages.at(-1)?.view??$("workspacePage");
+ recordPages.push({view,scroll:window.scrollY,focus:document.activeElement});
+ parent.hidden=true;
+ view.hidden=false;
+ window.scrollTo(0,0);
+ const title=$(view.getAttribute("aria-labelledby"));
+ title.tabIndex=-1;title.focus({preventScroll:true});
+}
+function closeView(view){
+ if(!isRecordPage(view)){view.close();return;}
+ const index=recordPages.findIndex(entry=>entry.view===view);
+ if(index<0)return;
+ const removed=recordPages.splice(index);
+ for(const entry of removed)entry.view.hidden=true;
+ const parent=recordPages.at(-1)?.view??$("workspacePage");
+ parent.hidden=false;
+ const {focus,scroll}=removed[0];
+ if(focus?.isConnected)focus.focus({preventScroll:true});
+ window.scrollTo(0,scroll);
+}
+function closeRecordPages(){
+ if(recordPages.length)closeView(recordPages[0].view);
+}
+for(const control of document.querySelectorAll("[data-close]"))control.onclick=()=>closeView($(control.dataset.close));
 function returnHome(){
  for(const dialog of [...document.querySelectorAll("dialog[open]")].reverse())dialog.close();
  openRosterSection("home");
@@ -4118,18 +4164,28 @@ function showRefreshableCard(dialog,renderCard){
   const section=sectionName();
   items.push([section,()=>{
     for(const openDialog of [...document.querySelectorAll("dialog[open]")].reverse())openDialog.close();
-    previewCouncilOrigin=null;selectStudent(null);render();$("name").focus();
+    closeRecordPages();previewCouncilOrigin=null;selectStudent(null);render();$("name").focus();
   }]);
+  for(const {view} of recordPages){
+   if(view===dialog)break;
+   const parentTitle=$(view.getAttribute("aria-labelledby")).textContent.trim();
+   items.push([parentTitle,()=>{
+    for(const modal of [...document.querySelectorAll("dialog[open]")].reverse())modal.close();
+    const child=recordPages[recordPages.findIndex(entry=>entry.view===view)+1];
+    if(child)closeView(child.view);
+   }]);
+  }
   const title=document.getElementById(dialog.getAttribute("aria-labelledby"))?.textContent.trim();
   if(title)items.push([title]);
   renderBreadcrumbs(crumbs,items);
  }
  control.onclick=()=>refreshOpenView(control,status,()=>{
-  if(dialog.open)return renderCard();
+  if(viewIsOpen(dialog))return renderCard();
  });
- if(!dialog.open){
+ if(!viewIsOpen(dialog)){
   status.hidden=true;
-  dialog.showModal();
+  if(isRecordPage(dialog))showRecordPage(dialog);
+  else dialog.showModal();
  }
 }
 $("refreshWorkspace").onclick=()=>refreshOpenView($("refreshWorkspace"),$("workspaceRefreshStatus"));
@@ -4153,6 +4209,7 @@ mobileMenuToggle.onclick=()=>{
  mobileMenuToggle.setAttribute("aria-expanded",String(!expanded));
 };
 function openRosterSection(section){
+ closeRecordPages();
  mobileMenuToggle.setAttribute("aria-expanded","false");
  councilReturnFocus=null;
  previewCouncilOrigin=null;
