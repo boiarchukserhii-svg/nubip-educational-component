@@ -402,7 +402,7 @@ button.pilot-status:hover{background:#dcecff;color:#15447f}
 .report-group button{display:flex;justify-content:space-between;align-items:center;gap:12px;text-align:start}
 .report-controls{width:100%;grid-template-columns:repeat(3,minmax(0,1fr));align-items:stretch}
 .report-controls button{min-width:0;min-height:44px;padding-inline:6px;white-space:normal}
-.report-total{background:#f2eafa;border:1px solid #d9c5eb;color:#59367c}
+.report-total{display:grid;place-items:center;text-align:center;min-height:44px;padding:9px 6px;border-radius:8px;font-weight:650;background:#f2eafa;border:1px solid #d9c5eb;color:#59367c}
 </style></head><body>
 <section id="cloudPanel" aria-label="Збереження даних" class="toolbar">
  <button id="cloudLogin" type="button" disabled>Увійти через Google</button>
@@ -3747,7 +3747,8 @@ function renderReporting(workspace){
    workspace.querySelector('.roster-category [aria-pressed="true"]').focus();
   },reportArchive===archived));
  }
- const total=button("Усього карток · "+scope.length,()=>openReportRoster());
+ const total=el("span","Усього карток · "+scope.length);
+ total.setAttribute("role","status");
  total.className="report-total";
  const years=new Map(),statuses=new Map();
  for(const student of scope){
