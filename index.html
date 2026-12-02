@@ -399,6 +399,9 @@ button.pilot-status:hover{background:#dcecff;color:#15447f}
 .record-page .dialog-head h2{white-space:normal}
 .report-groups{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr));gap:12px;margin-top:10px}
 .report-group{display:grid;align-content:start;gap:6px;margin:0;min-width:0}
+.report-specialties{grid-column:1/-1}
+.aspirants-preview-filters:has(#reportStudyFormField:not([hidden])){grid-template-columns:repeat(2,minmax(0,1fr))}
+#reportStudyFormField{grid-column:auto}
 .report-group button{display:flex;justify-content:space-between;align-items:center;gap:12px;text-align:start}
 .report-controls{display:flex;flex-wrap:wrap;align-items:center}
 .report-category-buttons{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;max-width:100%}
@@ -439,6 +442,7 @@ button.pilot-status:hover{background:#dcecff;color:#15447f}
   <label>Рік навчання<select id="previewYear"></select></label>
   <label>Статус<select id="previewStatus"></select></label>
   <label>Спеціальність<select id="previewSpecialty"></select></label>
+  <label id="reportStudyFormField" hidden>Форма навчання<select id="reportStudyForm"></select></label>
  </div>
  <p id="previewAspirantsCount" role="status"></p><div id="reportRosterActions" class="toolbar" hidden></div>
 </div><div id="studentDirectory"></div><div id="sectionViews" class="toolbar section-views" role="group" aria-label="Перегляд розділу" hidden></div><div id="departmentWorkspace" hidden></div><div id="studentProfile" hidden><dl id="profile" class="profile-fields"></dl><section id="studentCouncils" class="council-profile" hidden></section><div class="diploma-block" id="profileDiploma" hidden><h3>Диплом доктора філософії</h3><dl id="profileDiplomaDetails" class="profile-fields"></dl></div><details id="studyHistory"><summary>Історія навчання</summary><ol id="studyHistoryList"></ol></details><div id="years" class="toolbar" role="group" aria-label="Рік навчання"></div><div id="yearContent" hidden><div class="toolbar" aria-label="Навчальний план"><button id="chooseElective" type="button" aria-haspopup="dialog">Обрати вибіркову дисципліну</button><button id="addCourse" class="primary" type="button">Додати дисципліну</button></div><div class="academic-schedule" aria-labelledby="scheduleTitle"><h3 id="scheduleTitle">Графік освітнього процесу</h3><label>Форма навчання<select id="studyMode"><option value="fullTime">Денна</option><option value="partTime">Заочна</option></select></label><ul id="scheduleDates"></ul><button id="editSchedule" type="button" hidden>Внести графік півріччя</button><p><a href="https://nubip.edu.ua/hrafik-osvitnoho-protsesu-6" target="_blank" rel="noopener">Офіційний графік НУБіП на 2026–2027 н. р.</a></p></div><h3>Дисципліни</h3><div id="courses"></div></div><p id="notice" role="status"></p></div></section>
@@ -867,12 +871,15 @@ function renderStudents(){
   previewYear=fillPreviewFilter("previewYear","Усі роки навчання",courseOptions,previewYear);
   previewStatus=fillPreviewFilter("previewStatus","Усі статуси",options(scope.map(rosterReportStatus)),previewStatus);
   previewSpecialty=fillPreviewFilter("previewSpecialty","Усі спеціальності",options(scope.map(specialty)),previewSpecialty);
+  $("reportStudyFormField").hidden=!reportRoster;
+  if(reportRoster)reportStudyForm=fillPreviewFilter("reportStudyForm","Усі форми навчання",options(scope.map(reportForm)),reportStudyForm);
  }
  if(unified&&selected)return;
  const matches=scope.filter(student=>(!unified||(
     (!previewYear||String(courseNumber(student))===previewYear)
     &&(!previewStatus||rosterReportStatus(student)===previewStatus)
-    &&(!previewSpecialty||specialty(student)===previewSpecialty)))
+    &&(!previewSpecialty||specialty(student)===previewSpecialty)
+    &&(!reportRoster||!reportStudyForm||reportForm(student)===reportStudyForm)))
   && searchableName(student.name).includes(query)
   && (!rosterFilters.specialty||specialty(student)===rosterFilters.specialty)
   && (!rosterFilters.program||student.program===rosterFilters.program));
@@ -3719,11 +3726,12 @@ function renderSectionViews(){
  );
  controls.classList.toggle("roster-category",root==="doctoralStudents");
 }
-let reportArchive=false,reportRoster=false;
+let reportArchive=false,reportRoster=false,reportStudyForm="";
+const reportForm=student=>String(student.mode??"").trim()||"Форму не вказано";
 function exportReportRoster(matches){
  const list=[...matches].sort((a,b)=>rosterCollator.compare(a.name,b.name));
  const rows=[["ПІБ","Курс","Спеціальність","Форма навчання","Статус"],
-  ...list.map(student=>[displayPersonName(student.name),courseLabel(courseNumber(student)),specialty(student),student.mode??"",rosterReportStatus(student)])];
+  ...list.map(student=>[displayPersonName(student.name),courseLabel(courseNumber(student)),specialty(student),reportForm(student),rosterReportStatus(student)])];
  const filters=[["Категорія",previewArchive?"Архів":"У контингенті"],["Карток",list.length]];
  const link=el("a");
  link.href=URL.createObjectURL(councilWorkbook(rows,filters,"Список аспірантів",[42,22,42,24,30]));
@@ -3731,9 +3739,9 @@ function exportReportRoster(matches){
  link.click();
  setTimeout(()=>URL.revokeObjectURL(link.href),60000);
 }
-function openReportRoster(year="",status=""){
+function openReportRoster({year="",status="",specialty="",form=""}={}){
  previewArchive=reportArchive;
- previewYear=year;previewStatus=status;previewSpecialty="";
+ previewYear=year;previewStatus=status;previewSpecialty=specialty;reportStudyForm=form;
  $("search").value="";
  openRosterSection("aspirants",true);
 }
@@ -3752,22 +3760,26 @@ function renderReporting(workspace){
  const total=el("span","Усього карток · "+scope.length);
  total.setAttribute("role","status");
  total.className="report-total";
- const years=new Map(),statuses=new Map();
- for(const student of scope){
-  const year=courseNumber(student),status=rosterReportStatus(student);
-  years.set(year,(years.get(year)??0)+1);
-  statuses.set(status,(statuses.get(status)??0)+1);
- }
+
  const grid=el("div");grid.className="report-groups";
- for(const [title,groups,label,select] of [
-  ["За роком навчання",[...years].sort(([a],[b])=>a-b),courseLabel,year=>openReportRoster(String(year))],
-  ["За статусом",[...statuses].sort(([a],[b])=>rosterCollator.compare(a,b)),status=>status,status=>openReportRoster("",status)]
+ for(const [title,field,keyOf,label] of [
+  ["За роком навчання","year",courseNumber,courseLabel],
+  ["За статусом","status",rosterReportStatus],
+  ["За формою навчання","form",reportForm],
+  ["За спеціальністю","specialty",specialty]
  ]){
+  const counts=new Map();
+  for(const student of scope){
+   const key=keyOf(student);
+   counts.set(key,(counts.get(key)??0)+1);
+  }
+  const groups=[...counts].sort(([a],[b])=>field==="year"?a-b:rosterCollator.compare(a,b));
   const block=el("div");block.className="workspace-card report-group";
+  if(field==="specialty")block.classList.add("report-specialties");
   block.append(el("h3",title));
   for(const [key,count] of groups){
-   const metric=button("",()=>select(key));
-   metric.append(el("span",label(key)),el("strong",String(count)));
+   const metric=button("",()=>openReportRoster({[field]:String(key)}));
+   metric.append(el("span",label?label(key):String(key)),el("strong",String(count)));
    block.append(metric);
   }
   grid.append(block);
@@ -3877,7 +3889,7 @@ function renderPreviewBreadcrumbs(ratingName=""){
  }else{
   const section=sectionName();
   if(rosterCourse==="aspirants"&&previewArchive)items.push([section,()=>{
-   previewArchive=false;previewYear=previewStatus=previewSpecialty="";render();$("name").focus();
+   previewArchive=false;previewYear=previewStatus=previewSpecialty=reportStudyForm="";render();$("name").focus();
   }],["Архів"]);
   else if(sectionRoot(rosterCourse)!==rosterCourse){
    const root=sectionRoot(rosterCourse);
@@ -4279,13 +4291,14 @@ if(previewAspirants)$("previewAspirantsNav").setAttribute("aria-pressed","true")
 for(const [id,archived] of [["previewActive",false],["previewArchive",true]]){
  $(id).onclick=()=>{
   if(previewArchive===archived)return;
-  previewArchive=archived;previewYear=previewStatus=previewSpecialty="";
+  previewArchive=archived;previewYear=previewStatus=previewSpecialty=reportStudyForm="";
   render();
  };
 }
 $("previewYear").onchange=event=>{previewYear=event.target.value;render();};
 $("previewStatus").onchange=event=>{previewStatus=event.target.value;render();};
 $("previewSpecialty").onchange=event=>{previewSpecialty=event.target.value;render();};
+$("reportStudyForm").onchange=event=>{reportStudyForm=event.target.value;render();};
 refreshRosterFilters();
 selectStudent(selected);
 render();
