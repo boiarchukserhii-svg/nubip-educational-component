@@ -440,6 +440,7 @@ button.pilot-status:hover{background:#dcecff;color:#15447f}
 @media(max-width:600px){.deadline-list button{flex-wrap:wrap;gap:2px}}
 .upcoming-deadlines h4{margin:0 0 6px}
 .upcoming-deadlines time{white-space:nowrap;flex:none}
+.app-update{display:flex;flex-wrap:wrap;align-items:center;gap:8px;width:calc(100% - 48px);max-width:1320px;margin:8px auto;padding:8px 12px;border-radius:8px;background:#edf3fb}
 </style></head><body>
 <section id="cloudPanel" aria-label="Збереження даних" class="toolbar">
  <button id="cloudLogin" type="button" disabled>Увійти через Google</button>
@@ -447,6 +448,7 @@ button.pilot-status:hover{background:#dcecff;color:#15447f}
  <button id="installEducation" type="button" hidden>Встановити застосунок</button>
  <span id="cloudStatus" role="status">Підключення синхронізації…</span>
 </section>
+<div id="educationUpdate" class="app-update" hidden><span role="status">Доступна нова версія</span><button type="button" id="updateEducation">Оновити</button></div>
 <header><p>НУБіП України</p><h1>Підготовка та атестація наукових кадрів</h1><form id="previewGlobalSearch" role="search"><label for="previewGlobalQuery">Пошук у застосунку</label><div><input id="previewGlobalQuery" type="search" placeholder="ПІБ, керівник, тема або шифр ради" required><button type="submit">Пошук</button></div></form></header>
 <main><div class="layout"><div class="app-sidebar-column"><aside class="app-sidebar"><button id="mobileMenuToggle" type="button" aria-expanded="false" aria-controls="appNavigation">Розділи застосунку</button><nav id="appNavigation" class="course-nav" aria-label="Розділи застосунку"><button type="button" data-roster-course="home" aria-pressed="true">Головна</button><button type="button" id="previewAspirantsNav" data-roster-course="aspirants" aria-pressed="false">Аспіранти</button>
 
@@ -4844,7 +4846,7 @@ window.addEventListener("online",()=>{
  cloudStatus(cloudUser?"Відновлення синхронізації…":cloudMessage);
  refreshExternalView();
 });
-import("./education-sync.js?v=refresh").then(module=>{
+import("./education-sync.js?v=2026-12-03.1").then(module=>{
  cloud=module;
  cloud.observe(user=>{
   cloudStop?.();
@@ -4877,4 +4879,4 @@ import("./education-sync.js?v=refresh").then(module=>{
 
  });
 }).catch(error=>cloudStatus("Синхронізація недоступна. Дані зберігаються в цьому браузері."));
-</script><script src="./education-install.js" defer></script></body></html>
+</script><script src="./education-install.js?v=2026-12-03.1" defer></script></body></html>

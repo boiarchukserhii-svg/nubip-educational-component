@@ -2,16 +2,19 @@
 
 const home = new URL("./", self.location.href);
 const prefix = "nubip-educational-component-app-";
-const cacheName = prefix + "v2";
-const assetUrls = ["education-install.js", "education-sync.js", "manifest.webmanifest",
+const cacheName = prefix + "2026-12-03.1";
+const assetUrls = ["education-install.js?v=2026-12-03.1", "education-sync.js?v=2026-12-03.1", "manifest.webmanifest",
   "education-192.png", "education-512.png"].map(path => new URL(path, home).href);
 
 self.addEventListener("install", event => {
   event.waitUntil((async () => {
     const cache = await caches.open(cacheName);
     await cache.addAll([home.href, ...assetUrls].map(url => new Request(url, {cache: "reload"})));
-    await self.skipWaiting();
   })());
+});
+
+self.addEventListener("message", event => {
+  if (event.data === "activate-update") event.waitUntil(self.skipWaiting());
 });
 
 self.addEventListener("activate", event => {
@@ -44,6 +47,6 @@ self.addEventListener("fetch", event => {
       && [home.pathname, new URL("index.html", home).pathname].includes(url.pathname)) {
     event.respondWith(networkFirst(request, home.href));
   } else if (assetUrls.includes(url.href)) {
-    event.respondWith(networkFirst(request, url.href));
+    event.respondWith(caches.match(url.href, {cacheName}).then(cached => cached ?? networkFirst(request, url.href)));
   }
 });
