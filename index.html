@@ -400,9 +400,9 @@ button.pilot-status:hover{background:#dcecff;color:#15447f}
 .report-groups{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr));gap:12px;margin-top:10px}
 .report-group{display:grid;align-content:start;gap:6px;margin:0;min-width:0}
 .report-group button{display:flex;justify-content:space-between;align-items:center;gap:12px;text-align:start}
-.report-controls{width:100%;grid-template-columns:repeat(3,minmax(0,1fr));align-items:stretch}
-.report-controls button{min-width:0;min-height:44px;padding-inline:6px;white-space:normal}
-.report-total{display:grid;place-items:center;text-align:center;min-height:44px;padding:9px 6px;border-radius:8px;font-weight:650;background:#f2eafa;border:1px solid #d9c5eb;color:#59367c}
+.report-controls{display:flex;flex-wrap:wrap;align-items:center}
+.report-controls button{flex:none}
+.report-total{display:grid;place-items:center;text-align:center;padding:8px 12px;border-radius:8px;font-weight:650;background:#f2eafa;border:1px solid #d9c5eb;color:#59367c}
 </style></head><body>
 <section id="cloudPanel" aria-label="Збереження даних" class="toolbar">
  <button id="cloudLogin" type="button" disabled>Увійти через Google</button>
