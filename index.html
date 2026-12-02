@@ -698,7 +698,6 @@ const workspaceNames={
  councils:"Разові спеціалізовані вчені ради",
  supervisorsArchive:"Архів наукових керівників",
  expertiseArchive:"Архів експертиз",
- doctoralCouncilsArchive:"Архів докторських рад",
  councilsArchive:"Архів разових рад"
 };
 const councilDirectory="https://boiarchukserhii-svg.github.io/nubip-council-members/";
@@ -1685,30 +1684,6 @@ function fillProgramPlan(details,student){
  details.append(el("h3","Вибіркові дисципліни"),electives);
  if(!electives.childElementCount)electives.append(el("li","Дисциплін ще не додано"));
 }
-function renderCouncilArchive(list){
- const url=new URL("periods.json",councilDirectory);
- const message=el("p","Завантаження архіву…");
- message.setAttribute("role","status");
- list.replaceChildren(message);
- fetch(url).then(response=>{
-  if(!response.ok)throw Error("Council archive request failed");
-  return response.json();
- }).then(({current,years})=>{
-  const calendarYear=Number(kyivCalendar.format(new Date()).slice(0,4));
-  const archived=Object.keys(years).map(Number).filter(year=>Number.isInteger(year)&&year<current&&year<calendarYear).sort((a,b)=>b-a);
-  if(!archived.length){message.textContent="Архівних років поки немає";return;}
-  const entries=el("ul");
-  for(const year of archived){
-   const item=el("li"), link=el("a",String(year)), destination=new URL(councilDirectory);
-   destination.searchParams.set("year",String(year));
-   link.href=destination.href;
-   item.append(link);entries.append(item);
-  }
-  list.replaceChildren(entries);
- }).catch(()=>{
-  message.textContent="Не вдалося завантажити перелік архівних років";
- });
-}
 let councilReturnFocus=null;
 function councilCard(defense,members,student){
  const card=el("article");card.className="workspace-card council-card";
@@ -1789,9 +1764,18 @@ function councilMembership(members){
  }
  return facts;
 }
-let selectedCouncilYear;
-function renderCurrentCouncils(workspace){
- const yearsBar=el("div");yearsBar.className="council-year-buttons";
+let selectedCouncilYear,selectedCouncilArchiveYear;
+function yearFilter(parent,title,years,selectedYear,onChange){
+ const label=el("label",title),select=el("select");
+ for(const year of years){
+  const option=el("option",String(year));option.value=String(year);select.append(option);
+ }
+ select.value=String(selectedYear);
+ select.onchange=()=>onChange(Number(select.value));
+ label.append(select);parent.replaceChildren(label);
+}
+function renderCurrentCouncils(workspace,archived=false){
+ const yearsBar=el("div");yearsBar.className="section-views";
  const label=el("label","Пошук за ПІБ, номером ради або спеціальністю");
  const search=el("input");search.type="search";search.value=workspaceQuery;label.append(search);
  const list=el("div");list.className="council-profile";
@@ -1799,20 +1783,21 @@ function renderCurrentCouncils(workspace){
  workspace.append(yearsBar,label,list);
  const calendarYear=Number(kyivCalendar.format(new Date()).slice(0,4));
  const announcements=readCouncilData(defenseAnnouncementsUrl).catch(()=>null);
- announcements.then(feed=>{
+ Promise.all([announcements,readCouncilData(new URL("periods.json",councilDirectory)).catch(()=>null)]).then(([feed,periods])=>{
   if(!list.isConnected)return;
-  const years=new Set([calendarYear]);
+  const years=new Set([calendarYear,...Object.keys(periods?.years??{}).map(Number).filter(Number.isInteger)]);
   for(const item of (Array.isArray(feed?.items)?feed.items:[])){
    if(!councilAnnouncementKey(item.council)||!councilAnnouncementUrl(item.url)||!/^\d{4}-\d{2}-\d{2}$/.test(item.date))continue;
    const year=Number(item.date.slice(0,4));
-   if(year>=calendarYear)years.add(year);
+   years.add(year);
   }
-  const orderedYears=[...years].sort((a,b)=>b-a);
+  const orderedYears=[...years].filter(year=>archived?year<calendarYear:year>=calendarYear).sort((a,b)=>b-a);
+  if(!orderedYears.length){label.hidden=true;list.replaceChildren(el("p",periods?"Архівних років поки немає":"Не вдалося завантажити перелік архівних років"));return;}
   let request=0;
   function showYear(year){
-   selectedCouncilYear=year;
+   if(archived)selectedCouncilArchiveYear=year;
+   else selectedCouncilYear=year;
    const currentRequest=++request;
-   for(const control of yearsBar.children)control.setAttribute("aria-pressed",String(control.dataset.year===String(year)));
    list.replaceChildren(el("p","Завантаження реєстру…"));
    search.oninput=()=>{workspaceQuery=search.value;};
    loadCouncilRegistry(year,true,announcements).then(index=>{
@@ -1842,12 +1827,10 @@ function renderCurrentCouncils(workspace){
     if(request===currentRequest)list.replaceChildren(el("p","Не вдалося завантажити реєстр разових рад"));
    });
   }
-  for(const year of orderedYears){
-   const control=button(String(year),()=>showYear(year));
-   control.dataset.year=String(year);
-   yearsBar.append(control);
-  }
-  showYear(years.has(selectedCouncilYear)?selectedCouncilYear:orderedYears[0]);
+  const previousYear=archived?selectedCouncilArchiveYear:selectedCouncilYear;
+  const year=orderedYears.includes(previousYear)?previousYear:orderedYears[0];
+  yearFilter(yearsBar,"Рік захисту",orderedYears,year,showYear);
+  showYear(year);
  });
 }
 function homeIcon(section){
@@ -2924,7 +2907,7 @@ function expertiseRecords(year,registry,assignments=readRecord(dissertationExper
 
 function renderDissertationExpertise(workspace,archived=false){
  const currentYear=currentExpertiseYear();
- const yearsBar=el("div");yearsBar.className="council-year-buttons";
+ const yearsBar=el("div");yearsBar.className="section-views";
  const status=el("p","Завантаження реєстру…");status.setAttribute("role","status");
  const label=el("label","Пошук здобувача за ПІБ"),search=el("input");
  search.type="search";search.value=workspaceQuery;label.append(search);label.hidden=true;
@@ -2945,7 +2928,6 @@ function renderDissertationExpertise(workspace,archived=false){
   if(archived)selectedExpertiseArchiveYear=year;
   else selectedExpertiseYear=year;
   const currentRequest=++request;
-  for(const control of yearsBar.children)control.setAttribute("aria-pressed",String(control.dataset.year===String(year)));
   cards.replaceChildren();status.hidden=false;status.textContent="Завантаження реєстру…";
   search.oninput=()=>{workspaceQuery=search.value;};
   loadCouncilRegistry(year,true).then(registry=>{
@@ -2970,12 +2952,10 @@ function renderDissertationExpertise(workspace,archived=false){
    if(request===currentRequest)status.textContent="Не вдалося завантажити реєстр разових рад";
   });
  }
- for(const year of years){
-  const control=button(String(year),()=>showYear(year));
-  control.dataset.year=String(year);yearsBar.append(control);
- }
  const selectedYear=archived?selectedExpertiseArchiveYear:selectedExpertiseYear;
- showYear(years.includes(selectedYear)?selectedYear:archived?years[0]:currentYear);
+ const year=years.includes(selectedYear)?selectedYear:years[0];
+ yearFilter(yearsBar,"Рік експертизи",years,year,showYear);
+ showYear(year);
 }
 
 function doctoralConsultingYears(card,today){
@@ -3691,7 +3671,6 @@ const sectionArchives={
  doctoralStudents:"doctoralStudentsArchive",
  academicStaff:"academicStaffArchive",
  supervisors:"supervisorsArchive",
- doctoralCouncils:"doctoralCouncilsArchive",
  councils:"councilsArchive",
  expertise:"expertiseArchive"
 };
@@ -3707,8 +3686,8 @@ function renderSectionViews(){
  if(controls.hidden)return;
  const archived=rosterCourse===archive;
  controls.replaceChildren(
-  button(root==="doctoralStudents"?"У контингенті":"Основний список",()=>{if(archived)openRosterSection(root);},!archived),
-  button("Архів",()=>openRosterSection(archive),archived)
+  button(root==="doctoralStudents"?"У контингенті":"Основний список",()=>{if(archived||rosterCourse!==root)openRosterSection(root);},!archived),
+  button("Архів",()=>{if(!archived)openRosterSection(archive);},archived)
  );
  if(root==="doctoralStudents"&&!archived){
   const label=el("label","Рік навчання"),select=el("select");
@@ -3725,7 +3704,7 @@ function renderWorkspace(){
  if(rosterCourse==="globalSearch"){renderPreviewGlobalSearch(workspace);return;}
  if(rosterCourse==="home"){renderHome(workspace);return;}
  if(rosterCourse==="accreditation"){renderAccreditation(workspace);return;}
- if(rosterCourse==="councilsArchive"){renderCouncilArchive(workspace);return;}
+ if(rosterCourse==="councilsArchive"){workspace.replaceChildren();renderCurrentCouncils(workspace,true);return;}
  if(rosterCourse==="doctoralCouncils"){renderDoctoralCouncils(workspace);return;}
  if(rosterCourse==="academicStaff"||rosterCourse==="academicStaffArchive"){
   renderAcademicStaff(workspace,rosterCourse==="academicStaffArchive");return;
@@ -3737,10 +3716,6 @@ function renderWorkspace(){
  }
  if(["doctoralStudents","doctoralYear1","doctoralYear2","doctoralStudentsArchive"].includes(rosterCourse)){
   renderDoctoralStudents(workspace,rosterCourse);return;
- }
- if(rosterCourse==="doctoralCouncilsArchive"){
-  workspace.replaceChildren(el("p","Реєстр архівних докторських рад ще не підключено"));
-  return;
  }
  if(rosterCourse==="expertiseArchive"){
   renderDissertationExpertise(workspace,true);
