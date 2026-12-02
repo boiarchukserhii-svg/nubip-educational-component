@@ -401,7 +401,7 @@ button.pilot-status:hover{background:#dcecff;color:#15447f}
 .report-group{display:grid;align-content:start;gap:6px;margin:0;min-width:0}
 .report-group button{display:flex;justify-content:space-between;align-items:center;gap:12px;text-align:start}
 .report-controls{display:flex;flex-wrap:wrap;align-items:center}
-.report-controls button{flex:none}
+.report-category-buttons{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;max-width:100%}
 .report-total{display:grid;place-items:center;text-align:center;padding:8px 12px;border-radius:8px;font-weight:650;background:#f2eafa;border:1px solid #d9c5eb;color:#59367c}
 </style></head><body>
 <section id="cloudPanel" aria-label="Збереження даних" class="toolbar">
@@ -3747,6 +3747,8 @@ function renderReporting(workspace){
    workspace.querySelector('.roster-category [aria-pressed="true"]').focus();
   },reportArchive===archived));
  }
+ const categoryButtons=el("div");categoryButtons.className="report-category-buttons";
+ categoryButtons.append(...category.children);category.append(categoryButtons);
  const total=el("span","Усього карток · "+scope.length);
  total.setAttribute("role","status");
  total.className="report-total";
