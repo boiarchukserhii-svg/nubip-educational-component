@@ -81,34 +81,17 @@ section,aside{min-width:0;background:white;border:1px solid #dce6f1;border-radiu
 .dialog-preview-breadcrumbs{flex:0 0 100%;order:-1}
 .workspace-heading{display:flex;justify-content:space-between;align-items:center;gap:10px}
 .workspace-heading h2{min-width:0}
-.workspace-navigation:has(#previewBreadcrumbs:not([hidden])){display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px 10px;align-items:center;margin-bottom:8px}
+.workspace-navigation:has(#previewBreadcrumbs:not([hidden])){display:grid;gap:6px;margin-bottom:8px}
 .workspace-navigation #previewBreadcrumbs{margin:0}
-.workspace-navigation .card-navigation{margin:0;grid-column:2;grid-row:1}
-.workspace-navigation .card-navigation:has(>#backToDirectory:not([hidden])){grid-column:1/-1;grid-row:2}
-.workspace-navigation .card-navigation:has(>#backToDirectory[hidden])>.workspace-refresh{position:static}
-.workspace-navigation .card-navigation:has(>#backToDirectory[hidden]):has(>.workspace-refresh:not([hidden])){width:auto;padding:0}
+.workspace-navigation .card-navigation{margin:0}
 section:has(#previewBreadcrumbs:not([hidden])) .workspace-heading h2{margin-block-start:0}
-.workspace-refresh{flex:none;width:44px;height:44px;padding:0;border-radius:50%;font-size:24px;line-height:1}
 
 .card-navigation:not(:has(>button:not([hidden]))){display:none}
 .dialog-navigation{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:6px}
-:is(.dialog-navigation,.card-navigation):not(:has(>.workspace-refresh:not([hidden]))):has(> button:not([hidden]) ~ button:not([hidden])){
+:is(.dialog-navigation,.card-navigation):has(> button:not([hidden]) ~ button:not([hidden])){
  display:inline-grid;grid-template-columns:repeat(2,minmax(0,1fr));width:fit-content;max-width:100%;min-width:0;align-items:stretch
 }
 :is(.dialog-navigation,.card-navigation)>button{min-width:0;min-height:44px;white-space:normal;overflow-wrap:anywhere;text-align:center}
-:is(.dialog-navigation,.card-navigation):has(>.workspace-refresh:not([hidden])){
- position:relative;display:grid;grid-template-columns:minmax(0,max-content);justify-content:start;
- align-items:center;gap:6px;width:100%;max-width:none;min-height:44px;
- padding-inline-end:54px;box-sizing:border-box
-}
-:is(.dialog-navigation,.card-navigation):has(>button:not(.workspace-refresh,[hidden]) ~ button:not(.workspace-refresh,[hidden])):has(>.workspace-refresh:not([hidden])){
- grid-template-columns:repeat(2,minmax(0,min(50%,12rem)))
-}
-:is(.dialog-navigation,.card-navigation)>.workspace-refresh{
- position:absolute;inset-inline-end:0;inset-block-start:50%;transform:translateY(-50%);margin:0
-}
-.dialog-head:has(>.dialog-navigation>.workspace-refresh){flex-wrap:wrap}
-.dialog-head>.dialog-navigation:has(>.workspace-refresh){flex:0 0 100%}
 
 .profile-fields{display:grid;grid-template-columns:max-content 1fr;gap:6px 12px;margin:12px 0 16px}
 .profile-fields dt{font-weight:650}
@@ -434,7 +417,7 @@ button.pilot-status:hover{background:#dcecff;color:#15447f}
 </nav></aside>
 <footer class="site-footer"><span>© Сергій БОЯРЧУК, 2026</span><button id="cloudLogout" type="button" hidden>Вийти</button></footer>
 </div>
-<section id="workspacePage" aria-labelledby="name"><div class="workspace-navigation"><nav id="previewBreadcrumbs" class="preview-breadcrumbs" aria-label="Навігаційний шлях" hidden></nav><div class="toolbar card-navigation" role="group" aria-label="Навігація картки"><button id="backToDirectory" class="primary" type="button" hidden>До карток аспірантів</button><button type="button" id="refreshWorkspace" class="workspace-refresh" aria-label="Оновити дані" title="Оновити дані" hidden><span aria-hidden="true">↻</span></button></div></div><div class="workspace-heading"><h2 id="name" tabindex="-1"></h2></div><p id="workspaceRefreshStatus" role="status" hidden></p><div id="directoryTools" class="directory-tools"><label>Пошук за ПІБ<input id="search" type="search"></label><button id="openRosterFilters" type="button" aria-haspopup="dialog">Фільтри</button></div><div id="previewAspirantsControls" hidden>
+<section id="workspacePage" aria-labelledby="name"><div class="workspace-navigation"><nav id="previewBreadcrumbs" class="preview-breadcrumbs" aria-label="Навігаційний шлях" hidden></nav><div class="toolbar card-navigation" role="group" aria-label="Навігація картки"><button id="backToDirectory" class="primary" type="button" hidden>До карток аспірантів</button></div></div><div class="workspace-heading"><h2 id="name" tabindex="-1"></h2></div><div id="directoryTools" class="directory-tools"><label>Пошук за ПІБ<input id="search" type="search"></label><button id="openRosterFilters" type="button" aria-haspopup="dialog">Фільтри</button></div><div id="previewAspirantsControls" hidden>
  <div class="toolbar" role="group" aria-label="Категорія аспірантів">
   <button type="button" id="previewActive" aria-pressed="true">У контингенті</button>
   <button type="button" id="previewArchive" aria-pressed="false">Архів</button>
@@ -1294,11 +1277,7 @@ function openActiveSupervisor(name,members,allMembers){
  const profile=button("Картка НПП",()=>openSupervisorProfile(name,members,allMembers));
 
  $("activeSupervisorBody").replaceChildren(el("h3","Аспіранти · "+members.length),studentRows(members,undefined,true),profile);
- showRefreshableCard($("activeSupervisor"),()=>{
-  const group=supervisorGroups(councilNameKey).get(councilNameKey(name));
-  const all=group?.students??[];
-  openActiveSupervisor(name,all.filter(student=>!isArchived(student)),all);
- });
+ showRecordView($("activeSupervisor"));
 }
 const doctoralConsultantAssignments=[
  ["01","2026-03-06","Біляк Юлія Вікторівна","Кваша Сергій Миколайович"],
@@ -1497,14 +1476,12 @@ function openSupervisorProfile(name,members,allMembers){
  }
  $("pilotTabs").replaceChildren(...tabs);
  content.replaceChildren();
- showRefreshableCard($("supervisorProfile"),()=>{
-  if(active!==null)renderPanel();
- });
+ showRecordView($("supervisorProfile"));
 }
 function showSupervisorStudent(student){
  supervisorStudentId=student.id;
  renderSupervisorStudent(student);
- showRefreshableCard($("supervisorStudent"),()=>renderSupervisorStudent(students.find(card=>card.id===student.id)??student));
+ showRecordView($("supervisorStudent"));
 }
 function renderSupervisorStudent(student){
  const card=registryStudents.get(student.id)??student;
@@ -1764,7 +1741,7 @@ function openCouncilDetails(defense,members){
    card.append(open);
   }
  }
- showRefreshableCard($("councilDetails"));
+ showRecordView($("councilDetails"));
 }
 function councilMembership(members){
  const facts=el("dl");
@@ -2485,7 +2462,7 @@ function openDoctoralCouncilComposition(number,status){
  }
  body.append(members);
  $("doctoralCouncilComposition").scrollTop=0;
- showRefreshableCard($("doctoralCouncilComposition"),()=>openDoctoralCouncilComposition(number,status));
+ showRecordView($("doctoralCouncilComposition"));
 }
 function openDoctoralCouncilDefenses(number){
  const dialog=$("doctoralCouncilDefenses");
@@ -2516,7 +2493,7 @@ details.setAttribute("aria-haspopup","dialog");
   }
   body.append(el("h3",year+" рік"),list);
  }
- showRefreshableCard(dialog,()=>openDoctoralCouncilDefenses(number));
+ showRecordView(dialog);
  dialog.scrollTop=0;
 }
 function doctoralCouncilStatus([,order,start,end],today){
@@ -2546,7 +2523,7 @@ function openDoctoralCouncilDetails(record){
  const actions=el("div");actions.className="doctoral-council-actions";
  actions.append(composition,defenses);
  body.append(el("h3","Керівництво ради"),leadership,actions);
- showRefreshableCard($("councilDetails"),()=>openDoctoralCouncilDetails(record));
+ showRecordView($("councilDetails"));
 }
 const doctoralExclusionsKey="nubip-doctoral-participation-exclusions-v1";
 function doctoralCouncilInYear([,order,start,end],year,today){
@@ -2650,7 +2627,7 @@ function openRatingDoctoralDefense(number,year,candidate){
  details.push(...doctoralConsultantFact(number,year,candidate));
  for(const [label,value] of details)if(value)fields.append(el("dt",label),el("dd",value));
  body.replaceChildren(el("h3",displayPersonName(candidate)),fields);
- showRefreshableCard($("doctoralDefenseDetails"),()=>openRatingDoctoralDefense(number,year,candidate));
+ showRecordView($("doctoralDefenseDetails"));
 }
 function ratingActivityName(name){
  const [surname,givenName,...patronymic]=name.trim().split(/\s+/);
@@ -2870,13 +2847,7 @@ function openDissertationExpertise(defense,year,directory){
   showReview(saved);
  }
  update();
- showRefreshableCard(dialog,async()=>{
-  const registry=await loadCouncilRegistry(year,true);
-  if(!viewIsOpen(dialog))return;
-  const current=expertiseRecords(year,registry).find(item=>expertiseEntryKey(year,item)===entry
-   ||(defense.referralId&&item.referralId===defense.referralId));
-  openDissertationExpertise(current??defense,year,staffDirectory(registry?[registry]:[]));
- });
+ showRecordView(dialog);
 }
 
 function expertiseRecords(year,registry,assignments=readRecord(dissertationExpertiseKey)??{}){
@@ -3458,7 +3429,7 @@ function renderAccreditationProgram(program){
 }
 function openAccreditationProgram(program){
  renderAccreditationProgram(program);
- showRefreshableCard($("accreditationProgram"),()=>renderAccreditationProgram(program));
+ showRecordView($("accreditationProgram"));
 }
 function openAccreditationProjectGroup(program){
  const dialog=$("accreditationProjectGroup");
@@ -3471,7 +3442,7 @@ function openAccreditationProjectGroup(program){
   body.replaceChildren(el("p","Склад проєктної групи ще не додано"));
  }
  dialog.scrollTop=0;
- showRefreshableCard(dialog,()=>openAccreditationProjectGroup(program));
+ showRecordView(dialog);
 }
 const accreditationTitleLines=new Map([
  ["Професійна освіта",["Професійна","освіта"]],
@@ -3565,7 +3536,7 @@ function openDoctoralStudent(card){
   });
   body.append(label,consultantLabel,save,status);
  }
- showRefreshableCard(dialog,()=>openDoctoralStudent(doctoralRoster().find(item=>item.id===card.id)??card));
+ showRecordView(dialog);
 }
 function renderDoctoralStudents(workspace,section){
  const roster=doctoralRoster();
@@ -3821,9 +3792,6 @@ function renderPreviewBreadcrumbs(ratingName=""){
  renderBreadcrumbs(nav,items);
 }
 function render(){
- const hideRefresh=["aspirants","councils"].includes(rosterCourse)||(rosterCourse==="home"&&!selected);
- $("refreshWorkspace").hidden=hideRefresh;
- if(hideRefresh)$("workspaceRefreshStatus").hidden=true;
  refreshPlanYears();
  const workspace=Object.hasOwn(workspaceNames,rosterCourse);
  if(!workspace)renderStudents();
@@ -4105,41 +4073,12 @@ function returnHome(){
  openRosterSection("home");
 }
 for(const button of document.querySelectorAll("[data-card-home]"))button.onclick=returnHome;
-async function refreshOpenView(control,status,renderCard){
- const user=cloudUser;
- control.disabled=true;
- status.hidden=false;
- status.textContent="Оновлення даних…";
- try{
-  const next=user?await cloud.reload(user):null;
-  if(cloudUser!==user)return;
-  councilRecords.clear();
-  if(next)applyCloudState(next);
-  else refreshData();
-  await renderCard?.();
-  status.textContent="Дані оновлено";
- }catch(error){status.textContent=syncError(error);}
- finally{control.disabled=false;}
-}
-function showRefreshableCard(dialog,renderCard){
+function showRecordView(dialog){
  const head=dialog.querySelector(".dialog-head");
- let control=head.querySelector(".workspace-refresh");
- let status=dialog.querySelector(".card-refresh-status");
- if(!control){
-  control=button("↻",()=>{});
-  control.className="workspace-refresh";
-  control.setAttribute("aria-label","Оновити дані");
-  control.title="Оновити дані";
-  let nav=head.querySelector(".dialog-navigation");
-  if(!nav){
-   nav=el("div");nav.className="dialog-navigation";
-   nav.append(...head.querySelectorAll(":scope > button"));
-   head.append(nav);
-  }
-  nav.append(control);
-  status=el("p");status.className="card-refresh-status";
-  status.setAttribute("role","status");status.hidden=true;
-  head.after(status);
+ if(!head.querySelector(".dialog-navigation")){
+  const nav=el("div");nav.className="dialog-navigation";
+  nav.append(...head.querySelectorAll(":scope > button"));
+  head.append(nav);
  }
  {
   let crumbs=head.querySelector(".dialog-preview-breadcrumbs");
@@ -4167,18 +4106,11 @@ function showRefreshableCard(dialog,renderCard){
   if(title)items.push([title]);
   renderBreadcrumbs(crumbs,items);
  }
- control.hidden=!renderCard;
- if(!renderCard)status.hidden=true;
- control.onclick=renderCard?()=>refreshOpenView(control,status,()=>{
-  if(viewIsOpen(dialog))return renderCard();
- }):null;
  if(!viewIsOpen(dialog)){
-  status.hidden=true;
   if(isRecordPage(dialog))showRecordPage(dialog);
   else dialog.showModal();
  }
 }
-$("refreshWorkspace").onclick=()=>refreshOpenView($("refreshWorkspace"),$("workspaceRefreshStatus"));
 $("backToDirectory").onclick=()=>{
  const cardId="student-card-"+selected.id;
  const returnToCouncil=previewCouncilOrigin;
