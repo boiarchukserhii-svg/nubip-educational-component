@@ -709,8 +709,7 @@ const workspaceNames={
  expertise:"Експертиза дисертацій",
  councils:"Разові спеціалізовані вчені ради",
  supervisorsArchive:"Архів наукових керівників",
- expertiseArchive:"Архів експертиз",
- councilsArchive:"Архів разових рад"
+ expertiseArchive:"Архів експертиз"
 };
 const councilDirectory="https://boiarchukserhii-svg.github.io/nubip-council-members/";
 const attestationLinks={
@@ -1756,7 +1755,7 @@ function openCouncilDetails(defense,members){
    link.href=url.href;link.target="_blank";link.rel="noopener";card.append(link);
   }
  }catch {}
- if(!selected&&["globalSearch","councils","councilsArchive"].includes(rosterCourse)){
+ if(!selected&&["globalSearch","councils"].includes(rosterCourse)){
   const student=councilStudent(defense,studentsByCouncilName());
   if(student){
    const open=button("Відкрити картку аспіранта",()=>{
@@ -1765,13 +1764,7 @@ function openCouncilDetails(defense,members){
    card.append(open);
   }
  }
- showRefreshableCard($("councilDetails"),async()=>{
-  const year=Number(defense.date?.slice(0,4));
-  const registry=year?await loadCouncilRegistry(year,true):null;
-  if(!viewIsOpen($("councilDetails")))return;
-  const current=registry?.defenses.find(item=>item.defense_id===defense.defense_id||item.source_url===defense.source_url);
-  if(current)openCouncilDetails(current,registry.membersByDefense.get(current.defense_id)??[]);
- });
+ showRefreshableCard($("councilDetails"));
 }
 function councilMembership(members){
  const facts=el("dl");
@@ -1781,7 +1774,7 @@ function councilMembership(members){
  }
  return facts;
 }
-let selectedCouncilYear,selectedCouncilArchiveYear;
+let selectedCouncilYear;
 function yearFilter(parent,title,years,selectedYear,onChange){
  const label=el("label",title),select=el("select");
  for(const year of years){
@@ -1791,7 +1784,7 @@ function yearFilter(parent,title,years,selectedYear,onChange){
  select.onchange=()=>onChange(Number(select.value));
  label.append(select);parent.replaceChildren(label);
 }
-function renderCurrentCouncils(workspace,archived=false){
+function renderCurrentCouncils(workspace){
  const yearsBar=el("div");yearsBar.className="section-views";
  const label=el("label","Пошук за ПІБ, номером ради або спеціальністю");
  const search=el("input");search.type="search";search.value=workspaceQuery;label.append(search);
@@ -1808,12 +1801,10 @@ function renderCurrentCouncils(workspace,archived=false){
    const year=Number(item.date.slice(0,4));
    years.add(year);
   }
-  const orderedYears=[...years].filter(year=>archived?year<calendarYear:year>=calendarYear).sort((a,b)=>b-a);
-  if(!orderedYears.length){label.hidden=true;list.replaceChildren(el("p",periods?"Архівних років поки немає":"Не вдалося завантажити перелік архівних років"));return;}
+  const orderedYears=[...years].sort((a,b)=>b-a);
   let request=0;
   function showYear(year){
-   if(archived)selectedCouncilArchiveYear=year;
-   else selectedCouncilYear=year;
+   selectedCouncilYear=year;
    const currentRequest=++request;
    list.replaceChildren(el("p","Завантаження реєстру…"));
    search.oninput=()=>{workspaceQuery=search.value;};
@@ -1844,8 +1835,7 @@ function renderCurrentCouncils(workspace,archived=false){
     if(request===currentRequest)list.replaceChildren(el("p","Не вдалося завантажити реєстр разових рад"));
    });
   }
-  const previousYear=archived?selectedCouncilArchiveYear:selectedCouncilYear;
-  const year=orderedYears.includes(previousYear)?previousYear:orderedYears[0];
+  const year=years.has(selectedCouncilYear)?selectedCouncilYear:orderedYears[0];
   yearFilter(yearsBar,"Рік захисту",orderedYears,year,showYear);
   showYear(year);
  });
@@ -3689,7 +3679,6 @@ const sectionArchives={
  doctoralStudents:"doctoralStudentsArchive",
  academicStaff:"academicStaffArchive",
  supervisors:"supervisorsArchive",
- councils:"councilsArchive",
  expertise:"expertiseArchive"
 };
 function sectionRoot(section){
@@ -3722,7 +3711,6 @@ function renderWorkspace(){
  if(rosterCourse==="globalSearch"){renderPreviewGlobalSearch(workspace);return;}
  if(rosterCourse==="home"){renderHome(workspace);return;}
  if(rosterCourse==="accreditation"){renderAccreditation(workspace);return;}
- if(rosterCourse==="councilsArchive"){workspace.replaceChildren();renderCurrentCouncils(workspace,true);return;}
  if(rosterCourse==="doctoralCouncils"){renderDoctoralCouncils(workspace);return;}
  if(rosterCourse==="academicStaff"||rosterCourse==="academicStaffArchive"){
   renderAcademicStaff(workspace,rosterCourse==="academicStaffArchive");return;
@@ -3833,7 +3821,7 @@ function renderPreviewBreadcrumbs(ratingName=""){
  renderBreadcrumbs(nav,items);
 }
 function render(){
- const hideRefresh=rosterCourse==="aspirants"||(rosterCourse==="home"&&!selected);
+ const hideRefresh=["aspirants","councils"].includes(rosterCourse)||(rosterCourse==="home"&&!selected);
  $("refreshWorkspace").hidden=hideRefresh;
  if(hideRefresh)$("workspaceRefreshStatus").hidden=true;
  refreshPlanYears();
@@ -4179,9 +4167,11 @@ function showRefreshableCard(dialog,renderCard){
   if(title)items.push([title]);
   renderBreadcrumbs(crumbs,items);
  }
- control.onclick=()=>refreshOpenView(control,status,()=>{
+ control.hidden=!renderCard;
+ if(!renderCard)status.hidden=true;
+ control.onclick=renderCard?()=>refreshOpenView(control,status,()=>{
   if(viewIsOpen(dialog))return renderCard();
- });
+ }):null;
  if(!viewIsOpen(dialog)){
   status.hidden=true;
   if(isRecordPage(dialog))showRecordPage(dialog);
