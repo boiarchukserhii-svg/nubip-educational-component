@@ -3831,7 +3831,7 @@ function reportCounts(rows,keyOf){
 }
 function renderReporting(workspace){
  const sections=[["aspirants","Аспіранти"],["doctoralStudents","Докторанти"],["councils","Разові ради"],
-  ["doctoralCouncils","Докторські ради"],["expertise","Експертиза дисертацій"]];
+  ["doctoralCouncils","Докторські ради"],["expertise","Експертиза"]];
  const nav=el("div");nav.className="toolbar report-tabs";nav.setAttribute("role","group");nav.setAttribute("aria-label","Види звітів");
  const body=el("div");
  for(const [key,label] of sections)nav.append(button(label,()=>{
@@ -3842,11 +3842,12 @@ function renderReporting(workspace){
  workspace.replaceChildren(nav,body);
  if(reportSection==="aspirants"){renderAspirantReporting(body);return;}
  const section=reportSection;
+ const reportTitle=section==="expertise"?"Експертиза":workspaceNames[section];
  const grid=el("div");grid.className="report-groups";
  const controls=el("div");controls.className="section-views report-year-control";controls.hidden=true;
  const summary=el("span");summary.className="report-total";summary.setAttribute("role","status");
  const header=el("div");header.className="toolbar report-controls";header.append(controls,summary);
- body.append(el("h3",workspaceNames[section]),header,grid);
+ body.append(el("h3",reportTitle),header,grid);
  function show(total,groups,open=()=>openRosterSection(section)){
   summary.textContent=total;
   grid.replaceChildren(...groups.map(([title,counts])=>reportSummary(title,counts)));
@@ -3854,7 +3855,7 @@ function renderReporting(workspace){
   const actions=el("div");actions.className="toolbar report-open-section";
   actions.append(button("Відкрити розділ",open),button("Експорт в Excel",()=>{
    const rows=[["Група","Показник","Кількість"],...groups.flatMap(([title,counts])=>counts.map(([label,count])=>[title,label,count]))];
-   const parameters=[["Розділ",workspaceNames[section]],["Підсумок",total]];
+   const parameters=[["Розділ",reportTitle],["Підсумок",total]];
    if(reportYears[section])parameters.push(["Рік",reportYears[section]]);
    downloadReportWorkbook(councilWorkbook(rows,parameters,"Звіт",[40,54,18]),"zvit-"+section+".xlsx");
   }));
