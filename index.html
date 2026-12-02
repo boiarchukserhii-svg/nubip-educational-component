@@ -200,9 +200,10 @@ details{margin-top:12px}
 .council-card .candidate-name{margin:0;font-weight:650}
 .home-sections{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));grid-auto-rows:1fr;gap:12px}
 @media(min-width:851px) and (orientation:landscape), (min-width:1101px){
- .home-sections{grid-auto-flow:column;grid-template-rows:repeat(4,1fr)}
- .home-card.home-report{grid-row:3}
- .home-card.home-rating:not(.home-report){grid-row:4}
+ .home-sections{grid-auto-flow:column;grid-template-rows:repeat(3,1fr)}
+ .home-card.home-rating{grid-row:3}
+ .home-card.home-report{grid-column-start:1}
+ .home-card.home-rating:not(.home-report){grid-column-start:3}
  .home-sections .home-card{position:relative;min-height:106px;padding:8px;gap:0;font-size:17px}
  .home-card .home-icon{position:absolute;inset-block-start:5px;inset-inline-start:6px;width:36px;height:27px}
  .home-card .home-caption{max-width:100%;line-height:1.2}
@@ -221,7 +222,7 @@ details{margin-top:12px}
  .home-caption:has(.home-caption-mobile) .home-caption-desktop{display:none}
  .home-caption .home-caption-mobile{display:block}
 }
-.home-card.home-rating{grid-column:1/-1;background:#f2eafa;border-color:#d9c5eb;border-inline-start-color:#ad83c7}
+.home-card.home-rating{grid-column-end:span 2;background:#f2eafa;border-color:#d9c5eb;border-inline-start-color:#ad83c7}
 .home-card.home-rating:hover{background:#ebdef7;border-color:#ad83c7}
 .accreditation-tile .accreditation-status,
 .council-card .council-open.council-highlight{font-size:.875rem;background:#eee3fa;color:#59367c;border:1px solid #ad83c7;border-radius:8px;padding:4px 10px}
@@ -291,6 +292,7 @@ button.pilot-status:hover{background:#dcecff;color:#15447f}
  .course-nav{padding:8px 4px 4px}
  .course-nav :is(button,select),.directory-tools button,.card-navigation button{min-height:44px}
  .home-sections{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+ .home-card.home-rating{grid-column-end:span 1}
  .home-card{position:relative;min-height:104px;padding:6px;gap:0}
  .home-card .home-icon{position:absolute;inset-block-start:4px;inset-inline-start:5px;width:30px;height:22.5px}
  .home-card .home-caption{max-width:100%;line-height:1.2}
