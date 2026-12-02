@@ -402,6 +402,8 @@ button.pilot-status:hover{background:#dcecff;color:#15447f}
 .preview-search-list{list-style:none;padding:0;display:grid;gap:6px}
 .preview-search-list button{display:block;width:100%;text-align:left}
 .preview-search-list button span{display:block;font-weight:400;margin-top:3px}
+.section-views:not([hidden]){display:flex;flex-wrap:wrap;align-items:end;gap:8px;margin-bottom:12px}
+.section-views label{display:grid;gap:4px;min-width:0}
 </style></head><body>
 <section id="cloudPanel" aria-label="Збереження даних" class="toolbar">
  <button id="cloudLogin" type="button" disabled>Увійти через Google</button>
@@ -415,27 +417,15 @@ button.pilot-status:hover{background:#dcecff;color:#15447f}
 <section class="course-nav-group" aria-labelledby="navPlans"><h2 id="navPlans">Навчальні плани</h2>
 <select id="planAcademicYear" aria-label="Навчальний рік планів ОНП"><option value="">Оберіть навчальний рік</option></select>
 </section>
-<details class="course-nav-group course-nav-disclosure">
-<summary>Докторанти</summary>
-<div class="course-nav-items">
-<button type="button" data-roster-course="doctoralYear1" aria-pressed="false">Докторанти 1 року навчання</button>
-<button type="button" data-roster-course="doctoralYear2" aria-pressed="false">Докторанти 2 року навчання</button>
-<button class="archive-nav" type="button" data-roster-course="doctoralStudentsArchive" aria-pressed="false">Архів докторантів</button>
-</div>
-</details>
+<button type="button" data-roster-course="doctoralStudents" aria-pressed="false">Докторанти</button>
 <details class="course-nav-group course-nav-disclosure">
 <summary>Підготовка та атестація наукових кадрів</summary>
 <div class="course-nav-items">
 <button type="button" data-roster-course="academicStaff" aria-pressed="false">Науково-педагогічні працівники</button>
-<button class="archive-nav" type="button" data-roster-course="academicStaffArchive" aria-pressed="false">Архів науково-педагогічних працівників</button>
 <button type="button" data-roster-course="supervisors" aria-pressed="false">Наукові керівники</button>
-<button class="archive-nav" type="button" data-roster-course="supervisorsArchive" aria-pressed="false">Архів наукових керівників</button>
 <button type="button" data-roster-course="doctoralCouncils" aria-pressed="false">Докторські спеціалізовані вчені ради</button>
-<button class="archive-nav" type="button" data-roster-course="doctoralCouncilsArchive" aria-pressed="false">Архів докторських рад</button>
 <button type="button" data-roster-course="councils" aria-pressed="false">Разові спеціалізовані вчені ради</button>
-<button class="archive-nav" type="button" data-roster-course="councilsArchive" aria-pressed="false">Архів разових рад</button>
 <button type="button" data-roster-course="expertise" aria-pressed="false">Експертиза дисертацій</button>
-<button class="archive-nav" type="button" data-roster-course="expertiseArchive" aria-pressed="false">Архів експертиз</button>
 </div>
 </details>
 </nav></aside>
@@ -452,7 +442,7 @@ button.pilot-status:hover{background:#dcecff;color:#15447f}
   <label>Спеціальність<select id="previewSpecialty"></select></label>
  </div>
  <p id="previewAspirantsCount" role="status"></p>
-</div><div id="studentDirectory"></div><div id="departmentWorkspace" hidden></div><div id="studentProfile" hidden><dl id="profile" class="profile-fields"></dl><section id="studentCouncils" class="council-profile" hidden></section><div class="diploma-block" id="profileDiploma" hidden><h3>Диплом доктора філософії</h3><dl id="profileDiplomaDetails" class="profile-fields"></dl></div><details id="studyHistory"><summary>Історія навчання</summary><ol id="studyHistoryList"></ol></details><div id="years" class="toolbar" role="group" aria-label="Рік навчання"></div><div id="yearContent" hidden><div class="toolbar" aria-label="Навчальний план"><button id="chooseElective" type="button" aria-haspopup="dialog">Обрати вибіркову дисципліну</button><button id="addCourse" class="primary" type="button">Додати дисципліну</button></div><div class="academic-schedule" aria-labelledby="scheduleTitle"><h3 id="scheduleTitle">Графік освітнього процесу</h3><label>Форма навчання<select id="studyMode"><option value="fullTime">Денна</option><option value="partTime">Заочна</option></select></label><ul id="scheduleDates"></ul><button id="editSchedule" type="button" hidden>Внести графік півріччя</button><p><a href="https://nubip.edu.ua/hrafik-osvitnoho-protsesu-6" target="_blank" rel="noopener">Офіційний графік НУБіП на 2026–2027 н. р.</a></p></div><h3>Дисципліни</h3><div id="courses"></div></div><p id="notice" role="status"></p></div></section></div>
+</div><div id="studentDirectory"></div><div id="sectionViews" class="toolbar section-views" role="group" aria-label="Перегляд розділу" hidden></div><div id="departmentWorkspace" hidden></div><div id="studentProfile" hidden><dl id="profile" class="profile-fields"></dl><section id="studentCouncils" class="council-profile" hidden></section><div class="diploma-block" id="profileDiploma" hidden><h3>Диплом доктора філософії</h3><dl id="profileDiplomaDetails" class="profile-fields"></dl></div><details id="studyHistory"><summary>Історія навчання</summary><ol id="studyHistoryList"></ol></details><div id="years" class="toolbar" role="group" aria-label="Рік навчання"></div><div id="yearContent" hidden><div class="toolbar" aria-label="Навчальний план"><button id="chooseElective" type="button" aria-haspopup="dialog">Обрати вибіркову дисципліну</button><button id="addCourse" class="primary" type="button">Додати дисципліну</button></div><div class="academic-schedule" aria-labelledby="scheduleTitle"><h3 id="scheduleTitle">Графік освітнього процесу</h3><label>Форма навчання<select id="studyMode"><option value="fullTime">Денна</option><option value="partTime">Заочна</option></select></label><ul id="scheduleDates"></ul><button id="editSchedule" type="button" hidden>Внести графік півріччя</button><p><a href="https://nubip.edu.ua/hrafik-osvitnoho-protsesu-6" target="_blank" rel="noopener">Офіційний графік НУБіП на 2026–2027 н. р.</a></p></div><h3>Дисципліни</h3><div id="courses"></div></div><p id="notice" role="status"></p></div></section></div>
 </main>
 <dialog id="rosterFilters" aria-labelledby="rosterFiltersTitle"><div class="dialog-head"><h2 id="rosterFiltersTitle">Фільтри</h2><button type="button" data-close="rosterFilters" aria-label="Закрити">✕</button></div><div class="roster-filters"><label>Спеціальність<select id="specialtyFilter"></select></label><label>ОНП<select id="programFilter"></select></label></div><div class="toolbar"><button id="resetRosterFilters" type="button">Скинути</button><button id="applyRosterFilters" class="primary" type="button">Застосувати</button></div></dialog>
 <dialog id="approvalDialog" aria-labelledby="approvalTitle"><form id="approvalForm"><div class="dialog-head"><h2 id="approvalTitle">Затвердження теми</h2><button type="button" data-close="approvalDialog" aria-label="Закрити">✕</button></div><div class="field-row"><label>Номер протоколу<input id="approvalNumber" maxlength="80" required></label><label>Дата протоколу<input id="approvalDate" type="date" required></label></div><p id="approvalError" class="error" role="alert"></p><button class="primary">Зберегти протокол</button></form></dialog>
@@ -3697,6 +3687,39 @@ function renderPreviewGlobalSearch(workspace){
   if(workspace.contains(status))status.textContent="Не вдалося виконати пошук";
  });
 }
+const sectionArchives={
+ doctoralStudents:"doctoralStudentsArchive",
+ academicStaff:"academicStaffArchive",
+ supervisors:"supervisorsArchive",
+ doctoralCouncils:"doctoralCouncilsArchive",
+ councils:"councilsArchive",
+ expertise:"expertiseArchive"
+};
+function sectionRoot(section){
+ if(section==="doctoralYear1"||section==="doctoralYear2")return "doctoralStudents";
+ return Object.keys(sectionArchives).find(root=>sectionArchives[root]===section)??section;
+}
+function renderSectionViews(){
+ const controls=$("sectionViews");
+ const root=sectionRoot(rosterCourse);
+ const archive=sectionArchives[root];
+ controls.hidden=Boolean(selected)||!archive;
+ if(controls.hidden)return;
+ const archived=rosterCourse===archive;
+ controls.replaceChildren(
+  button(root==="doctoralStudents"?"У контингенті":"Основний список",()=>{if(archived)openRosterSection(root);},!archived),
+  button("Архів",()=>openRosterSection(archive),archived)
+ );
+ if(root==="doctoralStudents"&&!archived){
+  const label=el("label","Рік навчання"),select=el("select");
+  for(const [value,title] of [[root,"Усі роки"],["doctoralYear1","1 рік навчання"],["doctoralYear2","2 рік навчання"]]){
+   const option=el("option",title);option.value=value;select.append(option);
+  }
+  select.value=rosterCourse;
+  select.onchange=()=>openRosterSection(select.value);
+  label.append(select);controls.append(label);
+ }
+}
 function renderWorkspace(){
  const workspace=$("departmentWorkspace");
  if(rosterCourse==="globalSearch"){renderPreviewGlobalSearch(workspace);return;}
@@ -3807,6 +3830,10 @@ function renderPreviewBreadcrumbs(ratingName=""){
   if(rosterCourse==="aspirants"&&previewArchive)items.push([section,()=>{
    previewArchive=false;previewYear=previewStatus=previewSpecialty="";render();$("name").focus();
   }],["Архів"]);
+  else if(sectionRoot(rosterCourse)!==rosterCourse){
+   const root=sectionRoot(rosterCourse);
+   items.push([workspaceNames[root],()=>openRosterSection(root)],[section]);
+  }
   else if(ratingName)items.push([section,returnToRating],[ratingName]);
   else items.push([section]);
  }
@@ -3826,6 +3853,7 @@ function render(){
  $("previewAspirantsControls").hidden=rosterCourse!=="aspirants"||Boolean(selected);
  $("openRosterFilters").hidden=rosterCourse==="aspirants";
  renderPreviewBreadcrumbs();
+ renderSectionViews();
  $("backToDirectory").hidden=!selected;
  $("backToDirectory").textContent="Назад";
  if(!selected){
@@ -4156,7 +4184,7 @@ function openRosterSection(section){
  rosterCourse=section;
  ratingStaffKey=null;
  workspaceQuery="";
- for(const item of document.querySelectorAll("[data-roster-course]"))item.setAttribute("aria-pressed",String(item.dataset.rosterCourse===String(section)));
+ for(const item of document.querySelectorAll("[data-roster-course]"))item.setAttribute("aria-pressed",String(item.dataset.rosterCourse===String(sectionRoot(section))));
  rosterFilters={specialty:"",program:""};
  selectStudent(null);
  refreshRosterFilters();
