@@ -77,7 +77,11 @@ section,aside{min-width:0;background:white;border:1px solid #dce6f1;border-radiu
 .preview-breadcrumbs:not([hidden]){display:flex;align-items:center;flex-wrap:wrap;gap:5px 8px;margin:0 0 8px;font-size:.9rem}
 .preview-breadcrumbs button{background:none;border:0;padding:3px 0;color:#15447f;text-decoration:underline}
 .preview-breadcrumbs [aria-current]{font-weight:650}
-.dialog-head{min-width:0}
+.dialog-head{min-width:0;flex-wrap:wrap}
+.dialog-head>:is(h2,.pilot-heading){flex:1 1 14rem;min-width:0;overflow-wrap:break-word}
+.roster-category{display:grid;width:max-content;max-width:100%;grid-template-columns:repeat(2,minmax(0,1fr))}
+#sectionViews.roster-category:not([hidden]){display:grid}
+.profile-fields>*{min-width:0;overflow-wrap:break-word}
 .dialog-preview-breadcrumbs{flex:0 0 100%;order:-1}
 .workspace-heading{display:flex;justify-content:space-between;align-items:center;gap:10px}
 .workspace-heading h2{min-width:0}
@@ -93,7 +97,7 @@ section:has(#previewBreadcrumbs:not([hidden])) .workspace-heading h2{margin-bloc
 }
 :is(.dialog-navigation,.card-navigation)>button{min-width:0;min-height:44px;white-space:normal;overflow-wrap:anywhere;text-align:center}
 
-.profile-fields{display:grid;grid-template-columns:max-content 1fr;gap:6px 12px;margin:12px 0 16px}
+.profile-fields{display:grid;grid-template-columns:fit-content(42%) minmax(0,1fr);gap:6px 12px;margin:12px 0 16px}
 .profile-fields dt{font-weight:650}
 .profile-fields dd{margin:0;overflow-wrap:anywhere}
 
@@ -378,7 +382,7 @@ button.pilot-status:hover{background:#dcecff;color:#15447f}
 #previewGlobalSearch{max-width:640px;margin-top:12px}
 #previewGlobalSearch>div{display:flex;gap:8px}
 #previewGlobalSearch input{flex:1;min-width:0}
-#previewGlobalSearch button{flex:none}
+#previewGlobalSearch button{flex:none;border:1px solid #8aa9c8}
 .preview-home-sections .home-card{position:relative;min-height:120px;padding:33px 8px 10px;justify-content:center}
 .preview-home-sections .home-caption{overflow-wrap:normal;hyphens:auto}
 .preview-home-sections .home-icon{position:absolute;inset-block-start:6px;inset-inline-start:8px;width:34px;height:26px}
@@ -397,7 +401,7 @@ button.pilot-status:hover{background:#dcecff;color:#15447f}
  <button id="installEducation" type="button" hidden>Встановити застосунок</button>
  <span id="cloudStatus" role="status">Підключення синхронізації…</span>
 </section>
-<header><p>НУБіП України</p><h1>Підготовка та атестація наукових кадрів</h1><form id="previewGlobalSearch" role="search"><label for="previewGlobalQuery">Пошук у застосунку</label><div><input id="previewGlobalQuery" type="search" placeholder="ПІБ, керівник, тема або шифр ради" required><button type="submit">Знайти</button></div></form></header>
+<header><p>НУБіП України</p><h1>Підготовка та атестація наукових кадрів</h1><form id="previewGlobalSearch" role="search"><label for="previewGlobalQuery">Пошук у застосунку</label><div><input id="previewGlobalQuery" type="search" placeholder="ПІБ, керівник, тема або шифр ради" required><button type="submit">Пошук</button></div></form></header>
 <main><div class="layout"><div class="app-sidebar-column"><aside class="app-sidebar"><button id="mobileMenuToggle" type="button" aria-expanded="false" aria-controls="appNavigation">Розділи застосунку</button><nav id="appNavigation" class="course-nav" aria-label="Розділи застосунку"><button type="button" data-roster-course="home" aria-pressed="true">Головна</button><button type="button" id="previewAspirantsNav" data-roster-course="aspirants" aria-pressed="false">Аспіранти</button>
 
 <section class="course-nav-group" aria-labelledby="navPlans"><h2 id="navPlans">Навчальні плани</h2>
@@ -418,7 +422,7 @@ button.pilot-status:hover{background:#dcecff;color:#15447f}
 <footer class="site-footer"><span>© Сергій БОЯРЧУК, 2026</span><button id="cloudLogout" type="button" hidden>Вийти</button></footer>
 </div>
 <section id="workspacePage" aria-labelledby="name"><div class="workspace-navigation"><nav id="previewBreadcrumbs" class="preview-breadcrumbs" aria-label="Навігаційний шлях" hidden></nav><div class="toolbar card-navigation" role="group" aria-label="Навігація картки"><button id="backToDirectory" class="primary" type="button" hidden>До карток аспірантів</button></div></div><div class="workspace-heading"><h2 id="name" tabindex="-1"></h2></div><div id="directoryTools" class="directory-tools"><label>Пошук за ПІБ<input id="search" type="search"></label><button id="openRosterFilters" type="button" aria-haspopup="dialog">Фільтри</button></div><div id="previewAspirantsControls" hidden>
- <div class="toolbar" role="group" aria-label="Категорія аспірантів">
+ <div class="toolbar roster-category" role="group" aria-label="Категорія аспірантів">
   <button type="button" id="previewActive" aria-pressed="true">У контингенті</button>
   <button type="button" id="previewArchive" aria-pressed="false">Архів</button>
  </div>
@@ -1184,7 +1188,16 @@ function councilStudent(defense,peopleByName){
  const key=councilNameKey(defense.candidate_display||defense.candidate);
  const matches=peopleByName.get(key)??[];
  const confirmed=confirmedCouncilCards.get(defense.defense_id);
- return confirmed===undefined?(matches.length===1?matches[0]:null):matches.find(student=>student.id===confirmed)??null;
+ if(confirmed!==undefined)return matches.find(student=>student.id===confirmed)??null;
+ if(matches.length<=1)return matches[0]??null;
+ const code=normalizeTitle(defense.specialty).split(/\s+/)[0];
+ if(!code||!/^\d{4}-\d{2}-\d{2}$/.test(defense.date??""))return null;
+ const eligible=matches.filter(student=>{
+  const card=registryStudents.get(student.id)??student;
+  return normalizeTitle(card.specialty).split(/\s+/)[0]===code
+   &&card.start&&card.end&&card.start<=defense.date&&defense.date<=card.end;
+ });
+ return eligible.length===1?eligible[0]:null;
 }
 function studentsByCouncilName(){
  const result=new Map();
@@ -3538,14 +3551,32 @@ function renderDoctoralStudents(workspace,section){
  const roster=doctoralRoster();
  const archive=section==="doctoralStudentsArchive";
  const active=roster.filter(card=>!["Завершено навчання","Відраховано із ЗО"].includes(card.status));
- const year=section==="doctoralYear1"?1:section==="doctoralYear2"?2:null;
  const directory=el("div");directory.className="directory-course";
- const label=el("label","Пошук за ПІБ"),search=el("input");search.type="search";label.append(search);
- const source=(archive?roster.filter(card=>!active.includes(card)):active.filter(card=>!year||card.year===year))
+ const label=el("label","Пошук за ПІБ"),search=el("input");search.type="search";search.value=workspaceQuery;label.append(search);
+ const source=(archive?roster.filter(card=>!active.includes(card)):active)
   .sort((a,b)=>rosterCollator.compare(a.name,b.name));
+ const tools=el("div");tools.id="doctoralDirectoryTools";tools.className="directory-tools";tools.append(label);
+ $("sectionViews").before(tools);
+ const filters=el("div");filters.className="aspirants-preview-filters";
+ const statusLabel=value=>/академ.*відпуст/i.test(value??"")?"Академічна відпустка":value;
+ const options=values=>[...new Set(values.filter(Boolean))].sort(rosterCollator.compare).map(value=>[value,value]);
+ const makeFilter=(title,all,choices)=>{
+  const field=el("label",title),select=el("select");
+  select.append(new Option(all,""),...choices.map(([value,label])=>new Option(label,value)));
+  select.onchange=update;field.append(select);filters.append(field);return select;
+ };
+ const year=makeFilter("Рік навчання","Усі роки навчання",[["1","1 рік навчання"],["2","2 рік навчання"],["unknown","Рік навчання не зазначено"]]);
+ year.value=section==="doctoralYear1"?"1":section==="doctoralYear2"?"2":"";
+ const status=makeFilter("Статус","Усі статуси",options(source.map(card=>statusLabel(card.status))));
+ const specialty=makeFilter("Спеціальність","Усі спеціальності",options(source.map(card=>card.specialty)));
+ const count=el("p");count.setAttribute("role","status");
  function update(){
   const query=searchableName(search.value.trim());
-  const matches=source.filter(student=>searchableName(student.name).includes(query));
+  const matches=source.filter(student=>searchableName(student.name).includes(query)
+   &&(!year.value||String(student.year||"unknown")===year.value)
+   &&(!status.value||statusLabel(student.status)===status.value)
+   &&(!specialty.value||student.specialty===specialty.value));
+  count.textContent="Знайдено карток: "+matches.length;
   function specialtyGroups(students){
    const groups=new Map();
    for(const student of students){
@@ -3558,7 +3589,7 @@ function renderDoctoralStudents(workspace,section){
    const block=el("div");block.className="directory-program";
    const cards=el("div");cards.className="student-cards";
    for(const student of students){
-    const subtitle=archive?student.status:student.status==="Продовжено академвідпустку"?"Академвідпустка":student.form;
+    const subtitle=archive?student.status:statusLabel(student.status)==="Академічна відпустка"?"Академічна відпустка":student.form;
     const card=personCard(student.name,subtitle,()=>openDoctoralStudent(student),true);
 
     cards.append(card);
@@ -3568,7 +3599,7 @@ function renderDoctoralStudents(workspace,section){
    return group;
    });
   }
-  if(section==="doctoralStudents"){
+  if(!archive&&!year.value){
    const years=[[1,"1 рік навчання"],[2,"2 рік навчання"],[null,"Рік навчання не зазначено"]];
    directory.replaceChildren(...years.flatMap(([number,title])=>{
     const students=matches.filter(student=>(student.year??null)===number);
@@ -3578,10 +3609,10 @@ function renderDoctoralStudents(workspace,section){
     return [part];
    }));
   }else directory.replaceChildren(...specialtyGroups(matches));
-  if(!matches.length)directory.append(el("p",year&&!source.length?"На цей рік навчання картки ще не призначено":"За цими умовами докторантів не знайдено"));
+  if(!matches.length)directory.append(el("p","За цими умовами докторантів не знайдено"));
  }
- search.oninput=update;
- workspace.replaceChildren(label,directory);
+ search.oninput=()=>{workspaceQuery=search.value;update();};
+ workspace.replaceChildren(filters,count,directory);
  update();
 }
 function renderPreviewGlobalSearch(workspace){
@@ -3652,6 +3683,7 @@ function sectionRoot(section){
  return Object.keys(sectionArchives).find(root=>sectionArchives[root]===section)??section;
 }
 function renderSectionViews(){
+ $("doctoralDirectoryTools")?.remove();
  const controls=$("sectionViews");
  const root=sectionRoot(rosterCourse);
  const archive=sectionArchives[root];
@@ -3662,15 +3694,7 @@ function renderSectionViews(){
   button(root==="doctoralStudents"?"У контингенті":"Основний список",()=>{if(archived||rosterCourse!==root)openRosterSection(root);},!archived),
   button(root==="academicStaff"?workspaceNames[archive]:"Архів",()=>{if(!archived)openRosterSection(archive);},archived)
  );
- if(root==="doctoralStudents"&&!archived){
-  const label=el("label","Рік навчання"),select=el("select");
-  for(const [value,title] of [[root,"Усі роки"],["doctoralYear1","1 рік навчання"],["doctoralYear2","2 рік навчання"]]){
-   const option=el("option",title);option.value=value;select.append(option);
-  }
-  select.value=rosterCourse;
-  select.onchange=()=>openRosterSection(select.value);
-  label.append(select);controls.append(label);
- }
+ controls.classList.toggle("roster-category",root==="doctoralStudents");
 }
 function renderWorkspace(){
  const workspace=$("departmentWorkspace");
