@@ -38,7 +38,7 @@ section,aside{min-width:0;background:white;border:1px solid #dce6f1;border-radiu
 .directory-program>:is(h4,h5){margin:0 0 8px;padding-inline-start:10px;border-inline-start:3px solid #85b1e0;color:#203752;font-size:1rem}
 .course-nav{display:grid;gap:8px}
 .course-nav button{text-align:left}
-.course-nav [data-roster-course="doctoralStudents"]+.course-nav-disclosure{margin-block-start:4px}
+.course-nav [data-roster-course="doctoralStudents"]+.course-nav-disclosure{margin-block-start:-4px}
 .course-nav-group{display:grid;gap:8px}
 .course-nav-group+.course-nav-group{border-block-start:1px solid #dce6f1;padding-block-start:12px;margin-block-start:4px}
 .course-nav-group h2{font-size:1rem;margin:0}
@@ -269,9 +269,8 @@ button.student-defense-code:is(:hover,:focus-visible){background:#e4d2f5}
 button.pilot-status:hover{background:#dcecff;color:#15447f}
 @media(min-width:851px) and (orientation:landscape), (min-width:1101px){
  .layout:has(.home-sections){align-items:stretch}
- .layout:has(.home-sections)>#workspacePage{align-self:start}
- .layout:has(.home-sections) .app-sidebar-column{display:flex;flex-direction:column;gap:8px}
- .layout:has(.home-sections) .app-sidebar{flex:1;min-block-size:0}
+ .layout:has(.home-sections) .app-sidebar-column{display:flex;flex-direction:column;gap:8px;contain:size}
+ .layout:has(.home-sections) .app-sidebar{flex:1;min-block-size:0;overflow-y:auto}
  .app-sidebar-column{min-width:0}
  .app-sidebar-column .site-footer{display:grid;grid-template-columns:minmax(0,1fr);margin:8px 0 0}
  .app-sidebar-column .site-footer:has(#cloudLogout:not([hidden])){grid-template-columns:minmax(0,2fr) minmax(0,1fr)}
