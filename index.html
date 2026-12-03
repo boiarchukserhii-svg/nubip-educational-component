@@ -268,8 +268,8 @@ button.student-defense-code:is(:hover,:focus-visible){background:#e4d2f5}
 button.pilot-status:hover{background:#dcecff;color:#15447f}
 @media(min-width:851px) and (orientation:landscape), (min-width:1101px){
  .layout:has(.home-sections){align-items:stretch}
- .layout:has(.home-sections) .app-sidebar-column{display:flex;flex-direction:column;gap:8px}
- .layout:has(.home-sections) .app-sidebar{flex:1}
+ .layout:has(.home-sections) .app-sidebar-column{display:flex;flex-direction:column;gap:8px;contain:size}
+ .layout:has(.home-sections) .app-sidebar{flex:1;min-block-size:0}
  .app-sidebar-column{min-width:0}
  .app-sidebar{max-block-size:min(70dvh,640px);overflow-y:auto;scrollbar-gutter:stable}
  .app-sidebar-column .site-footer{display:grid;grid-template-columns:minmax(0,1fr);margin:8px 0 0}
