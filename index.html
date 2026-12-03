@@ -316,7 +316,8 @@ button.pilot-status:hover{background:#dcecff;color:#15447f}
  .site-footer>*{min-width:0;min-height:44px}
  .site-footer #cloudLogout{width:100%;margin-inline-start:0}
 }
-#cloudPanel:not(:has(button:not([hidden]),#cloudStatus:not(:empty))){display:none}
+.site-footer #cloudStatus{grid-column:1/-1;flex:1 0 100%;box-sizing:border-box;overflow-wrap:anywhere}
+.site-footer #cloudStatus:empty,#cloudPanel:not(:has(button:not([hidden]))){display:none}
 .mobile-given-names{display:none}
 @media(max-width:850px), (max-width:1100px) and (orientation:portrait){
  .student-card-name.compact-mobile-name{grid-template-rows:repeat(2,1.35em)}
@@ -446,7 +447,6 @@ button.pilot-status:hover{background:#dcecff;color:#15447f}
  <button id="cloudLogin" type="button" disabled>Увійти через Google</button>
  <button id="cloudImport" type="button" hidden>Перенести дані з цього браузера</button>
  <button id="installEducation" type="button" hidden>Встановити застосунок</button>
- <span id="cloudStatus" role="status">Підключення синхронізації…</span>
 </section>
 <div id="educationUpdate" class="app-update" hidden><span role="status">Доступна нова версія</span><button type="button" id="updateEducation">Оновити</button></div>
 <header><p>НУБіП України</p><h1>Підготовка та атестація наукових кадрів</h1><form id="previewGlobalSearch" role="search"><label for="previewGlobalQuery">Пошук у застосунку</label><div><input id="previewGlobalQuery" type="search" placeholder="ПІБ, керівник, тема або шифр ради" required><button type="submit">Пошук</button></div></form></header>
@@ -467,7 +467,7 @@ button.pilot-status:hover{background:#dcecff;color:#15447f}
 </div>
 </details>
 </nav></aside>
-<footer class="site-footer"><span>© Сергій БОЯРЧУК, 2026</span><button id="cloudLogout" type="button" hidden>Вийти</button></footer>
+<footer class="site-footer"><span>© Сергій БОЯРЧУК, 2026</span><button id="cloudLogout" type="button" hidden>Вийти</button><span id="cloudStatus" role="status">Підключення синхронізації…</span></footer>
 </div>
 <section id="workspacePage" aria-labelledby="name"><div class="workspace-navigation"><nav id="previewBreadcrumbs" class="preview-breadcrumbs" aria-label="Навігаційний шлях" hidden></nav><div class="toolbar card-navigation" role="group" aria-label="Навігація картки"><button id="backToDirectory" class="primary" type="button" hidden>До карток аспірантів</button></div></div><div class="workspace-heading"><h2 id="name" tabindex="-1"></h2></div><div id="directoryTools" class="directory-tools"><label>Пошук за ПІБ<input id="search" type="search"></label><button id="openRosterFilters" type="button" aria-haspopup="dialog">Фільтри</button></div><div id="previewAspirantsControls" hidden>
  <div class="toolbar roster-category" role="group" aria-label="Категорія аспірантів">
