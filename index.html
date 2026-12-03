@@ -271,6 +271,7 @@ button.pilot-status:hover{background:#dcecff;color:#15447f}
  .layout:has(.home-sections){align-items:stretch}
  .layout:has(.home-sections) .app-sidebar-column{display:flex;flex-direction:column;gap:8px;contain:size}
  .layout:has(.home-sections) .app-sidebar{flex:1;min-block-size:0;overflow-y:auto}
+ .layout:has(.home-sections) .app-sidebar:not(:has(.course-nav-disclosure[open])){padding-block-end:4px}
  .app-sidebar-column{min-width:0}
  .app-sidebar-column .site-footer{display:grid;grid-template-columns:minmax(0,1fr);margin:8px 0 0}
  .app-sidebar-column .site-footer:has(#cloudLogout:not([hidden])){grid-template-columns:minmax(0,2fr) minmax(0,1fr)}
