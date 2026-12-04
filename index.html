@@ -746,7 +746,7 @@ const searchableName=value=>fixApostrophe(value).replace(/[’ʼ]/g,"'").toLocal
 function canonicalProgramName(value) {
   return value.trim().replace(/['ʼ‘`´]/g,"’")
     .replace(/^Автомобільний транcпорт$/u,"Автомобільний транспорт")
-    .replace(/^Автоматизація та комп’ютерно-інтегровані технології$/u,"Автоматизація та комп’ютерно-інтегровані технології");
+    .replace(/^Автоматизація та комп’ютерно інтегровані технології$/u,"Автоматизація та комп’ютерно-інтегровані технології");
 }
 function readSavedRoster(roster){
  return Array.isArray(roster)?roster.filter(student=>student&&Number.isInteger(student.cohort))
