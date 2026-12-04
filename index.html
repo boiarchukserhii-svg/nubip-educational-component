@@ -931,6 +931,7 @@ function scheduledStudentChanges(today,query=""){
   return history.flatMap((entry,index)=>entry.scheduled===true&&entry.date>today&&!cancelled.has(index)?[{student,entry}]:[]);
  }).sort((a,b)=>a.entry.date.localeCompare(b.entry.date)||rosterCollator.compare(a.student.name,b.student.name));
 }
+const scheduledActionLabel=entry=>entry.action==="Поновити навчання"?"Поновити на навчання":entry.action||entry.to;
 function renderScheduledStudentChanges(query){
  const panel=$("scheduledStudentChanges");
  const entries=scheduledStudentChanges(kyivCalendar.format(new Date()),query);
@@ -942,7 +943,7 @@ function renderScheduledStudentChanges(query){
  for(const {student,entry} of entries){
   const item=el("li");
   item.append(button(displayPersonName(student.name),()=>{selectStudent(student);render();}),
-   el("span"," · "+(entry.action||entry.to)+" · з "+dateLabel(entry.date)));
+   el("span"," · "+scheduledActionLabel(entry)+" · з "+dateLabel(entry.date)));
   list.append(item);
  }
  details.append(el("summary","Заплановані зміни · "+entries.length),list);
@@ -2210,7 +2211,7 @@ function renderUpcomingDeadlines(){
  );
  const changes=scheduledChanges.map(({student,entry})=>[
   entry.date,displayPersonName(student.name),()=>openStudent(student),
-  [...nameLines(student.name),{meta:entry.action||entry.to}]
+  [...nameLines(student.name),{meta:scheduledActionLabel(entry)}]
  ]);
  groups.append(eventGroup("Заплановані зміни",changes,"Немає наказів із майбутньою датою набрання чинності"));
  {
