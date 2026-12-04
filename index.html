@@ -2157,6 +2157,8 @@ function renderUpcomingDeadlines(){
  const terms=doctoralCouncilRecords.filter(([,order,,date])=>order&&inRange(date)).map(record=>
   [record[3],"Д 26.004."+record[0],()=>openDoctoralCouncilDetails(record),["Д 26.004."+record[0],{meta:"Голова ради"},...(record[5]?nameLines(record[5]):["Не зазначено"])]]);
  const termGroup=eventGroup("Завершення повноважень докторських рад",terms,"У цьому періоді строки повноважень рад не спливають");
+ const scheduledChanges=scheduledStudentChanges(today);
+ const scheduledStudentIds=new Set(scheduledChanges.map(({student})=>student.id));
  const currentAspirants=students.filter(student=>!isArchived(student));
  const currentDoctoralStudents=doctoralRoster().filter(card=>!doctoralArchived(card));
  const learners=[
@@ -2169,8 +2171,9 @@ function renderUpcomingDeadlines(){
  };
  const learnerEvent=([card,open,kind],date)=>[date,displayPersonName(card.name),open,[...nameLines(card.name),{meta:kind}]];
  const defenseEvent=(date,code,name,open,degree)=>[date,displayPersonName(name),open,[code,...nameLines(name),{meta:degree}]];
- const completions=learners.filter(([card])=>inRange(card.end)).map(learner=>learnerEvent(learner,learner[0].end));
- const leaveEnds=learners.filter(([card])=>/академ.*відпуст/iu.test(card.status??"")&&inRange(card.leaveEnd))
+ const completionLearners=learners.filter(([card,,kind])=>kind!=="Аспірантура"||!scheduledStudentIds.has(card.id));
+ const completions=completionLearners.filter(([card])=>inRange(card.end)).map(learner=>learnerEvent(learner,learner[0].end));
+ const leaveEnds=completionLearners.filter(([card])=>/академ.*відпуст/iu.test(card.status??"")&&inRange(card.leaveEnd))
   .map(learner=>learnerEvent(learner,learner[0].leaveEnd));
  const accreditationEnds=accreditationPrograms.flatMap(program=>{
   const planned=plannedAccreditationDate(program);
@@ -2205,7 +2208,7 @@ function renderUpcomingDeadlines(){
   eventGroup("Завершення академічних відпусток",leaveEnds,"У цьому періоді немає зазначених дат завершення відпусток",true),
   eventGroup("Завершення навчання",completions,"У цьому періоді немає дат завершення навчання",true)
  );
- const changes=scheduledStudentChanges(today).map(({student,entry})=>[
+ const changes=scheduledChanges.map(({student,entry})=>[
   entry.date,displayPersonName(student.name),()=>openStudent(student),
   [...nameLines(student.name),{meta:entry.action||entry.to}]
  ]);
