@@ -924,14 +924,16 @@ function fillPreviewFilter(id,all,choices,selectedValue){
  if(![...field.options].some(option=>option.value===selectedValue))field.value="";
  return field.value;
 }
-function renderScheduledStudentChanges(query){
- const panel=$("scheduledStudentChanges");
- const today=kyivCalendar.format(new Date());
- const entries=students.filter(student=>searchableName(student.name).includes(query)).flatMap(student=>{
+function scheduledStudentChanges(today,query=""){
+ return students.filter(student=>searchableName(student.name).includes(query)).flatMap(student=>{
   const history=student.history??[];
   const cancelled=new Set(history.map(entry=>entry.undoOf).filter(Number.isInteger));
   return history.flatMap((entry,index)=>entry.scheduled===true&&entry.date>today&&!cancelled.has(index)?[{student,entry}]:[]);
  }).sort((a,b)=>a.entry.date.localeCompare(b.entry.date)||rosterCollator.compare(a.student.name,b.student.name));
+}
+function renderScheduledStudentChanges(query){
+ const panel=$("scheduledStudentChanges");
+ const entries=scheduledStudentChanges(kyivCalendar.format(new Date()),query);
  panel.hidden=!entries.length;
  if(!entries.length){panel.replaceChildren();return;}
  const details=el("details");details.className="workspace-card";
@@ -2203,6 +2205,11 @@ function renderUpcomingDeadlines(){
   eventGroup("Завершення академічних відпусток",leaveEnds,"У цьому періоді немає зазначених дат завершення відпусток",true),
   eventGroup("Завершення навчання",completions,"У цьому періоді немає дат завершення навчання",true)
  );
+ const changes=scheduledStudentChanges(today).map(({student,entry})=>[
+  entry.date,displayPersonName(student.name),()=>openStudent(student),
+  [...nameLines(student.name),{meta:entry.action||entry.to}]
+ ]);
+ groups.append(eventGroup("Заплановані зміни",changes,"Немає наказів із майбутньою датою набрання чинності"));
  {
   const reporting=[];
   for(let year=Number(today.slice(0,4));year<=Number(end.slice(0,4));year++){
