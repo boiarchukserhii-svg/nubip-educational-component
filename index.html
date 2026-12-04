@@ -422,8 +422,7 @@ button.pilot-status:hover{background:#dcecff;color:#15447f}
 .report-year-control select{width:auto}
 .report-category-buttons{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;max-width:100%}
 .report-total{display:grid;place-items:center;text-align:center;padding:8px 12px;border-radius:8px;font-weight:650;background:#f2eafa;border:1px solid #d9c5eb;color:#59367c}
-#homeDeadlines{display:none;min-width:0}
-.layout:has(>#workspacePage:not([hidden]) .home-sections) > #homeDeadlines{display:block}
+#homeDeadlines{min-width:0}
 .layout:has(>#workspacePage:not([hidden]) .home-sections){row-gap:8px}
 @media(min-width:851px) and (orientation:landscape), (min-width:1101px){
  #homeDeadlines{grid-column:2}
@@ -483,7 +482,7 @@ button.pilot-status:hover{background:#dcecff;color:#15447f}
   <label id="reportStudyFormField" hidden>Форма навчання<select id="reportStudyForm"></select></label>
  </div>
  <p id="previewAspirantsCount" role="status"></p><div id="reportRosterActions" class="toolbar" hidden></div>
-</div><div id="studentDirectory"></div><div id="sectionViews" class="toolbar section-views" role="group" aria-label="Перегляд розділу" hidden></div><div id="departmentWorkspace" hidden></div><div id="studentProfile" hidden><dl id="profile" class="profile-fields"></dl><section id="studentCouncils" class="council-profile" hidden></section><div class="diploma-block" id="profileDiploma" hidden><h3>Диплом доктора філософії</h3><dl id="profileDiplomaDetails" class="profile-fields"></dl></div><details id="studyHistory"><summary>Історія навчання</summary><ol id="studyHistoryList"></ol></details><div id="years" class="toolbar" role="group" aria-label="Рік навчання"></div><div id="yearContent" hidden><div class="toolbar" aria-label="Навчальний план"><button id="chooseElective" type="button" aria-haspopup="dialog">Обрати вибіркову дисципліну</button><button id="addCourse" class="primary" type="button">Додати дисципліну</button></div><div class="academic-schedule" aria-labelledby="scheduleTitle"><h3 id="scheduleTitle">Графік освітнього процесу</h3><label>Форма навчання<select id="studyMode"><option value="fullTime">Денна</option><option value="partTime">Заочна</option></select></label><ul id="scheduleDates"></ul><button id="editSchedule" type="button" hidden>Внести графік півріччя</button><p><a href="https://nubip.edu.ua/hrafik-osvitnoho-protsesu-6" target="_blank" rel="noopener">Офіційний графік НУБіП на 2026–2027 н. р.</a></p></div><h3>Дисципліни</h3><div id="courses"></div></div><p id="notice" role="status"></p></div></section>
+</div><div id="scheduledStudentChanges" hidden></div><div id="studentDirectory"></div><div id="sectionViews" class="toolbar section-views" role="group" aria-label="Перегляд розділу" hidden></div><div id="departmentWorkspace" hidden></div><div id="studentProfile" hidden><dl id="profile" class="profile-fields"></dl><section id="studentCouncils" class="council-profile" hidden></section><div class="diploma-block" id="profileDiploma" hidden><h3>Диплом доктора філософії</h3><dl id="profileDiplomaDetails" class="profile-fields"></dl></div><details id="studyHistory"><summary>Історія навчання</summary><ol id="studyHistoryList"></ol></details><div id="years" class="toolbar" role="group" aria-label="Рік навчання"></div><div id="yearContent" hidden><div class="toolbar" aria-label="Навчальний план"><button id="chooseElective" type="button" aria-haspopup="dialog">Обрати вибіркову дисципліну</button><button id="addCourse" class="primary" type="button">Додати дисципліну</button></div><div class="academic-schedule" aria-labelledby="scheduleTitle"><h3 id="scheduleTitle">Графік освітнього процесу</h3><label>Форма навчання<select id="studyMode"><option value="fullTime">Денна</option><option value="partTime">Заочна</option></select></label><ul id="scheduleDates"></ul><button id="editSchedule" type="button" hidden>Внести графік півріччя</button><p><a href="https://nubip.edu.ua/hrafik-osvitnoho-protsesu-6" target="_blank" rel="noopener">Офіційний графік НУБіП на 2026–2027 н. р.</a></p></div><h3>Дисципліни</h3><div id="courses"></div></div><p id="notice" role="status"></p></div></section>
 <section id="councilDetails" aria-labelledby="councilDetailsTitle" class="record-page" hidden><div class="dialog-head"><h2 id="councilDetailsTitle"></h2><div class="dialog-navigation" role="group" aria-label="Навігація картки"><button type="button" class="primary" data-close="councilDetails">Назад</button><button type="button" data-card-home>На головну</button></div></div><div id="councilDetailsBody"></div></section>
 <section id="doctoralCouncilDefenses" aria-labelledby="doctoralCouncilDefensesTitle" class="record-page" hidden>
  <div class="dialog-head"><h2 id="doctoralCouncilDefensesTitle">Захист дисертацій у спеціалізованій вченій раді</h2><button type="button" class="primary" data-close="doctoralCouncilDefenses">Назад до картки ради</button></div>
@@ -510,7 +509,7 @@ button.pilot-status:hover{background:#dcecff;color:#15447f}
  <div class="dialog-head"><h2 id="reportingRosterTitle">Звітування аспірантів</h2><button type="button" class="primary" data-close="reportingRoster">Назад</button></div>
  <div id="reportingRosterBody"></div>
 </section>
-<div id="homeDeadlines"></div>
+<div id="homeDeadlines" hidden></div>
 </div>
 </main>
 <dialog id="ratingApprovalConfirmation" aria-labelledby="ratingApprovalConfirmationTitle">
@@ -925,6 +924,28 @@ function fillPreviewFilter(id,all,choices,selectedValue){
  if(![...field.options].some(option=>option.value===selectedValue))field.value="";
  return field.value;
 }
+function renderScheduledStudentChanges(query){
+ const panel=$("scheduledStudentChanges");
+ const today=kyivCalendar.format(new Date());
+ const entries=students.filter(student=>searchableName(student.name).includes(query)).flatMap(student=>{
+  const history=student.history??[];
+  const cancelled=new Set(history.map(entry=>entry.undoOf).filter(Number.isInteger));
+  return history.flatMap((entry,index)=>entry.scheduled===true&&entry.date>today&&!cancelled.has(index)?[{student,entry}]:[]);
+ }).sort((a,b)=>a.entry.date.localeCompare(b.entry.date)||rosterCollator.compare(a.student.name,b.student.name));
+ panel.hidden=!entries.length;
+ if(!entries.length){panel.replaceChildren();return;}
+ const details=el("details");details.className="workspace-card";
+ details.open=panel.querySelector("details")?.open??true;
+ const list=el("ul");
+ for(const {student,entry} of entries){
+  const item=el("li");
+  item.append(button(displayPersonName(student.name),()=>{selectStudent(student);render();}),
+   el("span"," · "+(entry.action||entry.to)+" · з "+dateLabel(entry.date)));
+  list.append(item);
+ }
+ details.append(el("summary","Заплановані зміни · "+entries.length),list);
+ panel.replaceChildren(details);
+}
 function renderStudents(){
  const query=searchableName($("search").value.trim());
  const unified=rosterCourse==="aspirants";
@@ -941,6 +962,7 @@ function renderStudents(){
   if(reportRoster)reportStudyForm=fillPreviewFilter("reportStudyForm","Усі форми навчання",options(scope.map(reportForm)),reportStudyForm);
  }
  if(unified&&selected)return;
+ if(unified)renderScheduledStudentChanges(query);
  const matches=scope.filter(student=>(!unified||(
     (!previewYear||String(courseNumber(student))===previewYear)
     &&(!previewStatus||rosterReportStatus(student)===previewStatus)
@@ -4165,6 +4187,8 @@ function renderPreviewBreadcrumbs(ratingName=""){
 function render(){
  refreshPlanYears();
  const workspace=Object.hasOwn(workspaceNames,rosterCourse);
+ $("homeDeadlines").hidden=rosterCourse!=="home"||Boolean(selected)||recordPages.length>0;
+ $("scheduledStudentChanges").hidden=rosterCourse!=="aspirants"||Boolean(selected);
  if(!workspace)renderStudents();
  $("studentProfile").hidden=!selected;
  $("departmentWorkspace").hidden=!workspace||Boolean(selected);
@@ -4418,6 +4442,7 @@ function showRecordPage(view){
  const parent=recordPages.at(-1)?.view??$("workspacePage");
  recordPages.push({view,scroll:window.scrollY,focus:document.activeElement});
  parent.hidden=true;
+ $("homeDeadlines").hidden=true;
  view.hidden=false;
  window.scrollTo(0,0);
  const title=$(view.getAttribute("aria-labelledby"));
@@ -4431,6 +4456,7 @@ function closeView(view){
  for(const entry of removed)entry.view.hidden=true;
  const parent=recordPages.at(-1)?.view??$("workspacePage");
  parent.hidden=false;
+ $("homeDeadlines").hidden=rosterCourse!=="home"||Boolean(selected)||recordPages.length>0;
  const {focus,scroll}=removed[0];
  if(focus?.isConnected)focus.focus({preventScroll:true});
  window.scrollTo(0,scroll);
