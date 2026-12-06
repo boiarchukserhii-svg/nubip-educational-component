@@ -858,6 +858,7 @@ function projectRegistry(cards){
   result.set(id,{id,name,start,end:card["Завершення навчання"]??"",cohort,
    program:canonicalProgramName(String(card["Освітня програма"]||""))||"ОНП не вказано",programId:card["ID ОП"]??null,
    specialty:String(card["Спеціальність"]??""),mode:String(card["Форма навчання"]||"Форму не вказано"),
+   funding:String(card["Джерело фінансування"]??""),
    status:card.diploma?"Завершив(-ла) навчання":card["Контингент"],course:Number(card["Курс"]),leaveEnd:card["Статус по"]??"",
    registryStatus:card.diploma?"Завершено навчання":card["Статус навчання"]??"",
    admissionOrder:card.admissionOrder??{
@@ -3695,7 +3696,7 @@ function openDoctoralStudent(card){
  for(const [label,value] of [
   ["Період навчання",dateLabel(card.start)+" – "+dateLabel(card.end)],
   ["Форма навчання",card.form],["Структурний підрозділ",card.department],
-  ["Спеціальність",card.specialty],["Фінансування",card.funding],
+  ["Спеціальність",card.specialty],["Джерело підготовки",card.funding||"Не зазначено"],
   ["Науковий консультант",card.consultant?displayPersonName(card.consultant):"Не зазначено"],
   ["Статус навчання",card.status],["Статус з",dateLabel(card.statusSince)]
  ])if(value)facts.append(el("dt",label),el("dd",value));
@@ -4280,6 +4281,7 @@ function render(){
  const facts=[
   ["Період навчання",dateLabel(card.start)+" – "+dateLabel(card.end)],
   ["Форма навчання",card.mode],
+  ["Джерело підготовки",card.funding],
   ["Факультет/ННІ",card.department],
   ["Спеціальність",card.specialty],
   ["ОНП",card.program],
