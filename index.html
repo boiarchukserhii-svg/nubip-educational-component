@@ -81,6 +81,8 @@ section,aside{min-width:0;background:white;border:1px solid #dce6f1;border-radiu
 .dialog-head{min-width:0;flex-wrap:wrap}
 .dialog-head>:is(h2,.pilot-heading){flex:1 1 14rem;min-width:0;overflow-wrap:break-word}
 .roster-category{display:grid;width:max-content;max-width:100%;grid-template-columns:repeat(2,minmax(0,1fr))}
+.roster-category:has(>.roster-export){grid-template-columns:repeat(2,minmax(0,1fr)) minmax(0,auto)}
+.roster-export{white-space:normal}
 #sectionViews.roster-category:not([hidden]){display:grid}
 .profile-fields>*{min-width:0;overflow-wrap:break-word}
 .dialog-preview-breadcrumbs{flex:0 0 100%;order:-1}
@@ -485,6 +487,7 @@ button.pilot-status:hover{background:#dcecff;color:#15447f}
  <div class="toolbar roster-category" role="group" aria-label="Категорія аспірантів">
   <button type="button" id="previewActive" aria-pressed="true">У контингенті</button>
   <button type="button" id="previewArchive" aria-pressed="false">Архів</button>
+  <button type="button" id="previewRosterExport" class="roster-export" disabled>Експорт в Excel</button>
  </div>
  <div class="aspirants-preview-filters">
   <label>Рік навчання<select id="previewYear"></select></label>
@@ -997,11 +1000,11 @@ function renderStudents(){
  if(unified){
   $("previewAspirantsCount").textContent="Карток: "+matches.length;
   const actions=$("reportRosterActions");
-  actions.hidden=false;
-  const download=button("Експорт в Excel",()=>exportReportRoster(matches));
+  actions.hidden=!reportRoster;
+  actions.replaceChildren(...(reportRoster?[button("До звітності",()=>openRosterSection("reporting"))]:[]));
+  const download=$("previewRosterExport");
   download.disabled=!matches.length;
-  actions.replaceChildren(download);
-  if(reportRoster)actions.prepend(button("До звітності",()=>openRosterSection("reporting")));
+  download.onclick=()=>exportReportRoster(matches);
  }
 }
 function groupBySpecialty(matches){
@@ -1696,13 +1699,12 @@ function renderSupervisors(list,query,archive){
 
   cards.append(card);
  }
- const actions=el("div");actions.className="toolbar";
  const download=button("Експорт в Excel",()=>downloadReportWorkbook(councilWorkbook(
   [["Науковий керівник","ПІБ аспіранта","ОНП","Початок навчання","Завершення навчання","Статус"],...rows],
   [["Категорія",archive?"Архів":"У контингенті"],["Записів",rows.length]],"Наукові керівники",[42,42,55,23,25,30]),"naukovi-kerivnyky.xlsx"));
  download.disabled=!rows.length;
- actions.append(download);
- list.append(actions,cards.childElementCount?cards:el("p","Наукових керівників за цими умовами не знайдено"));
+ placeSectionExport(download);
+ list.append(cards.childElementCount?cards:el("p","Наукових керівників за цими умовами не знайдено"));
 }
 function renderAcademicStaff(workspace,archive){
  const groups=supervisorGroups(councilNameKey);
@@ -3743,9 +3745,8 @@ function renderDoctoralStudents(workspace,section){
  const status=makeFilter("Статус","Усі статуси",options(source.map(card=>statusLabel(card.status))));
  const specialty=makeFilter("Спеціальність","Усі спеціальності",options(source.map(card=>card.specialty)));
  const count=el("p");count.setAttribute("role","status");
- const actions=el("div");actions.className="toolbar";
  const download=button("Експорт в Excel",()=>{});
- actions.append(download);
+ placeSectionExport(download);
  function update(){
   const query=searchableName(search.value.trim());
   const matches=source.filter(student=>searchableName(student.name).includes(query)
@@ -3796,7 +3797,7 @@ function renderDoctoralStudents(workspace,section){
   if(!matches.length)directory.append(el("p","За цими умовами докторантів не знайдено"));
  }
  search.oninput=()=>{workspaceQuery=search.value;update();};
- workspace.replaceChildren(filters,count,actions,directory);
+ workspace.replaceChildren(filters,count,directory);
  update();
 }
 function renderPreviewGlobalSearch(workspace){
@@ -3865,6 +3866,13 @@ const sectionArchives={
 function sectionRoot(section){
  if(section==="doctoralYear1"||section==="doctoralYear2")return "doctoralStudents";
  return Object.keys(sectionArchives).find(root=>sectionArchives[root]===section)??section;
+}
+function placeSectionExport(button){
+ const controls=$("sectionViews");
+ const previous=controls.querySelector(".roster-export");
+ button.classList.add("roster-export");
+ if(previous)previous.replaceWith(button);
+ else controls.append(button);
 }
 function renderSectionViews(){
  $("doctoralDirectoryTools")?.remove();
