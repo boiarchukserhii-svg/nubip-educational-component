@@ -2715,20 +2715,7 @@ function renderDoctoralCouncils(workspace){
   if(status)card.append(el("p",status));
   grid.append(card);
  }
- const actions=el("div");actions.className="toolbar";
- const download=button("Експорт в Excel",()=>{
-  const rows=[["Шифр ради","Спеціальності","Початок повноважень","Завершення повноважень","Статус","Голова ради","Заступники голови","Вчений секретар"],
-   ...records.map(record=>{
-    const [number,,start,end,specialties]=record;
-    const members=doctoralCouncilMembers[number]??[];
-    const names=role=>members.filter(member=>member[3]===role).map(([name])=>displayPersonName(name)).join("; ");
-    return ["Д 26.004."+number,specialties.join("; "),dateLabel(start),dateLabel(end),doctoralCouncilStatus(record,today),names(0),names(1),names(2)];
-   })];
-  downloadReportWorkbook(councilWorkbook(rows,[["Рад",records.length]],"Докторські ради",[20,70,24,26,28,42,55,42]),"doktorski-rady.xlsx");
- });
- download.disabled=!records.length;
- actions.append(download);
- workspace.replaceChildren(actions,grid);
+ workspace.replaceChildren(grid);
 }
 const ratingCriteria=[
  [18,"Керівництво здобувачами освіти ОС «Доктор філософії»",[["Керівництво за умови виконання аспірантом індивідуального плану","50 год"],["Подвійне керівництво за умови виконання індивідуального плану","25 год кожному керівнику"],["Додатково за кожного аспіранта-іноземця","50 год"]]],
