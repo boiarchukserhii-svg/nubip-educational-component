@@ -2900,9 +2900,9 @@ function openDissertationExpertise(defense,year,directory){
   if(!current.length)experts.append(el("li","Експертів ще не додано"));
   matches.replaceChildren();
   const atLimit=current.length>=dissertationExpertLimit;
-  searchLabel.hidden=atLimit;
+  searchLabel.hidden=pilotViewer||atLimit;
   const query=councilNameKey(search.value);
-  if(atLimit)return;
+  if(pilotViewer||atLimit)return;
   if(!query)return;
   const available=directory.filter(person=>councilNameKey(person.name).includes(query)&&!current.some(expert=>expert.key===councilNameKey(person.name)));
   for(const {name} of available.slice(0,12)){
@@ -4445,10 +4445,9 @@ function render(){
  wrap.append(table);$("courses").append(wrap);
 }
 function openResult(subject){
- if(pilotViewer)return;
  course=subject;$("resultForm").reset();$("resultError").textContent="";
  $("resultInfo").textContent=displayPersonName(selected.name)+" · "+subject.name;
- const archived=isArchived(selected);
+ const archived=pilotViewer||isArchived(selected);
  for(const id of ["resultDate","resultScore"])$(id).closest("label").hidden=archived;
  $("resultForm").querySelector("button.primary").hidden=archived;
  $("history").open=archived;
@@ -4465,9 +4464,8 @@ $("resultForm").onsubmit=async event=>{
  if(await save(next,"resultError","Результат збережено"))$("result").close();
 };
 function openGroup(subject){
- if(pilotViewer)return;
  course=subject;$("groupForm").reset();$("groupError").textContent="";
- const archived=isArchived(selected);
+ const archived=pilotViewer||isArchived(selected);
  for(const id of ["planned","groupDate"])$(id).disabled=archived;
  $("groupForm").querySelector("button.primary").hidden=archived;
  $("groupForm").querySelector(".muted").hidden=archived;
