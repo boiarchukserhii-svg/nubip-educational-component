@@ -997,12 +997,11 @@ function renderStudents(){
  if(unified){
   $("previewAspirantsCount").textContent="Карток: "+matches.length;
   const actions=$("reportRosterActions");
-  actions.hidden=!reportRoster;
-  if(reportRoster){
-   const download=button("Експорт в Excel",()=>exportReportRoster(matches));
-   download.disabled=!matches.length;
-   actions.replaceChildren(button("До звітності",()=>openRosterSection("reporting")),download);
-  }
+  actions.hidden=false;
+  const download=button("Експорт в Excel",()=>exportReportRoster(matches));
+  download.disabled=!matches.length;
+  actions.replaceChildren(download);
+  if(reportRoster)actions.prepend(button("До звітності",()=>openRosterSection("reporting")));
  }
 }
 function groupBySpecialty(matches){
@@ -3865,10 +3864,11 @@ const reportYears={};
 const reportForm=student=>String(student.mode??"").trim()||"Форму не вказано";
 function exportReportRoster(matches){
  const list=[...matches].sort((a,b)=>rosterCollator.compare(a.name,b.name));
- const rows=[["ПІБ","Курс","Спеціальність","Форма навчання","Статус"],
-  ...list.map(student=>[displayPersonName(student.name),courseLabel(courseNumber(student)),specialty(student),reportForm(student),rosterReportStatus(student)])];
+ const rows=[["ПІБ","ОНП","Початок навчання","Завершення навчання","Курс","Спеціальність","Форма навчання","Статус"],
+  ...list.map(student=>[displayPersonName(student.name),student.program,dateLabel(student.start),dateLabel(student.end),
+   courseLabel(courseNumber(student)),specialty(student),reportForm(student),rosterReportStatus(student)])];
  const filters=[["Категорія",previewArchive?"Архів":"У контингенті"],["Карток",list.length]];
- downloadReportWorkbook(councilWorkbook(rows,filters,"Список аспірантів",[42,22,42,24,30]),"spysok-aspirantiv.xlsx");
+ downloadReportWorkbook(councilWorkbook(rows,filters,"Список аспірантів",[42,55,23,25,22,42,24,30]),"spysok-aspirantiv.xlsx");
 }
 function downloadReportWorkbook(workbook,filename){
  const link=el("a");
