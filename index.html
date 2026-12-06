@@ -2374,7 +2374,7 @@ function renderHome(workspace){
  if(previewAspirants)grid.classList.add("preview-home-sections");
  const sections=[1,"doctoralStudents","accreditation","supervisors","councils","doctoralCouncils","expertise","academicStaff","reporting","ratingIndicators"];
  for(const section of sections){
-  if(pilotViewer&&section==="ratingIndicators")continue;
+  if(section==="ratingIndicators"&&(!cloudUser||pilotViewer))continue;
   const label=section===1?"Аспіранти":section==="supervisors"?"Наукові керівники":workspaceNames[section];
   const tile=button("",()=>openRosterSection(section===1?"aspirants":section));tile.className="home-card";
   if(["reporting","ratingIndicators"].includes(section))tile.classList.add("home-rating");
@@ -4677,7 +4677,7 @@ $("quickSearch").onclick=()=>{
  $("previewGlobalQuery").focus({preventScroll:true});
 };
 function openRosterSection(section,fromReport=false){
- if(pilotViewer&&section==="ratingIndicators")return;
+ if(section==="ratingIndicators"&&(!cloudUser||pilotViewer))return;
  reportRoster=fromReport;
  closeRecordPages();
  setMobileMenu(false);
@@ -4795,7 +4795,7 @@ import("./education-sync.js?v=viewer-pilot-1").then(module=>{
   pilotRegistry=null;
   cloudUser=cloud.isOwner(user)||pilotViewer?user:null;
   document.body.classList.toggle("pilot-viewer",pilotViewer);
-  if(pilotViewer&&rosterCourse==="ratingIndicators")rosterCourse="home";
+  if((!cloudUser||pilotViewer)&&rosterCourse==="ratingIndicators")rosterCourse="home";
   cloudState=null;
   lastCloudSync=null;
   for(const id of ["scheduleDialog","result","group","plan","approvalDialog","ratingApprovalConfirmation"])$(id).close();
