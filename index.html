@@ -1679,12 +1679,16 @@ function supervisorGroups(nameKey){
  return groups;
 }
 function renderSupervisors(list,query,archive){
- const groups=supervisorGroups(normalizeTitle),cards=el("div");
+ const groups=supervisorGroups(normalizeTitle),cards=el("div"),rows=[];
  cards.className="student-cards supervisor-cards";
  for(const {name,students:allMembers} of [...groups.values()].sort((a,b)=>rosterCollator.compare(a.name,b.name))){
   const members=allMembers.filter(student=>isArchived(registryStudents.get(student.id)??student)===archive);
   const matches=normalizeTitle(name).includes(query)?members:members.filter(student=>normalizeTitle(student.name).includes(query));
   if(!matches.length)continue;
+  for(const student of matches){
+   const record=registryStudents.get(student.id)??student;
+   rows.push([displayPersonName(name),displayPersonName(record.name),record.program,dateLabel(record.start),dateLabel(record.end),rosterReportStatus(record)]);
+  }
   const card=personCard(name,"Аспіранти · "+(archive?matches.length:members.length),()=>{
    if(archive)openSupervisorProfile(name,members,allMembers);
    else openActiveSupervisor(name,members,allMembers);
@@ -1692,7 +1696,13 @@ function renderSupervisors(list,query,archive){
 
   cards.append(card);
  }
- list.append(cards.childElementCount?cards:el("p","Наукових керівників за цими умовами не знайдено"));
+ const actions=el("div");actions.className="toolbar";
+ const download=button("Експорт в Excel",()=>downloadReportWorkbook(councilWorkbook(
+  [["Науковий керівник","ПІБ аспіранта","ОНП","Початок навчання","Завершення навчання","Статус"],...rows],
+  [["Категорія",archive?"Архів":"У контингенті"],["Записів",rows.length]],"Наукові керівники",[42,42,55,23,25,30]),"naukovi-kerivnyky.xlsx"));
+ download.disabled=!rows.length;
+ actions.append(download);
+ list.append(actions,cards.childElementCount?cards:el("p","Наукових керівників за цими умовами не знайдено"));
 }
 function renderAcademicStaff(workspace,archive){
  const groups=supervisorGroups(councilNameKey);
@@ -3733,6 +3743,9 @@ function renderDoctoralStudents(workspace,section){
  const status=makeFilter("Статус","Усі статуси",options(source.map(card=>statusLabel(card.status))));
  const specialty=makeFilter("Спеціальність","Усі спеціальності",options(source.map(card=>card.specialty)));
  const count=el("p");count.setAttribute("role","status");
+ const actions=el("div");actions.className="toolbar";
+ const download=button("Експорт в Excel",()=>{});
+ actions.append(download);
  function update(){
   const query=searchableName(search.value.trim());
   const matches=source.filter(student=>searchableName(student.name).includes(query)
@@ -3740,6 +3753,14 @@ function renderDoctoralStudents(workspace,section){
    &&(!status.value||statusLabel(student.status)===status.value)
    &&(!specialty.value||student.specialty===specialty.value));
   count.textContent="Знайдено карток: "+matches.length;
+  download.disabled=!matches.length;
+  download.onclick=()=>{
+   const rows=[["ПІБ","Спеціальність","Науковий консультант","Початок навчання","Завершення навчання","Рік навчання","Статус"],
+    ...matches.map(card=>[displayPersonName(card.name),card.specialty,card.consultant?displayPersonName(card.consultant):"",
+     dateLabel(card.start),dateLabel(card.end),card.year||"",statusLabel(card.status)])];
+   const filters=[["Категорія",archive?"Архів":"У контингенті"],["Карток",matches.length]];
+   downloadReportWorkbook(councilWorkbook(rows,filters,"Докторанти",[42,42,42,23,25,19,30]),"doktoranty.xlsx");
+  };
   function specialtyGroups(students){
    const groups=new Map();
    for(const student of students){
@@ -3775,7 +3796,7 @@ function renderDoctoralStudents(workspace,section){
   if(!matches.length)directory.append(el("p","За цими умовами докторантів не знайдено"));
  }
  search.oninput=()=>{workspaceQuery=search.value;update();};
- workspace.replaceChildren(filters,count,directory);
+ workspace.replaceChildren(filters,count,actions,directory);
  update();
 }
 function renderPreviewGlobalSearch(workspace){
