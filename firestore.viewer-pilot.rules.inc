@@ -1,7 +1,15 @@
     match /nubipEducationViewerPilot/workspace/snapshot/{part} {
       function educationPilotReader() {
         return googleAccount()
-          && request.auth.token.email == 'certification_dep@nubip.edu.ua';
+          && (request.auth.token.email == 'certification_dep@nubip.edu.ua'
+            || (request.auth.token.email in [
+              'a.m.omelian@gmail.com',
+              'aspirantura@nubip.edu.ua',
+              'igor828282i@gmail.com',
+              'kulakova.luyda@gmail.com',
+              'nadia.minyaylo@nubip.edu.ua',
+              'viktoriia_holik@nubip.edu.ua'
+            ] && isViewer()));
       }
       allow get, list: if isOwner() || educationPilotReader();
       allow create, update: if isOwner()
