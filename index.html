@@ -846,12 +846,21 @@ function applyRegistryOrders(card,today){
  }
  return current;
 }
+function diplomaCompleted(card,today){
+ const diploma=card.diploma;
+ if(!diploma||diploma.date>today)return false;
+ const history=card.statusHistory??[];
+ const cancelled=new Set(history.map(entry=>entry.undoOf).filter(Number.isInteger));
+ return !history.some((entry,index)=>entry.scheduled===true&&entry.date>today&&!cancelled.has(index)
+  &&["Відраховано","Завершив(-ла) навчання"].includes(entry.to));
+}
 function projectRegistry(cards){
  const result=new Map();
  const today=kyivCalendar.format(new Date());
  for(const record of cards){
   if(!record)continue;
   const card=applyRegistryOrders(record,today);
+  const completedWithDiploma=diplomaCompleted(card,today);
   const id=card["ID картки"], name=cleanStudentName(card["Здобувач"]), start=card["Початок навчання"]??"";
   const cohort=Number(String(start).match(/^([0-9]{4})-/)?.[1]);
   if(!Number.isSafeInteger(id)||id<1||!name||!Number.isInteger(cohort)||cohort<1900)continue;
@@ -859,8 +868,8 @@ function projectRegistry(cards){
    program:canonicalProgramName(String(card["Освітня програма"]||""))||"ОНП не вказано",programId:card["ID ОП"]??null,
    specialty:String(card["Спеціальність"]??""),mode:String(card["Форма навчання"]||"Форму не вказано"),
    funding:String(card["Джерело фінансування"]??""),
-   status:card.diploma?"Завершив(-ла) навчання":card["Контингент"],course:Number(card["Курс"]),leaveEnd:card["Статус по"]??"",
-   registryStatus:card.diploma?"Завершено навчання":card["Статус навчання"]??"",
+   status:completedWithDiploma?"Завершив(-ла) навчання":card["Контингент"],course:Number(card["Курс"]),leaveEnd:card["Статус по"]??"",
+   registryStatus:completedWithDiploma?"Завершено навчання":card["Статус навчання"]??"",
    admissionOrder:card.admissionOrder??{
     orderNumber:card["Номер наказу про зарахування"],orderDate:card["Дата наказу про зарахування"]
    },
@@ -4326,7 +4335,7 @@ function render(){
  approvalField.className="approval-fields";
  approvalField.append(el("span","Протокол № "+(approval.number||"—")),el("span","Дата: "+dateLabel(approval.date)));
  if(!archived)approvalField.append(button(approval.number?"Редагувати протокол":"Внести протокол",()=>openApproval(student)));
- const status=card.status==="Академічна відпустка"&&card.leaveEnd?card.status+" до "+dateLabel(card.leaveEnd):card.diploma?"Завершено навчання":card.status;
+ const status=card.status==="Академічна відпустка"&&card.leaveEnd?card.status+" до "+dateLabel(card.leaveEnd):card.status==="Завершив(-ла) навчання"?"Завершено навчання":card.status;
  const enrollment=el("dd",[status,courseLabel(courseNumber(card))].filter(Boolean).join(" · "));
  if(foreignStatus)enrollment.append(el("div","Аспірант-іноземець"));
  $("profile").append(el("dt","Затвердження теми"),approvalField,el("dt","Контингент"),enrollment);
@@ -4345,7 +4354,7 @@ function render(){
  renderStudyHistory(card.history);
  const diploma=card.diploma;
  $("profileDiploma").hidden=!diploma;
- const diplomaFields=diploma?[["Серія диплома",diploma.series],["Номер диплома",diploma.number],["Дата видачі",dateLabel(diploma.date)]]:[];
+ const diplomaFields=diploma?[["Серія диплома",diploma.series],["Номер диплома",diploma.number],[diploma.date>kyivCalendar.format(new Date())?"Запланована дата видачі":"Дата видачі",dateLabel(diploma.date)]]:[];
  $("profileDiplomaDetails").replaceChildren(...diplomaFields.flatMap(([label,value])=>[el("dt",label),el("dd",value||"—")]));
  $("years").replaceChildren(...[1,2,3,4].map(value=>{
   const option=el("div");
