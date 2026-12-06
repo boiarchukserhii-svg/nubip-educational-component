@@ -429,6 +429,7 @@ button.pilot-status:hover{background:#dcecff;color:#15447f}
 }
 .upcoming-deadlines .report-groups{grid-template-columns:repeat(2,minmax(0,1fr))}
 .upcoming-deadlines .report-group:nth-child(-n+2){grid-row:span 2;grid-template-rows:subgrid;row-gap:6px}
+@media(max-width:600px){.upcoming-deadlines .report-groups{grid-template-columns:minmax(0,1fr)}.upcoming-deadlines .report-group:nth-child(-n+2){grid-row:auto;grid-template-rows:none}}
 .deadline-date{min-width:0;overflow-wrap:anywhere}
 .deadline-list{display:grid;gap:6px;max-height:180px;overflow-y:auto;scrollbar-gutter:stable;padding:2px}
 .deadline-list button{min-width:0}
