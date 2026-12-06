@@ -3048,6 +3048,8 @@ function renderDissertationExpertise(workspace){
  const label=el("label","Пошук здобувача за ПІБ"),search=el("input");
  search.type="search";search.value=workspaceQuery;label.append(search);label.hidden=true;
  const cards=el("div");cards.className="student-cards supervisor-cards";
+ const download=button("Експорт в Excel",()=>{});
+ download.disabled=true;
  workspace.replaceChildren(yearsBar,label,cards,status);
  const years=expertiseReportYears(currentYear);
  label.hidden=false;
@@ -3055,6 +3057,7 @@ function renderDissertationExpertise(workspace){
  function showYear(year){
   selectedExpertiseYear=year;
   const currentRequest=++request;
+  download.disabled=true;
   cards.replaceChildren();status.hidden=false;status.textContent="Завантаження реєстру…";
   search.oninput=()=>{workspaceQuery=search.value;};
   loadCouncilRegistry(year,true).then(registry=>{
@@ -3063,10 +3066,24 @@ function renderDissertationExpertise(workspace){
    const records=expertiseRecords(year,registry);
    function update(){
     const query=councilNameKey(search.value);
+    const filtered=records.filter(defense=>councilNameKey(defense.candidate_display||defense.candidate).includes(query));
+    download.disabled=!filtered.length;
+    download.onclick=()=>{
+     const assignments=readRecord(dissertationExpertiseKey)??{},referrals=readExpertiseReferrals();
+     const rows=[["ПІБ здобувача","Спеціальність","Тема на етапі експертизи","Експерт 1","Експерт 2"],
+      ...filtered.map(defense=>{
+       const studentId=referrals[defense.referralId]?.studentId;
+       const program=registryStudents.get(studentId)??students.find(student=>student.id===studentId);
+       const experts=assignments[expertiseEntryKey(year,defense)]??[];
+       const expertName=index=>experts[index]?.name?displayPersonName(experts[index].name):"";
+       return [displayPersonName(defense.candidate_display||defense.candidate),defense.specialty||program?.specialty||"",
+        defense.expertiseTopic??defense.topic??"",expertName(0),expertName(1)];
+      })];
+     downloadReportWorkbook(councilWorkbook(rows,[["Рік експертизи",year],["Карток",filtered.length]],"Експертиза",[42,40,85,42,42]),"ekspertyza-"+year+".xlsx");
+    };
     cards.replaceChildren();
-    for(const defense of records){
+    for(const defense of filtered){
      const name=defense.candidate_display||defense.candidate;
-     if(!councilNameKey(name).includes(query))continue;
      const card=personCard(name,"",()=>openDissertationExpertise(defense,year,directory),true);
      cards.append(card);
     }
@@ -3081,6 +3098,7 @@ function renderDissertationExpertise(workspace){
  }
  const year=years.includes(selectedExpertiseYear)?selectedExpertiseYear:currentYear;
  yearFilter(yearsBar,"Рік експертизи",years,year,showYear);
+ yearsBar.append(download);
  showYear(year);
 }
 
