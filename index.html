@@ -836,8 +836,8 @@ function projectRegistry(cards){
   result.set(id,{id,name,start,end:card["Завершення навчання"]??"",cohort,
    program:canonicalProgramName(String(card["Освітня програма"]||""))||"ОНП не вказано",programId:card["ID ОП"]??null,
    specialty:String(card["Спеціальність"]??""),mode:String(card["Форма навчання"]||"Форму не вказано"),
-   status:card["Контингент"],course:Number(card["Курс"]),leaveEnd:card["Статус по"]??"",
-   registryStatus:card["Статус навчання"]??"",
+   status:card.diploma?"Завершив(-ла) навчання":card["Контингент"],course:Number(card["Курс"]),leaveEnd:card["Статус по"]??"",
+   registryStatus:card.diploma?"Завершено навчання":card["Статус навчання"]??"",
    admissionOrder:card.admissionOrder??{
     orderNumber:card["Номер наказу про зарахування"],orderDate:card["Дата наказу про зарахування"]
    },
@@ -4253,7 +4253,7 @@ function render(){
  approvalField.className="approval-fields";
  approvalField.append(el("span","Протокол № "+(approval.number||"—")),el("span","Дата: "+dateLabel(approval.date)));
  if(!archived)approvalField.append(button(approval.number?"Редагувати протокол":"Внести протокол",()=>openApproval(student)));
- const status=card.status==="Академічна відпустка"&&card.leaveEnd?card.status+" до "+dateLabel(card.leaveEnd):card.status;
+ const status=card.status==="Академічна відпустка"&&card.leaveEnd?card.status+" до "+dateLabel(card.leaveEnd):card.diploma?"Завершено навчання":card.status;
  const enrollment=el("dd",[status,courseLabel(courseNumber(card))].filter(Boolean).join(" · "));
  if(foreignStatus)enrollment.append(el("div","Аспірант-іноземець"));
  $("profile").append(el("dt","Затвердження теми"),approvalField,el("dt","Контингент"),enrollment);
