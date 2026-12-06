@@ -456,8 +456,7 @@ button.pilot-status:hover{background:#dcecff;color:#15447f}
  #homeDeadlines,#mobileMenuToggle,#previewGlobalSearch{scroll-margin-top:12px}
 }
 .student-card-planned{display:block;width:fit-content;margin-top:4px;padding:2px 6px;border-radius:5px;background:#f1e5fa;color:#623b77;font-size:.8rem;font-weight:500;line-height:1.3;overflow-wrap:anywhere}
-.home-card:disabled{opacity:1;background:#edf0f4;color:#526071;border-color:#d4dce5;cursor:default}
-.home-access-note{grid-column:1/-1;display:block;text-align:center;font-size:.75rem;font-weight:400;color:inherit}
+.home-card:disabled{opacity:1;cursor:default}
 </style></head><body>
 <section id="cloudPanel" aria-label="Збереження даних" class="toolbar">
  <button id="cloudLogin" type="button" disabled>Увійти через Google</button>
@@ -2383,12 +2382,7 @@ function renderHome(workspace){
   if(section==="reporting")tile.classList.add("home-report");
   tile.setAttribute("aria-label",label);
   tile.append(homeIcon(section),homeCaption(section,label));
-  if(ratingLocked){
-   tile.disabled=true;
-   tile.setAttribute("aria-label",label+". Лише для власника");
-   const note=el("span","Лише для власника");note.className="home-access-note";
-   tile.append(note);
-  }
+  if(ratingLocked)tile.disabled=true;
   grid.append(tile);
  }
  workspace.replaceChildren(grid);
