@@ -826,10 +826,28 @@ let registryStudents=new Map();
 const isArchived=student=>["Відраховано","Завершив(-ла) навчання"].includes(student?.status);
 const courseNumber=student=>student.course===undefined?1:Number(student.course)||0;
 const courseLabel=number=>number?number+" курс":"Курс не зазначено";
+function applyRegistryOrders(card,today){
+ const history=card.statusHistory??[];
+ const cancelled=new Set(history.map(entry=>entry.undoOf).filter(Number.isInteger));
+ const applied=new Set(card.appliedScheduleIds??[]);
+ const due=history.filter((entry,index)=>entry.scheduled===true&&entry.date<=today
+  &&!cancelled.has(index)&&!applied.has(entry.scheduleId)).sort((a,b)=>a.date.localeCompare(b.date));
+ if(!due.length)return card;
+ const current={...card};
+ for(const entry of due){
+  current["Контингент"]=entry.to??current["Контингент"];
+  if(entry.leaveEnd)current["Статус по"]=entry.leaveEnd;
+  if(entry.studyEnd)current["Завершення навчання"]=entry.studyEnd;
+  if(Number.isInteger(entry.courseTo))current["Курс"]=entry.courseTo;
+ }
+ return current;
+}
 function projectRegistry(cards){
  const result=new Map();
- for(const card of cards){
-  if(!card)continue;
+ const today=kyivCalendar.format(new Date());
+ for(const record of cards){
+  if(!record)continue;
+  const card=applyRegistryOrders(record,today);
   const id=card["ID картки"], name=cleanStudentName(card["Здобувач"]), start=card["Початок навчання"]??"";
   const cohort=Number(String(start).match(/^([0-9]{4})-/)?.[1]);
   if(!Number.isSafeInteger(id)||id<1||!name||!Number.isInteger(cohort)||cohort<1900)continue;
