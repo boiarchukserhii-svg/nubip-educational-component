@@ -142,7 +142,16 @@ export async function migrateRatingApprovals(user, ids) {
 }
 
 const pilotCollection = () => collection(db,"nubipEducationViewerPilot","workspace","snapshot");
-export const isPilotViewer = user => Boolean(user?.emailVerified && user.email === "certification_dep@nubip.edu.ua"
+const educationViewers = new Set([
+  "certification_dep@nubip.edu.ua",
+  "a.m.omelian@gmail.com",
+  "aspirantura@nubip.edu.ua",
+  "igor828282i@gmail.com",
+  "kulakova.luyda@gmail.com",
+  "nadia.minyaylo@nubip.edu.ua",
+  "viktoriia_holik@nubip.edu.ua"
+]);
+export const isPilotViewer = user => Boolean(user?.emailVerified && educationViewers.has(user.email)
   && user.providerData.some(provider => provider.providerId === "google.com"));
 
 export function watchPilot(user,receive,fail) {
