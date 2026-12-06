@@ -667,6 +667,7 @@ const $=id=>document.getElementById(id);
 let cloudUser=null, cloudState=null, cloud=null, cloudStop=null, registryStop=null, writing=false;
 const appPreview=new URLSearchParams(location.search).get("preview");
 const previewAspirants=appPreview==="aspirants";
+let pilotViewer=false,pilotRegistry=null;
 let registryLoaded=false,rosterCourse=previewAspirants?"aspirants":"home";
 let previewArchive=false,previewYear="",previewStatus="",previewSpecialty="",previewReturnScroll=0;
 let previewCouncilOrigin=null,previewSearchQuery="";
@@ -678,12 +679,31 @@ function openDataDialog(id){
 function readRecord(key){
  return cloudUser ? cloudState?.records[key]??null : JSON.parse(localStorage.getItem(key));
 }
+function pilotData(records,cards){
+ const sharedKeys=new Set([scheduleKey,accreditationPlansKey,dissertationExpertiseKey,expertiseReferralsKey,preliminaryReviewKey,
+  accreditationCertificatesKey,accreditationGuarantorsKey,doctoralRosterKey]);
+ const filtered=Object.fromEntries(Object.entries(records).filter(([key])=>sharedKeys.has(key)||key.startsWith(ownKey+":")||key.startsWith(approvalKey)));
+ const fields=["ID картки","Здобувач","Початок навчання","Завершення навчання","Освітня програма","ID ОП","Спеціальність",
+  "Форма навчання","Джерело фінансування","Контингент","Курс","Статус по","Статус навчання","Структурний підрозділ",
+  "Науковий керівник","diploma","admissionOrder","appliedScheduleIds"];
+ const historyFields=["action","date","scheduled","scheduleId","undoOf","correctionOf","to","studyEnd","leaveEnd","courseTo","orderNumber","orderDate"];
+ const pick=(value,keys)=>Object.fromEntries(keys.filter(key=>Object.hasOwn(value,key)).map(key=>[key,value[key]]));
+ const registry=cards.map(card=>({...pick(card,fields),statusHistory:(card.statusHistory??[]).map(entry=>pick(entry,historyFields))}));
+ return [filtered,registry];
+}
+function publishPilot(){
+ if(!cloudUser||pilotViewer||!cloudState||!pilotRegistry)return;
+ const [records,cards]=pilotData(cloudState.records,pilotRegistry.cards);
+ cloud.publishPilot(cloudUser,cloudState.revision,pilotRegistry.revision,records,cards)
+  .catch(error=>console.warn("Не вдалося оновити дані для перегляду.",error.code??error.message));
+}
 function applyCloudState(next){
  if(cloudState&&next.revision<cloudState.revision)return;
  cloudState=next;
  refreshData();
  lastCloudSync=new Date();
- cloudStatus("");
+ cloudStatus(pilotViewer?"Режим перегляду":"");
+ publishPilot();
 }
 function refreshData(){
  const previous=selected;
@@ -719,7 +739,7 @@ function cloudStatus(message){
  $("cloudImport").hidden=!canImportLocal();
 }
 function canImportLocal(){
- return cloudUser&&cloudState&&!writing&&Object.keys(cloudState.records).length===0;
+ return !pilotViewer&&cloudUser&&cloudState&&!writing&&Object.keys(cloudState.records).length===0;
 }
 function syncError(error){
  if(error.code==="permission-denied")return "Немає доступу до сховища Firestore.";
@@ -727,6 +747,7 @@ function syncError(error){
  return error.message||"Не вдалося синхронізувати дані.";
 }
 async function writeCloud(records, revision){
+ if(pilotViewer)throw Error("Реєстр доступний лише для перегляду.");
  if(writing)throw Error("Дочекайтеся завершення попереднього збереження.");
  const user=cloudUser;
  writing=true;
@@ -744,6 +765,7 @@ async function writeCloud(records, revision){
  }
 }
 async function writeRecord(key,value,dialogId){
+ if(pilotViewer)throw Error("Реєстр доступний лише для перегляду.");
  if(!cloudUser){
   localStorage.setItem(key,JSON.stringify(value));
   return;
@@ -811,6 +833,7 @@ function readApproval(student){
  try {return readRecord(approvalKey+student.id)??{};} catch {return {};}
 }
 function openApproval(student){
+ if(pilotViewer)return;
  const approval=readApproval(student);
  $("approvalNumber").value=approval.number??"";
  $("approvalDate").value=approval.date??"";
@@ -1165,7 +1188,7 @@ const dateRange=range=>range.map(dateLabel).join(" – ");
 function renderSchedule(){
  const start=studyCohort()+year-1;
  const schedule=scheduleFor(year,term);
- $("editSchedule").hidden=isArchived(selected)||Boolean(academicSchedule[start]);
+ $("editSchedule").hidden=pilotViewer||isArchived(selected)||Boolean(academicSchedule[start]);
  $("editSchedule").textContent=schedule?"Редагувати графік півріччя":"Внести графік півріччя";
  $("scheduleTitle").textContent="Графік освітнього процесу · "+start+"–"+(start+1);
  const entries=schedule?[
@@ -1838,7 +1861,7 @@ function renderProgramPlans(list,query){
 }
 function fillProgramPlan(details,student){
  const subjects=student.catalogOnly?[]:loadOwnPlan(planKeyFor(student)).courses;
- const editable=!student.catalogOnly&&!isArchived(student);
+ const editable=!pilotViewer&&!student.catalogOnly&&!isArchived(student);
  const edit=(subject,name)=>openPlan(subject,{group:student,catalogName:name});
  const requirements=el("ul"), electives=el("ul");
  for(const subject of subjects){
@@ -2351,6 +2374,7 @@ function renderHome(workspace){
  if(previewAspirants)grid.classList.add("preview-home-sections");
  const sections=[1,"doctoralStudents","accreditation","supervisors","councils","doctoralCouncils","expertise","academicStaff","reporting","ratingIndicators"];
  for(const section of sections){
+  if(section==="ratingIndicators"&&(!cloudUser||pilotViewer))continue;
   const label=section===1?"Аспіранти":section==="supervisors"?"Наукові керівники":workspaceNames[section];
   const tile=button("",()=>openRosterSection(section===1?"aspirants":section));tile.className="home-card";
   if(["reporting","ratingIndicators"].includes(section))tile.classList.add("home-rating");
@@ -2684,7 +2708,7 @@ function renderDoctoralMembership(panel,name,year){
    if(excluded.has(id))continue;
    const card=doctoralPersonCard(candidate);
    const details=card.querySelector(".student-card-text");
-   if(cloudUser&&cloudState){
+   if(!pilotViewer&&cloudUser&&cloudState){
     const remove=button("Видалити",async()=>{
      if(!cloudUser||!cloudState)return;
      if(!confirm("Видалити "+displayPersonName(candidate)+" з картки цього НПП?"))return;
@@ -2876,9 +2900,9 @@ function openDissertationExpertise(defense,year,directory){
   if(!current.length)experts.append(el("li","Експертів ще не додано"));
   matches.replaceChildren();
   const atLimit=current.length>=dissertationExpertLimit;
-  searchLabel.hidden=atLimit;
+  searchLabel.hidden=pilotViewer||atLimit;
   const query=councilNameKey(search.value);
-  if(atLimit)return;
+  if(pilotViewer||atLimit)return;
   if(!query)return;
   const available=directory.filter(person=>councilNameKey(person.name).includes(query)&&!current.some(expert=>expert.key===councilNameKey(person.name)));
   for(const {name} of available.slice(0,12)){
@@ -2938,7 +2962,7 @@ function openDissertationExpertise(defense,year,directory){
   showTopic(input.value.trim());
  }else body.append(el("p",expertiseTopic||"Тему не зазначено"));
  body.append(el("h3","Експерти"),experts);
- if(cloudUser&&cloudState){
+ if(!pilotViewer&&cloudUser&&cloudState){
   body.append(searchLabel,matches);
   const reviewKey=defense.preliminaryKey??defense.referralId??entry;
   const saved=readRecord(preliminaryReviewKey)?.[reviewKey];
@@ -3376,7 +3400,7 @@ function renderRatingIndicators(workspace){
     if(preliminary)preliminaryHours+=hours;
    }else{
     description.append(el("div","Потребує перевірки"));
-    if(cloudUser&&cloudState){
+    if(!pilotViewer&&cloudUser&&cloudState){
      const approve=button("Затвердити",()=>{
       openRatingApprovalConfirmation({id,staff:staff.name,point,title:group.title,label,condition,hours,year});
      });
@@ -3565,7 +3589,7 @@ function renderAccreditationProgram(program){
  {
   const planned=plannedAccreditationDate(program);
   fields.append(el("dt","Запланована дата акредитації"),el("dd",planned?dateLabel(planned):"Не зазначено"));
-  if(cloudUser&&cloudState){
+  if(!pilotViewer&&cloudUser&&cloudState){
    const revision=cloudState.revision;
    const form=el("form"),label=el("label","Запланована дата акредитації"),input=el("input");
    input.type="date";input.value=planned;label.append(input);
@@ -3587,7 +3611,7 @@ function renderAccreditationProgram(program){
    };
   }
  }
- if(cloudUser&&cloudState){
+ if(!pilotViewer&&cloudUser&&cloudState){
   const edit=button(guarantor?"Редагувати гаранта":"Додати гаранта",()=>{
    const revision=cloudState?.revision;
    const form=el("form");form.className="workspace-card";
@@ -3742,7 +3766,7 @@ function openDoctoralStudent(card){
   ["Статус навчання",card.status],["Статус з",dateLabel(card.statusSince)]
  ])if(value)facts.append(el("dt",label),el("dd",value));
  body.replaceChildren(facts);
- if(cloudUser&&cloudState){
+ if(!pilotViewer&&cloudUser&&cloudState){
   const label=el("label","Рік навчання"),select=el("select");
   for(const [value,name] of [["","Не зазначено"],["1","1 рік навчання"],["2","2 рік навчання"]]){
    const option=el("option",name);option.value=value;select.append(option);
@@ -4317,8 +4341,8 @@ function render(){
  showStudentCouncils("studentCouncils",selected);
  const card=registryStudents.get(selected.id)??selected;
  const archived=isArchived(selected);
- $("addCourse").hidden=archived;
- $("chooseElective").hidden=archived||!electivesFor(selected).length;
+ $("addCourse").hidden=pilotViewer||archived;
+ $("chooseElective").hidden=pilotViewer||archived||!electivesFor(selected).length;
  const facts=[
   ["Період навчання",dateLabel(card.start)+" – "+dateLabel(card.end)],
   ["Форма навчання",card.mode],
@@ -4334,12 +4358,12 @@ function render(){
  const student=selected;
  approvalField.className="approval-fields";
  approvalField.append(el("span","Протокол № "+(approval.number||"—")),el("span","Дата: "+dateLabel(approval.date)));
- if(!archived)approvalField.append(button(approval.number?"Редагувати протокол":"Внести протокол",()=>openApproval(student)));
+ if(!pilotViewer&&!archived)approvalField.append(button(approval.number?"Редагувати протокол":"Внести протокол",()=>openApproval(student)));
  const status=card.status==="Академічна відпустка"&&card.leaveEnd?card.status+" до "+dateLabel(card.leaveEnd):card.status==="Завершив(-ла) навчання"?"Завершено навчання":card.status;
  const enrollment=el("dd",[status,courseLabel(courseNumber(card))].filter(Boolean).join(" · "));
  if(foreignStatus)enrollment.append(el("div","Аспірант-іноземець"));
  $("profile").append(el("dt","Затвердження теми"),approvalField,el("dt","Контингент"),enrollment);
- if(!archived&&cloudUser&&cloudState){
+ if(!pilotViewer&&!archived&&cloudUser&&cloudState){
   const actions=el("dd"),feedback=el("span");
   feedback.setAttribute("role","status");
   const referral=readExpertiseReferrals()[currentExpertiseYear()+":"+student.id];
@@ -4415,7 +4439,7 @@ function render(){
   row.append(subjectCell,el("td",subject.credits??"—"),el("td",subject.control||"—"),dates,el("td",result?.score??"—"));
   const tools=el("div");tools.className="course-actions";
   tools.append(button("Результат",()=>openResult(subject)),button("Відомість",()=>openGroup(subject)));
-  if(!archived)tools.append(button("Редагувати",()=>openPlan(subject)));
+  if(!pilotViewer&&!archived)tools.append(button("Редагувати",()=>openPlan(subject)));
   actions.append(tools);row.append(actions);body.append(row);
  }
  wrap.append(table);$("courses").append(wrap);
@@ -4423,7 +4447,7 @@ function render(){
 function openResult(subject){
  course=subject;$("resultForm").reset();$("resultError").textContent="";
  $("resultInfo").textContent=displayPersonName(selected.name)+" · "+subject.name;
- const archived=isArchived(selected);
+ const archived=pilotViewer||isArchived(selected);
  for(const id of ["resultDate","resultScore"])$(id).closest("label").hidden=archived;
  $("resultForm").querySelector("button.primary").hidden=archived;
  $("history").open=archived;
@@ -4441,7 +4465,7 @@ $("resultForm").onsubmit=async event=>{
 };
 function openGroup(subject){
  course=subject;$("groupForm").reset();$("groupError").textContent="";
- const archived=isArchived(selected);
+ const archived=pilotViewer||isArchived(selected);
  for(const id of ["planned","groupDate"])$(id).disabled=archived;
  $("groupForm").querySelector("button.primary").hidden=archived;
  $("groupForm").querySelector(".muted").hidden=archived;
@@ -4482,6 +4506,7 @@ function hasResults(subject){
  return Object.entries(data.results).some(([id,attempts])=>id.endsWith(':'+subject.id)&&attempts.length);
 }
 function openPlan(subject,{group=null,catalogName=""}={}){
+ if(pilotViewer)return;
  editing=subject;planEditorGroup=group;catalogDraftName=catalogName;
  $("planForm").reset();$("planError").textContent="";
  $("planTitle").textContent=subject?"Редагувати дисципліну":"Додати дисципліну";
@@ -4652,6 +4677,7 @@ $("quickSearch").onclick=()=>{
  $("previewGlobalQuery").focus({preventScroll:true});
 };
 function openRosterSection(section,fromReport=false){
+ if(section==="ratingIndicators"&&(!cloudUser||pilotViewer))return;
  reportRoster=fromReport;
  closeRecordPages();
  setMobileMenu(false);
@@ -4753,7 +4779,7 @@ window.addEventListener("online",()=>{
  cloudStatus(cloudUser?"Відновлення синхронізації…":cloudMessage);
  refreshExternalView();
 });
-import("./education-sync.js?v=2026-12-03.3").then(module=>{
+import("./education-sync.js?v=viewer-pilot-1").then(module=>{
  cloud=module;
  cloud.observe(user=>{
   cloudStop?.();
@@ -4765,7 +4791,11 @@ import("./education-sync.js?v=2026-12-03.3").then(module=>{
   registryStop=null;
   registryStudents=new Map();
   registryLoaded=false;
-  cloudUser=cloud.isOwner(user)?user:null;
+  pilotViewer=cloud.isPilotViewer(user);
+  pilotRegistry=null;
+  cloudUser=cloud.isOwner(user)||pilotViewer?user:null;
+  document.body.classList.toggle("pilot-viewer",pilotViewer);
+  if((!cloudUser||pilotViewer)&&rosterCourse==="ratingIndicators")rosterCourse="home";
   cloudState=null;
   lastCloudSync=null;
   for(const id of ["scheduleDialog","result","group","plan","approvalDialog","ratingApprovalConfirmation"])$(id).close();
@@ -4778,19 +4808,30 @@ import("./education-sync.js?v=2026-12-03.3").then(module=>{
    return;
   }
   cloudStatus("Завантаження даних облікового запису…");
-  cloudStop=cloud.watch(cloudUser,applyCloudState,error=>cloudStatus(syncError(error)));
   const currentUser=cloudUser;
+  if(pilotViewer){
+   cloudStop=cloud.watchPilot(currentUser,(next,cards)=>{
+    if(cloudUser!==currentUser)return;
+    registryStudents=projectRegistry(cards);
+    registryLoaded=true;
+    applyCloudState(next);
+   },error=>{cloudState=null;registryStudents=new Map();registryLoaded=false;refreshData();cloudStatus(syncError(error));});
+   return;
+  }
+  cloudStop=cloud.watch(cloudUser,applyCloudState,error=>cloudStatus(syncError(error)));
   ratingApprovalStop=cloud.watchRatingApprovals(currentUser,approved=>{
    if(cloudUser!==currentUser)return;
    const migrationReady=ratingApprovalsFromServer!==null;
    ratingApprovalsFromServer=approved;
    if(rosterCourse==="ratingIndicators"&&(!migrationReady||ratingStaffKey))renderWorkspace();
   },error=>console.warn("Окрема колекція затверджень недоступна.",error.code));
-  registryStop=cloud.watchRegistry(currentUser,cards=>{
+  registryStop=cloud.watchRegistry(currentUser,(cards,revision)=>{
    if(cloudUser!==currentUser)return;
    registryStudents=projectRegistry(cards);
    registryLoaded=true;
+   pilotRegistry={cards,revision};
    refreshData();
+   publishPilot();
   },error=>console.warn("Не вдалося оновити дані карток аспірантів.",error));
 
  });

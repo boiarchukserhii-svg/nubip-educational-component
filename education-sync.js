@@ -64,7 +64,7 @@ export function watchRegistry(user, receive, fail) {
       const documents = new Map(snapshot.docs.map(item => [item.id, item.data()]));
       const meta = documents.get("meta");
       if (!meta && documents.size === 0) {
-        receive([]);
+        receive([],0);
         return;
       }
       if (!Number.isSafeInteger(meta?.revision) || meta.revision < 1
@@ -81,7 +81,7 @@ export function watchRegistry(user, receive, fail) {
         if (!Array.isArray(rows)) throw Error("Некоректні дані реєстру аспірантів.");
         cards.push(...rows);
       }
-      receive(cards);
+      receive(cards,meta.revision);
     } catch (error) { fail(error); }
   }, fail);
 }
@@ -139,4 +139,58 @@ export async function migrateRatingApprovals(user, ids) {
   const migrated = readRatingApprovals(await getDocsFromServer(ratingApprovals(user)));
   if (!ids.every(id => migrated.has(id))) throw Error("Сервер не підтвердив усі затвердження.");
   return migrated;
+}
+
+const pilotCollection = () => collection(db,"nubipEducationViewerPilot","workspace","snapshot");
+export const isPilotViewer = user => Boolean(user?.emailVerified && user.email === "certification_dep@nubip.edu.ua"
+  && user.providerData.some(provider => provider.providerId === "google.com"));
+
+export function watchPilot(user,receive,fail) {
+  if (auth.currentUser?.uid !== user.uid || !isPilotViewer(user)) throw Error("Немає доступу до перегляду.");
+  return onSnapshot(pilotCollection(),{includeMetadataChanges:true},snapshot=>{
+    if (snapshot.metadata.fromCache || snapshot.metadata.hasPendingWrites) return;
+    try {
+      const docs=new Map(snapshot.docs.map(item=>[item.id,item.data()]));
+      const meta=docs.get("meta");
+      if (!meta) throw Error("Робочі дані для перегляду ще не опубліковано.");
+      const state=read({exists:()=>true,data:()=>meta});
+      if(!Number.isInteger(meta.count)||meta.count<0||meta.count>32)throw Error("Некоректний обсяг реєстру.");
+      const cards=[];
+      for(let index=0;index<meta.count;index++){
+        const part=docs.get("part-"+index);
+        if(part?.revision!==meta.revision||typeof part.data!=="string")throw Error("Реєстр отримано не повністю.");
+        const rows=JSON.parse(part.data);
+        if(!Array.isArray(rows))throw Error("Некоректні дані реєстру.");
+        cards.push(...rows);
+      }
+      receive(state,cards);
+    } catch(error){fail(error);}
+  },fail);
+}
+
+export async function publishPilot(user,sourceRevision,registryRevision,records,cards) {
+  const source=accountDocument(user), group=pilotCollection(), metaRef=doc(group,"meta");
+  const content=JSON.stringify(records), encoder=new TextEncoder();
+  if(encoder.encode(content).length>maxBytes)throw Error("Робочі дані перевищують обсяг сховища перегляду.");
+  const parts=[];
+  let pending=[],bytes=2;
+  for(const card of cards){
+    const item=JSON.stringify(card), size=encoder.encode(item).length+1;
+    if(size+2>maxBytes)throw Error("Картка перевищує обсяг сховища перегляду.");
+    if(bytes+size>maxBytes){parts.push("["+pending.join(",")+"]");pending=[];bytes=2;}
+    pending.push(item);bytes+=size;
+  }
+  if(pending.length)parts.push("["+pending.join(",")+"]");
+  if(parts.length>32)throw Error("Реєстр перевищує обсяг сховища перегляду.");
+  await runTransaction(db,async tx=>{
+    const registryRef=doc(db,"workspaces","aspirantura-nubip","registry","meta");
+    const [sourceSnapshot,registrySnapshot,meta]=await Promise.all([tx.get(source),tx.get(registryRef),tx.get(metaRef)]);
+    if((sourceSnapshot.data()?.revision??0)!==sourceRevision||(registrySnapshot.data()?.revision??0)!==registryRevision)return;
+    const previous=meta.data();
+    if(previous?.sourceRevision===sourceRevision&&previous.registryRevision===registryRevision&&previous.schema===1)return;
+    const revision=(previous?.revision??0)+1;
+    tx.set(metaRef,{revision,sourceRevision,registryRevision,schema:1,content,count:parts.length});
+    parts.forEach((data,index)=>tx.set(doc(group,"part-"+index),{revision,data}));
+    for(let index=parts.length;index<(previous?.count??0);index++)tx.delete(doc(group,"part-"+index));
+  });
 }
