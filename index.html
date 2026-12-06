@@ -1947,6 +1947,8 @@ function renderCurrentCouncils(workspace){
  const search=el("input");search.type="search";search.value=workspaceQuery;label.append(search);
  const list=el("div");list.className="council-profile";
  list.append(el("p","Завантаження реєстру…"));
+ const download=button("Експорт в Excel",()=>{});
+ download.disabled=true;
  workspace.append(yearsBar,label,list);
  const calendarYear=Number(kyivCalendar.format(new Date()).slice(0,4));
  const announcements=readCouncilData(defenseAnnouncementsUrl).catch(()=>null);
@@ -1958,6 +1960,7 @@ function renderCurrentCouncils(workspace){
   function showYear(year){
    selectedCouncilYear=year;
    const currentRequest=++request;
+   download.disabled=true;
    list.replaceChildren(el("p","Завантаження реєстру…"));
    search.oninput=()=>{workspaceQuery=search.value;};
    loadCouncilRegistry(year,true,announcements).then(index=>{
@@ -1970,6 +1973,16 @@ function renderCurrentCouncils(workspace){
       ...(membersByDefense.get(defense.defense_id)??[]).map(member=>member.name)
      ].join(" ")).includes(query));
      list.replaceChildren();
+     download.disabled=!matches.length;
+     download.onclick=()=>{
+      const rows=[["Шифр ради","ПІБ здобувача","Спеціальність","Дата захисту","Голова ради","Рецензенти"],
+       ...matches.map(defense=>{
+        const members=membersByDefense.get(defense.defense_id)??[];
+        const names=role=>members.filter(member=>member.role===role).map(member=>displayPersonName(member.name)).join("; ");
+        return [defense.council,displayPersonName(defense.candidate_display||defense.candidate),defense.specialty,dateLabel(defense.date),names("chair"),names("reviewer")];
+       })];
+      downloadReportWorkbook(councilWorkbook(rows,[["Рік захисту",year],["Рад",matches.length]],"Разові ради",[20,42,42,21,42,60]),"razovi-rady-"+year+".xlsx");
+     };
      if(!matches.length){list.append(el("p","Разових рад за цими умовами не знайдено"));return;}
      const cards=el("div");cards.className="council-cards";
      const peopleByName=studentsByCouncilName();
@@ -1989,6 +2002,7 @@ function renderCurrentCouncils(workspace){
   }
   const year=years.has(selectedCouncilYear)?selectedCouncilYear:orderedYears[0];
   yearFilter(yearsBar,"Рік захисту",orderedYears,year,showYear);
+  yearsBar.append(download);
   showYear(year);
  });
 }
@@ -2701,7 +2715,20 @@ function renderDoctoralCouncils(workspace){
   if(status)card.append(el("p",status));
   grid.append(card);
  }
- workspace.replaceChildren(grid);
+ const actions=el("div");actions.className="toolbar";
+ const download=button("Експорт в Excel",()=>{
+  const rows=[["Шифр ради","Спеціальності","Початок повноважень","Завершення повноважень","Статус","Голова ради","Заступники голови","Вчений секретар"],
+   ...records.map(record=>{
+    const [number,,start,end,specialties]=record;
+    const members=doctoralCouncilMembers[number]??[];
+    const names=role=>members.filter(member=>member[3]===role).map(([name])=>displayPersonName(name)).join("; ");
+    return ["Д 26.004."+number,specialties.join("; "),dateLabel(start),dateLabel(end),doctoralCouncilStatus(record,today),names(0),names(1),names(2)];
+   })];
+  downloadReportWorkbook(councilWorkbook(rows,[["Рад",records.length]],"Докторські ради",[20,70,24,26,28,42,55,42]),"doktorski-rady.xlsx");
+ });
+ download.disabled=!records.length;
+ actions.append(download);
+ workspace.replaceChildren(actions,grid);
 }
 const ratingCriteria=[
  [18,"Керівництво здобувачами освіти ОС «Доктор філософії»",[["Керівництво за умови виконання аспірантом індивідуального плану","50 год"],["Подвійне керівництво за умови виконання індивідуального плану","25 год кожному керівнику"],["Додатково за кожного аспіранта-іноземця","50 год"]]],
