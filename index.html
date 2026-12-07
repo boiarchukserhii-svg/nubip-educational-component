@@ -1715,6 +1715,12 @@ function supervisorGroups(nameKey){
  }
  return groups;
 }
+const supervisorExportStatuses=[
+ ["","Усі статуси"],
+ ["Навчається","Навчаються"],
+ ["Академічна відпустка","Перебувають в академічних відпустках"]
+];
+let supervisorExportStatus="";
 function renderSupervisors(list,query,archive){
  const groups=supervisorGroups(normalizeTitle),cards=el("div"),rows=[];
  cards.className="student-cards supervisor-cards";
@@ -1733,11 +1739,33 @@ function renderSupervisors(list,query,archive){
 
   cards.append(card);
  }
- const download=button("Експорт в Excel",()=>downloadReportWorkbook(councilWorkbook(
-  [["Науковий керівник","ПІБ аспіранта","ОНП","Початок навчання","Завершення навчання","Статус"],...rows],
-  [["Категорія",archive?"Архів":"У контингенті"],["Записів",rows.length]],"Наукові керівники",[42,42,55,23,25,30]),"naukovi-kerivnyky.xlsx"));
- download.disabled=!rows.length;
+ const exportRows=()=>archive||!supervisorExportStatus?rows:rows.filter(row=>row[5]===supervisorExportStatus);
+ const download=button("Експорт в Excel",()=>{
+  const matching=exportRows();
+  const filters=[["Категорія",archive?"Архів":"У контингенті"],["Записів",matching.length]];
+  if(!archive)filters.push(["Статус здобувачів",supervisorExportStatuses.find(([value])=>value===supervisorExportStatus)[1]]);
+  downloadReportWorkbook(councilWorkbook(
+   [["Науковий керівник","ПІБ аспіранта","ОНП","Початок навчання","Завершення навчання","Статус"],...matching],
+   filters,"Наукові керівники",[42,42,55,23,25,30]),"naukovi-kerivnyky.xlsx");
+ });
+ download.disabled=!exportRows().length;
  placeSectionExport(download);
+ $("supervisorExportStatus")?.remove();
+ if(!archive){
+  const label=el("label","Статус для експорту");
+  label.id="supervisorExportStatus";
+  const select=el("select");
+  for(const [value,title] of supervisorExportStatuses){
+   const option=el("option",title);option.value=value;select.append(option);
+  }
+  select.value=supervisorExportStatus;
+  select.onchange=()=>{
+   supervisorExportStatus=select.value;
+   download.disabled=!exportRows().length;
+  };
+  label.append(select);
+  download.before(label);
+ }
  list.append(cards.childElementCount?cards:el("p","Наукових керівників за цими умовами не знайдено"));
 }
 function renderAcademicStaff(workspace,archive){
@@ -4839,3 +4867,4 @@ import("./education-sync.js?v=viewer-pilot-2").then(module=>{
  });
 }).catch(error=>cloudStatus("Синхронізація недоступна. Дані зберігаються в цьому браузері."));
 </script><script src="./education-install.js?v=2026-12-03.3" defer></script></body></html>
+
