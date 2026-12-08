@@ -682,7 +682,7 @@ function readRecord(key){
 }
 function pilotData(records,cards){
  const sharedKeys=new Set([scheduleKey,accreditationPlansKey,dissertationExpertiseKey,expertiseReferralsKey,preliminaryReviewKey,
-  accreditationCertificatesKey,accreditationGuarantorsKey,doctoralRosterKey]);
+  accreditationCertificatesKey,accreditationGuarantorsKey,doctoralRosterKey,reportingOrderKey]);
  const filtered=Object.fromEntries(Object.entries(records).filter(([key])=>sharedKeys.has(key)||key.startsWith(ownKey+":")||key.startsWith(approvalKey)));
  const fields=["ID картки","Здобувач","Початок навчання","Завершення навчання","Освітня програма","ID ОП","Спеціальність",
   "Форма навчання","Джерело фінансування","Контингент","Курс","Статус по","Статус навчання","Структурний підрозділ",
@@ -2158,7 +2158,10 @@ function homeCaption(section,label){
 }
 const accreditationPlansKey="nubip-accreditation-planned-dates-v1";
 const plannedAccreditationDate=program=>cloudUser?(readRecord(accreditationPlansKey)?.[accreditationProgramKey(program)]??""):"";
+const reportingOrderKey="nubip-reporting-order-2026-12";
 function reportingRosterRows(start,finish,today){
+ const order=start==="2026-12-14"&&readRecord(reportingOrderKey);
+ if(order)return order.map(({id,program,year})=>({name:displayPersonName(registryStudents.get(id)?.name??""),program,year})).filter(row=>row.name);
  const threshold=new Date(start+"T00:00:00Z");
  threshold.setUTCMonth(threshold.getUTCMonth()+6);
  const minimumEnd=threshold.toISOString().slice(0,10);
@@ -2332,7 +2335,9 @@ function renderUpcomingDeadlines(){
   const reporting=[];
   for(let year=Number(today.slice(0,4));year<=Number(end.slice(0,4));year++){
    for(const month of ["06","12"]){
-    const start=year+"-"+month+"-15",finish=year+"-"+month+"-30";
+    const decemberOrder=year===2026&&month==="12"&&readRecord(reportingOrderKey);
+    const start=decemberOrder?"2026-12-14":year+"-"+month+"-15";
+    const finish=decemberOrder?"2026-12-31":year+"-"+month+"-30";
     if(finish>=today&&start<=end)reporting.push([start,"Звітування аспірантів",()=>openReportingRoster(start,finish),[],dateLabel(start)+" – "+dateLabel(finish)]);
    }
   }
@@ -2414,6 +2419,36 @@ function renderHome(workspace){
   grid.append(tile);
  }
  workspace.replaceChildren(grid);
+ if(cloudUser&&!pilotViewer&&cloudState&&registryLoaded){
+  const input=el("input");input.type="file";input.accept=".json";input.hidden=true;
+  const notice=el("p");notice.setAttribute("role","status");
+  const choose=button("Імпортувати накази",()=>input.click());
+  input.onchange=async()=>{
+   const file=input.files[0];input.value="";
+   if(!file)return;
+   choose.disabled=true;
+   try{
+    const data=JSON.parse(await file.text());
+    if(data.format!=="nubip-preparation-orders-2026-12"||!Array.isArray(data.reporting)||data.reporting.length!==467
+      ||new Set(data.reporting.map(row=>row.id)).size!==467
+      ||data.reporting.some(row=>!registryStudents.has(row.id)||!row.program||!Number.isInteger(row.year)))
+     throw Error("Список звітування не відповідає реєстру");
+    const current=doctoralRoster();
+    if(!current.some(row=>String(row.id)===data.completion.id&&councilNameKey(row.name)===councilNameKey(data.completion.name)))
+     throw Error("Картку докторанта для завершення підготовки не знайдено");
+    const roster=current.map(row=>String(row.id)===data.completion.id?{...row,...data.completion,id:row.id,name:row.name}:row);
+    for(const record of data.admissions){
+     const existing=roster.findIndex(row=>row.id===record.id||councilNameKey(row.name)===councilNameKey(record.name)&&row.start===record.start);
+     if(existing<0)roster.push(record);
+     else roster[existing]={...roster[existing],...record,id:roster[existing].id};
+    }
+    await writeCloud({...cloudState.records,[reportingOrderKey]:data.reporting,[doctoralRosterKey]:roster},cloudState.revision);
+    cloudStatus("Накази збережено");
+   }catch(error){notice.textContent=syncError(error);}
+   finally{choose.disabled=false;}
+  };
+  workspace.append(choose,input,notice);
+ }
  $("homeDeadlines").replaceChildren(renderUpcomingDeadlines());
 }
 const confirmedStaffDefenses2026=[
@@ -3793,7 +3828,7 @@ function openDoctoralStudent(card){
   ["Форма навчання",card.form],["Структурний підрозділ",card.department],
   ["Спеціальність",card.specialty],["Джерело підготовки",card.funding||"Не зазначено"],
   ["Науковий консультант",card.consultant?displayPersonName(card.consultant):"Не зазначено"],
-  ["Статус навчання",card.status],["Статус з",dateLabel(card.statusSince)]
+  ["Статус навчання",card.status],["Статус з",dateLabel(card.statusSince)],["Наказ",card.order]
  ])if(value)facts.append(el("dt",label),el("dd",value));
  body.replaceChildren(facts);
  if(!pilotViewer&&cloudUser&&cloudState){
