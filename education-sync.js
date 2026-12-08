@@ -153,6 +153,29 @@ const educationViewers = new Set([
 ]);
 export const isPilotViewer = user => Boolean(user?.emailVerified && educationViewers.has(user.email)
   && user.providerData.some(provider => provider.providerId === "google.com"));
+export const canRecordReporting = user => isPilotViewer(user)&&user.email==="aspirantura@nubip.edu.ua";
+const reportingChecks = () => collection(db,"nubipReporting","2026-12","checks");
+export function watchReportingChecks(user,receive,fail){
+  if(!isOwner(user)&&!isPilotViewer(user))throw Error("Немає доступу до звітування.");
+  return onSnapshot(reportingChecks(),{includeMetadataChanges:true},snapshot=>{
+    if(!snapshot.metadata.fromCache&&!snapshot.metadata.hasPendingWrites)
+      receive(Object.fromEntries(snapshot.docs.map(entry=>[entry.id,entry.data()])));
+  },fail);
+}
+export async function saveReportingCheck(user,id,expected,next){
+  if(auth.currentUser?.uid!==user.uid||(!isOwner(user)&&!canRecordReporting(user)))throw Error("Немає доступу до внесення позначок.");
+  const ref=doc(reportingChecks(),String(id));
+  return runTransaction(db,async tx=>{
+    const current=(await tx.get(ref)).data();
+    if(Boolean(current)!==Boolean(expected)||current&&(current.received!==expected.received||current.continued!==expected.continued||current.override!==expected.override))
+      throw Error("Картку вже змінили в іншому сеансі. Відкрийте список знову.");
+    if(!isOwner(user)&&((current?.received&&!next.received)||(current?.continued&&!next.continued)))
+      throw Error("Збережені позначки може виправити лише власник.");
+    const saved={...next,override:isOwner(user)||Boolean(current?.override)};
+    tx.set(ref,saved);
+    return saved;
+  });
+}
 
 export function watchPilot(user,receive,fail) {
   if (auth.currentUser?.uid !== user.uid || !isPilotViewer(user)) throw Error("Немає доступу до перегляду.");
@@ -203,3 +226,4 @@ export async function publishPilot(user,sourceRevision,registryRevision,records,
     for(let index=parts.length;index<(previous?.count??0);index++)tx.delete(doc(group,"part-"+index));
   });
 }
+
