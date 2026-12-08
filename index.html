@@ -77,7 +77,7 @@ section,aside{min-width:0;background:white;border:1px solid #dce6f1;border-radiu
 .reporting-student-card{width:100%;max-width:440px;border-radius:10px;margin:8px 0}
 .reporting-card-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
 .reporting-card-grid .reporting-student-card{max-width:none;margin:0}
-.reporting-student-card .student-card-name{grid-template-rows:auto}
+.reporting-student-card .student-card-name{min-height:4.05em;grid-template-rows:none;grid-auto-rows:minmax(1.35em,auto);align-content:start}
 .reporting-student-card .student-card-name>span{white-space:normal;overflow-wrap:anywhere}
 .reporting-student-card .student-card-mode{white-space:normal}
 .reporting-checklist{display:grid;gap:6px;margin-top:10px}
@@ -338,6 +338,7 @@ button.pilot-status:hover{background:#dcecff;color:#15447f}
 .mobile-given-names{display:none}
 @media(max-width:850px), (max-width:1100px) and (orientation:portrait){
  .student-card-name.compact-mobile-name{grid-template-rows:repeat(2,1.35em)}
+ .reporting-student-card .student-card-name.compact-mobile-name{grid-template-rows:none}
  .compact-mobile-name>span:nth-child(2),
  .compact-mobile-name>span:nth-child(3){display:none}
  .compact-mobile-name>.mobile-given-names{display:block}
