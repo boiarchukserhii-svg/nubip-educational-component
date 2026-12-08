@@ -3876,16 +3876,20 @@ function openDoctoralStudent(card){
   const consultantLabel=el("label","ПІБ наукового консультанта"),consultant=el("input");
   consultant.type="text";consultant.maxLength=150;consultant.value=card.consultant??"";
   consultantLabel.append(consultant);
+  const specialtyLabel=el("label","Спеціальність"),specialtyInput=el("input");
+  specialtyInput.type="text";specialtyInput.maxLength=300;specialtyInput.value=card.specialty??"";
+  specialtyLabel.append(specialtyInput);
   const status=el("p");status.setAttribute("role","status");
   const save=button("Зберегти",async()=>{
    save.disabled=true;
    try{
     const current=readRecord(doctoralRosterKey)??[];
-    await writeRecord(doctoralRosterKey,current.map(row=>row.id===card.id?{...row,year:select.value?Number(select.value):null,consultant:fixApostrophe(consultant.value).trim().replace(/\s+/g," ")}:row));
+    const specialty=fixApostrophe(specialtyInput.value).trim().replace(/\s+/g," ");
+    await writeRecord(doctoralRosterKey,current.map(row=>row.id===card.id?{...row,specialty,year:select.value?Number(select.value):null,consultant:fixApostrophe(consultant.value).trim().replace(/\s+/g," ")}:row));
     closeView(dialog);
    }catch(error){status.textContent=syncError(error);save.disabled=false;}
   });
-  body.append(label,consultantLabel,save,status);
+  body.append(label,specialtyLabel,consultantLabel,save,status);
  }
  showRecordView(dialog);
 }
