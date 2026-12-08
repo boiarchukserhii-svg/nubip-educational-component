@@ -3014,7 +3014,7 @@ function renderPlannedCouncils(workspace){
    if(!list.isConnected)return;
    const pending=pendingCouncilReferrals(official);
    notice.textContent=pending.length?"Очікують присвоєння шифру · "+pending.length:"Здобувачів без шифру ради немає";
-   list.className="student-cards";
+   list.className="reporting-card-grid";
    for(const referral of pending){
     const student=students.find(entry=>entry.id===referral.studentId);
     const record=registryStudents.get(referral.studentId)??student;
