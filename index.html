@@ -82,7 +82,10 @@ section,aside{min-width:0;background:white;border:1px solid #dce6f1;border-radiu
 .reporting-student-card .student-card-mode{white-space:normal}
 .reporting-checklist{display:grid;gap:6px;margin-top:10px}
 .reporting-checklist label{display:flex;align-items:flex-start;gap:8px;margin:0;font-size:.9rem}
-.reporting-checklist input[type=checkbox]{width:1.1rem;height:1.1rem;margin:2px 0 0;flex:none}
+.reporting-checklist input[type=checkbox]{appearance:none;display:grid;place-content:center;width:1.1rem;height:1.1rem;margin:2px 0 0;flex:none;padding:0;border:1px solid #7593af;border-radius:3px;background:#fff}
+.reporting-checklist input[type=checkbox]:checked::after{content:"";width:.52rem;height:.28rem;border:solid #185db1;border-width:0 0 2px 2px;transform:translateY(-1px) rotate(-45deg)}
+.reporting-checklist input[type=checkbox]:focus-visible{outline:2px solid #185db1;outline-offset:2px}
+.reporting-checklist input[type=checkbox]:disabled{border-color:#a8b9c9;background:#fff;opacity:1}
 .reporting-checklist [role=status]{margin:0}
 .reporting-checklist [role=status]:empty{display:none}
 .card-navigation{margin-bottom:12px}
