@@ -2307,14 +2307,13 @@ function openReportingRoster(start,finish){
  }
  const field=hasChecklist?"program":"year";
  const groups=[...new Set(rows.map(row=>row[field]))];
- for(const [index,key] of groups.entries()){
+ for(const key of groups){
   const matches=rows.filter(row=>row[field]===key);
   if(!matches.length)continue;
   const group=el("details");group.className="workspace-card";
   const count=matches.length;
   const countLabel=hasChecklist?count+" "+reportingCountForms[reportingCountPlural.select(count)]:count;
   group.append(el("summary",(hasChecklist?key:courseLabel(key))+" · "+countLabel));
-  group.open=hasChecklist&&index===0;
   const list=el(hasChecklist?"div":"ul");
   if(hasChecklist)list.className="reporting-card-grid";
   for(const row of matches)list.append(hasChecklist?reportingCard(row):el("li",row.name+" · "+row.program));
