@@ -75,6 +75,10 @@ section,aside{min-width:0;background:white;border:1px solid #dce6f1;border-radiu
 .student-card-name>span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .student-card-mode{display:inline-block;max-width:100%;margin-top:4px;padding:1px 6px;border-radius:5px;background:#edf3fb;color:#24568a;font-size:.875rem;font-weight:400;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;vertical-align:top}
 .reporting-student-card{width:100%;max-width:440px;border-radius:10px;margin:8px 0}
+.reporting-card-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.reporting-card-grid .reporting-student-card{max-width:none;margin:0}
+.reporting-student-card .student-card-name{grid-template-rows:auto}
+.reporting-student-card .student-card-name>span{white-space:normal;overflow-wrap:anywhere}
 .reporting-student-card .student-card-mode{white-space:normal}
 .reporting-checklist{display:grid;gap:6px;margin-top:10px}
 .reporting-checklist label{display:flex;align-items:flex-start;gap:8px;margin:0;font-size:.9rem}
@@ -689,7 +693,7 @@ function readRecord(key){
 }
 function pilotData(records,cards){
  const sharedKeys=new Set([scheduleKey,accreditationPlansKey,dissertationExpertiseKey,expertiseReferralsKey,preliminaryReviewKey,
-  accreditationCertificatesKey,accreditationGuarantorsKey,doctoralRosterKey,reportingOrderKey,reportingPilotKey]);
+  accreditationCertificatesKey,accreditationGuarantorsKey,doctoralRosterKey,reportingOrderKey,reportingPilotKey,"studentCardAccents"]);
  const filtered=Object.fromEntries(Object.entries(records).filter(([key])=>sharedKeys.has(key)||key.startsWith(ownKey+":")||key.startsWith(approvalKey)));
  const fields=["ID картки","Здобувач","Початок навчання","Завершення навчання","Освітня програма","ID ОП","Спеціальність",
   "Форма навчання","Джерело фінансування","Контингент","Курс","Статус по","Статус навчання","Структурний підрозділ",
@@ -976,6 +980,11 @@ function appendCompactMobileName(fullName,givenName,patronymic){
  mobileName.className="mobile-given-names";
  fullName.append(mobileName);
 }
+function hasFeminineAccent(name,id,accents){
+ if(accents.has(id))return true;
+ const parts=name.trim().split(/\s+/u);
+ return parts.length===3&&/(?:івна|ївна|евна|овна|ична)$/iu.test(parts[2]);
+}
 function personCard(name,subtitle,click,compactMobileName=false){
  name=displayPersonName(name);
  const card=click?button("",click):el("article"), text=el(click?"span":"div"), icon=el("span"), fullName=el("span");
@@ -1109,7 +1118,7 @@ function renderDirectory(matches){
     const subtitle=student.status==="Академічна відпустка"?"Академвідпустка":student.mode;
     const card=personCard(student.name,subtitle,()=>openStudent(student),true);
     card.id="student-card-"+student.id;
-    card.classList.toggle("feminine-accent",accents.has(student.id));
+    card.classList.toggle("feminine-accent",hasFeminineAccent(student.name,student.id,accents));
     const planned=plannedByStudent.get(student.id)??[];
     for(const label of planned){
      const badge=el("span",label);badge.className="student-card-planned";
@@ -2207,23 +2216,24 @@ function openReportingRoster(start,finish){
  const rows=reportingRosterRows(start,finish,today);
  const period=dateLabel(start)+" – "+dateLabel(finish);
  const body=$("reportingRosterBody");
- const pilotId=start==="2026-12-14"?readRecord(reportingOrderKey)?.[0]?.id:null;
- const pilot=pilotId?rows.find(row=>row.id===pilotId):null;
+ const hasChecklist=start==="2026-12-14"&&Boolean(readRecord(reportingOrderKey));
  const exportButton=button("Експорт в Excel",()=>{
-  const marks=pilot?readRecord(reportingPilotKey)?.[pilot.id]:null;
+  const marks=hasChecklist?readRecord(reportingPilotKey)??{}:{};
   const headers=["ПІБ","ОНП","Рік навчання"];
-  if(pilot)headers.push("Звіт отримано","Продовження навчання підтверджено");
+  if(hasChecklist)headers.push("Звіт отримано","Продовження навчання підтверджено");
   const values=[headers,...rows.map(row=>[row.name,row.program,courseLabel(row.year),
-   ...(pilot?row===pilot?[marks?.received?"Так":"Ні",marks?.continued?"Так":"Очікує рішення"]:["",""]:[])])];
+   ...(hasChecklist?[marks[row.id]?.received?"Так":"Ні",marks[row.id]?.continued?"Так":"Очікує рішення"]:[])])];
   const filters=[["Період звітування",period],["Аспірантів",rows.length]];
   downloadReportWorkbook(councilWorkbook(values,filters,"Звітування",[42,55,24,24,38]),"zvituvannia-"+start+".xlsx");
  });
  exportButton.disabled=!rows.length;
  const actions=el("div");actions.className="toolbar";actions.append(exportButton);
  body.replaceChildren(el("p",period),el("p","Аспірантів · "+rows.length),actions);
- if(pilot){
-  const card=personCard(pilot.name,pilot.program+" · "+courseLabel(pilot.year),null,true);
+ const accents=new Set(readRecord("studentCardAccents")??[]);
+ function reportingCard(row){
+  const card=personCard(row.name,row.program+" · "+courseLabel(row.year),null,true);
   card.classList.add("reporting-student-card");
+  card.classList.toggle("feminine-accent",hasFeminineAccent(row.name,row.id,accents));
   const checklist=el("div");checklist.className="reporting-checklist";
   const receivedLabel=el("label"), continuedLabel=el("label");
   const received=el("input"), continued=el("input");
@@ -2233,7 +2243,7 @@ function openReportingRoster(start,finish){
   const notice=el("p");notice.setAttribute("role","status");
   const editable=Boolean(cloudUser&&cloudState&&!pilotViewer);
   function syncChecks(busy=false){
-   const marks=readRecord(reportingPilotKey)?.[pilot.id];
+   const marks=readRecord(reportingPilotKey)?.[row.id];
    received.checked=Boolean(marks?.received);
    continued.checked=Boolean(marks?.continued);
    received.disabled=busy||!editable||continued.checked;
@@ -2243,7 +2253,7 @@ function openReportingRoster(start,finish){
    const marks=readRecord(reportingPilotKey)??{};
    const next={received:received.checked,continued:received.checked&&continued.checked};
    syncChecks(true);
-   try{await writeRecord(reportingPilotKey,{...marks,[pilot.id]:next});notice.textContent="Збережено";}
+   try{await writeRecord(reportingPilotKey,{...marks,[row.id]:next});notice.textContent="Збережено";}
    catch(error){notice.textContent=syncError(error);}
    finally{syncChecks();}
   }
@@ -2251,15 +2261,19 @@ function openReportingRoster(start,finish){
   syncChecks();
   checklist.append(receivedLabel,continuedLabel,notice);
   card.querySelector(".student-card-text").append(checklist);
-  body.append(card);
+  return card;
  }
- for(const year of [...new Set(rows.map(row=>row.year))]){
-  const matches=rows.filter(row=>row.year===year&&row!==pilot);
+ const field=hasChecklist?"program":"year";
+ const groups=[...new Set(rows.map(row=>row[field]))];
+ for(const [index,key] of groups.entries()){
+  const matches=rows.filter(row=>row[field]===key);
   if(!matches.length)continue;
   const group=el("details");group.className="workspace-card";
-  group.append(el("summary",courseLabel(year)+" · "+matches.length));
-  const list=el("ul");
-  for(const row of matches)list.append(el("li",row.name+" · "+row.program));
+  group.append(el("summary",(hasChecklist?key:courseLabel(key))+" · "+matches.length));
+  group.open=hasChecklist&&index===0;
+  const list=el(hasChecklist?"div":"ul");
+  if(hasChecklist)list.className="reporting-card-grid";
+  for(const row of matches)list.append(hasChecklist?reportingCard(row):el("li",row.name+" · "+row.program));
   group.append(list);body.append(group);
  }
  if(!rows.length)body.append(el("p","За цими умовами аспірантів не знайдено"));
