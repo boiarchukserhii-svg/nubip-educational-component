@@ -2180,6 +2180,8 @@ const accreditationPlansKey="nubip-accreditation-planned-dates-v1";
 const plannedAccreditationDate=program=>cloudUser?(readRecord(accreditationPlansKey)?.[accreditationProgramKey(program)]??""):"";
 const reportingOrderKey="nubip-reporting-order-2026-12";
 const reportingPilotKey="nubip-reporting-checklist-2026-12";
+const reportingCountForms={one:"особа",few:"особи",many:"осіб",other:"осіб"};
+const reportingCountPlural=new Intl.PluralRules("uk");
 let reportingChecks=null,reportingChecksStop=null;
 function savedReportingChecks(){
  const legacy=readRecord(reportingPilotKey)??{};
@@ -2309,7 +2311,9 @@ function openReportingRoster(start,finish){
   const matches=rows.filter(row=>row[field]===key);
   if(!matches.length)continue;
   const group=el("details");group.className="workspace-card";
-  group.append(el("summary",(hasChecklist?key:courseLabel(key))+" · "+matches.length));
+  const count=matches.length;
+  const countLabel=hasChecklist?count+" "+reportingCountForms[reportingCountPlural.select(count)]:count;
+  group.append(el("summary",(hasChecklist?key:courseLabel(key))+" · "+countLabel));
   group.open=hasChecklist&&index===0;
   const list=el(hasChecklist?"div":"ul");
   if(hasChecklist)list.className="reporting-card-grid";
