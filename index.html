@@ -2968,6 +2968,7 @@ function appendRatingMigration(catalog){
 const dissertationExpertiseKey="nubip-dissertation-expertise-v1";
 const expertiseReferralsKey="nubip-dissertation-expertise-referrals-v1";
 let selectedExpertiseYear;
+let returnFromExpertise=null;
 const legacyExpertiseYear=2026;
 const currentExpertiseYear=()=>Number(kyivCalendar.format(new Date()).slice(0,4));
 const readExpertiseReferrals=()=>cloudUser?readRecord(expertiseReferralsKey)??{}:{};
@@ -3090,17 +3091,26 @@ function renderPlannedCouncils(workspace){
   }).catch(error=>{if(list.isConnected)notice.textContent=syncError(error);});
 }
 async function referToExpertise(student){
+ const origin={section:rosterCourse,workspaceQuery,rosterFilters:{...rosterFilters},reportRoster,
+  previewArchive,previewYear,previewStatus,previewSpecialty,reportStudyForm,previewReturnScroll,
+  search:$("search").value,scroll:window.scrollY,returnToCouncil:previewCouncilOrigin};
  const referrals=readExpertiseReferrals();
  const existing=Object.values(referrals).filter(referral=>referral.studentId===student.id).sort((a,b)=>b.year-a.year)[0];
  const year=existing?.year??currentExpertiseYear();
  const id=year+":"+student.id;
  if(!referrals[id]){
-  await writeRecord(expertiseReferralsKey,{...referrals,[id]:{id,year,studentId:student.id,name:student.name,topic:""}});
+  await writeRecord(expertiseReferralsKey,{...referrals,[id]:{id,year,studentId:student.id,name:student.name,topic:"",referredAt:new Date().toISOString()}});
  }
  selectedExpertiseYear=year;
+ returnFromExpertise=()=>{
+  openRosterSection(origin.section,origin.reportRoster);
+  ({workspaceQuery,rosterFilters,previewArchive,previewYear,previewStatus,previewSpecialty,reportStudyForm}=origin);
+  $("search").value=origin.search;
+  openStudent(students.find(entry=>entry.id===student.id)??student,origin.returnToCouncil);
+  previewReturnScroll=origin.previewReturnScroll;
+  window.scrollTo(0,origin.scroll);
+ };
  openRosterSection("expertise");
- workspaceQuery=student.name;
- renderWorkspace();
 }
 const dissertationExpertLimit=2;
 
@@ -3328,12 +3338,13 @@ function expertiseRecords(year,registry,assignments=readRecord(dissertationExper
    const manualId="student:"+referral.studentId;
    const expertiseId=assignments[year+":"+manualId]?.length?manualId:defense.expertiseId;
    const preliminaryKey=reviews[referral.id]?referral.id:reviews[defense.preliminaryKey]?defense.preliminaryKey:referral.id;
-   records[records.indexOf(defense)]={...defense,expertiseId,preliminaryKey,referralId:referral.id,expertiseTopic:referral.topic??""};
+   records[records.indexOf(defense)]={...defense,expertiseId,preliminaryKey,referralId:referral.id,expertiseTopic:referral.topic??"",referredAt:referral.referredAt};
   }else{
-   records.push({defense_id:"student:"+referral.studentId,candidate:name,expertiseTopic:referral.topic??"",referralId:referral.id});
+   records.push({defense_id:"student:"+referral.studentId,candidate:name,expertiseTopic:referral.topic??"",referralId:referral.id,referredAt:referral.referredAt});
   }
  }
- records.sort((a,b)=>rosterCollator.compare(a.candidate_display||a.candidate,b.candidate_display||b.candidate));
+ records.sort((a,b)=>(b.referredAt??"").localeCompare(a.referredAt??"")||
+  rosterCollator.compare(a.candidate_display||a.candidate,b.candidate_display||b.candidate));
  // The 2026 workspace was initially populated from the annual council register.
  return records.filter(defense=>defense.referralId||
   assignments[expertiseEntryKey(year,defense)]?.length||reviews[defense.preliminaryKey]||
@@ -3359,7 +3370,11 @@ function renderDissertationExpertise(workspace){
  const cards=el("div");cards.className="student-cards supervisor-cards";
  const download=button("Експорт в Excel",()=>{});
  download.disabled=true;
- workspace.replaceChildren(yearsBar,label,cards,status);
+ const navigation=el("div");navigation.className="toolbar";
+ if(returnFromExpertise)navigation.append(button("Назад до картки аспіранта",()=>{
+  const restore=returnFromExpertise;returnFromExpertise=null;restore();
+ }));
+ workspace.replaceChildren(navigation,yearsBar,label,cards,status);
  const years=expertiseReportYears(currentYear);
  label.hidden=false;
  let request=0;
@@ -3393,7 +3408,9 @@ function renderDissertationExpertise(workspace){
     cards.replaceChildren();
     for(const defense of filtered){
      const name=defense.candidate_display||defense.candidate;
-     const card=personCard(name,"",()=>openDissertationExpertise(defense,year,directory),true);
+     const date=defense.referredAt?new Date(defense.referredAt):null;
+     const caption=date&&!Number.isNaN(date.getTime())?"Передано "+dateLabel(kyivCalendar.format(date)):"";
+     const card=personCard(name,caption,()=>openDissertationExpertise(defense,year,directory),true);
      cards.append(card);
     }
     status.hidden=Boolean(cards.childElementCount);
@@ -4959,6 +4976,7 @@ $("quickSearch").onclick=()=>{
 };
 function openRosterSection(section,fromReport=false){
  if(section==="ratingIndicators"&&(!cloudUser||pilotViewer))return;
+ if(section!=="expertise")returnFromExpertise=null;
  reportRoster=fromReport;
  closeRecordPages();
  setMobileMenu(false);
