@@ -2480,38 +2480,6 @@ function renderHome(workspace){
   grid.append(tile);
  }
  workspace.replaceChildren(grid);
- if(cloudUser&&!pilotViewer&&cloudState&&registryLoaded){
-  const input=el("input");input.type="file";input.accept=".json";input.hidden=true;
-  const notice=el("p");notice.setAttribute("role","status");
-  const choose=button("Імпортувати накази",()=>input.click());
-  input.onchange=async()=>{
-   const file=input.files[0];input.value="";
-   if(!file||!cloudUser||pilotViewer||!cloudState)return;
-   choose.disabled=true;
-   try{
-    const data=JSON.parse(await file.text());
-    if(data.format!=="nubip-preparation-orders-2026-12"||!Array.isArray(data.reporting)||data.reporting.length!==467
-      ||new Set(data.reporting.map(row=>row.id)).size!==467
-      ||data.reporting.some(row=>!registryStudents.has(row.id)||!row.program||!Number.isInteger(row.year)))
-     throw Error("Список звітування не відповідає реєстру");
-    const current=doctoralRoster();
-    if(!current.some(row=>String(row.id)===data.completion.id&&councilNameKey(row.name)===councilNameKey(data.completion.name)))
-     throw Error("Картку докторанта для завершення підготовки не знайдено");
-    const roster=current.map(row=>String(row.id)===data.completion.id?{...row,...data.completion,id:row.id,name:row.name}:row);
-    for(const record of data.admissions){
-     const existing=roster.findIndex(row=>row.id===record.id||councilNameKey(row.name)===councilNameKey(record.name)&&row.start===record.start);
-     if(existing<0)roster.push(record);
-     else roster[existing]={...roster[existing],...record,id:roster[existing].id};
-    }
-    await writeCloud({...cloudState.records,[reportingOrderKey]:data.reporting,[doctoralRosterKey]:roster},cloudState.revision);
-    cloudStatus("Накази збережено");
-   }catch(error){notice.textContent=syncError(error);}
-   finally{choose.disabled=false;}
-  };
-  const action=el("div");action.id="ownerOrderImport";action.className="toolbar";
-  action.append(choose,input,notice);
-  $("previewGlobalSearch").after(action);
- }
  $("homeDeadlines").replaceChildren(renderUpcomingDeadlines());
 }
 const confirmedStaffDefenses2026=[
@@ -4339,7 +4307,6 @@ function renderReporting(workspace){
  }
 }
 function renderWorkspace(){
- $("ownerOrderImport")?.remove();
  const workspace=$("departmentWorkspace");
  if(rosterCourse==="globalSearch"){renderPreviewGlobalSearch(workspace);return;}
  if(rosterCourse==="home"){renderHome(workspace);return;}
