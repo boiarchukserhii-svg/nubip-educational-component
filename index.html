@@ -3408,9 +3408,7 @@ function renderDissertationExpertise(workspace){
     cards.replaceChildren();
     for(const defense of filtered){
      const name=defense.candidate_display||defense.candidate;
-     const date=defense.referredAt?new Date(defense.referredAt):null;
-     const caption=date&&!Number.isNaN(date.getTime())?"Передано "+dateLabel(kyivCalendar.format(date)):"";
-     const card=personCard(name,caption,()=>openDissertationExpertise(defense,year,directory),true);
+     const card=personCard(name,"",()=>openDissertationExpertise(defense,year,directory),true);
      cards.append(card);
     }
     status.hidden=Boolean(cards.childElementCount);
