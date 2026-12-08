@@ -682,7 +682,7 @@ function readRecord(key){
 }
 function pilotData(records,cards){
  const sharedKeys=new Set([scheduleKey,accreditationPlansKey,dissertationExpertiseKey,expertiseReferralsKey,preliminaryReviewKey,
-  accreditationCertificatesKey,accreditationGuarantorsKey,doctoralRosterKey,reportingOrderKey]);
+  accreditationCertificatesKey,accreditationGuarantorsKey,doctoralRosterKey,reportingOrderKey,reportingPilotKey]);
  const filtered=Object.fromEntries(Object.entries(records).filter(([key])=>sharedKeys.has(key)||key.startsWith(ownKey+":")||key.startsWith(approvalKey)));
  const fields=["ID картки","Здобувач","Початок навчання","Завершення навчання","Освітня програма","ID ОП","Спеціальність",
   "Форма навчання","Джерело фінансування","Контингент","Курс","Статус по","Статус навчання","Структурний підрозділ",
@@ -2159,9 +2159,10 @@ function homeCaption(section,label){
 const accreditationPlansKey="nubip-accreditation-planned-dates-v1";
 const plannedAccreditationDate=program=>cloudUser?(readRecord(accreditationPlansKey)?.[accreditationProgramKey(program)]??""):"";
 const reportingOrderKey="nubip-reporting-order-2026-12";
+const reportingPilotKey="nubip-reporting-checklist-2026-12";
 function reportingRosterRows(start,finish,today){
  const order=start==="2026-12-14"&&readRecord(reportingOrderKey);
- if(order)return order.map(({id,program,year})=>({name:displayPersonName(registryStudents.get(id)?.name??""),program,year})).filter(row=>row.name);
+ if(order)return order.map(({id,program,year})=>({id,name:displayPersonName(registryStudents.get(id)?.name??""),program,year})).filter(row=>row.name);
  const threshold=new Date(start+"T00:00:00Z");
  threshold.setUTCMonth(threshold.getUTCMonth()+6);
  const minimumEnd=threshold.toISOString().slice(0,10);
@@ -2199,16 +2200,51 @@ function openReportingRoster(start,finish){
  const rows=reportingRosterRows(start,finish,today);
  const period=dateLabel(start)+" – "+dateLabel(finish);
  const body=$("reportingRosterBody");
+ const pilotId=start==="2026-12-14"?readRecord(reportingOrderKey)?.[0]?.id:null;
+ const pilot=pilotId?rows.find(row=>row.id===pilotId):null;
  const exportButton=button("Експорт в Excel",()=>{
-  const values=[["ПІБ","ОНП","Рік навчання"],...rows.map(row=>[row.name,row.program,courseLabel(row.year)])];
+  const marks=pilot?readRecord(reportingPilotKey)?.[pilot.id]:null;
+  const headers=["ПІБ","ОНП","Рік навчання"];
+  if(pilot)headers.push("Звіт отримано","Продовження навчання підтверджено");
+  const values=[headers,...rows.map(row=>[row.name,row.program,courseLabel(row.year),
+   ...(pilot?row===pilot?[marks?.received?"Так":"Ні",marks?.continued?"Так":"Очікує рішення"]:["",""]:[])])];
   const filters=[["Період звітування",period],["Аспірантів",rows.length]];
-  downloadReportWorkbook(councilWorkbook(values,filters,"Звітування",[42,55,24]),"zvituvannia-"+start+".xlsx");
+  downloadReportWorkbook(councilWorkbook(values,filters,"Звітування",[42,55,24,24,38]),"zvituvannia-"+start+".xlsx");
  });
  exportButton.disabled=!rows.length;
  const actions=el("div");actions.className="toolbar";actions.append(exportButton);
  body.replaceChildren(el("p",period),el("p","Аспірантів · "+rows.length),actions);
+ if(pilot){
+  const card=el("article");card.className="workspace-card";
+  const receivedLabel=el("label","Звіт отримано"), continuedLabel=el("label","Продовження навчання підтверджено");
+  const received=el("input"), continued=el("input");
+  received.type=continued.type="checkbox";
+  receivedLabel.prepend(received);continuedLabel.prepend(continued);
+  const notice=el("p");notice.setAttribute("role","status");
+  const editable=Boolean(cloudUser&&cloudState&&!pilotViewer);
+  function syncChecks(busy=false){
+   const marks=readRecord(reportingPilotKey)?.[pilot.id];
+   received.checked=Boolean(marks?.received);
+   continued.checked=Boolean(marks?.continued);
+   received.disabled=busy||!editable||continued.checked;
+   continued.disabled=busy||!editable||!received.checked;
+  }
+  async function saveChecks(){
+   const marks=readRecord(reportingPilotKey)??{};
+   const next={received:received.checked,continued:received.checked&&continued.checked};
+   syncChecks(true);
+   try{await writeRecord(reportingPilotKey,{...marks,[pilot.id]:next});notice.textContent="Збережено";}
+   catch(error){notice.textContent=syncError(error);}
+   finally{syncChecks();}
+  }
+  received.onchange=continued.onchange=saveChecks;
+  syncChecks();
+  card.append(el("h3",pilot.name),el("p",pilot.program+" · "+courseLabel(pilot.year)),receivedLabel,continuedLabel,notice);
+  body.append(card);
+ }
  for(const year of [...new Set(rows.map(row=>row.year))]){
-  const matches=rows.filter(row=>row.year===year);
+  const matches=rows.filter(row=>row.year===year&&row!==pilot);
+  if(!matches.length)continue;
   const group=el("details");group.className="workspace-card";
   group.append(el("summary",courseLabel(year)+" · "+matches.length));
   const list=el("ul");
