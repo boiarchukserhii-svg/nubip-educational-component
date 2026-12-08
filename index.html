@@ -2257,11 +2257,13 @@ function openReportingRoster(start,finish){
   const owner=Boolean(cloudUser&&cloudState&&!pilotViewer);
   const editable=owner||Boolean(cloudUser&&cloudState&&reportingChecks&&cloud.canRecordReporting(cloudUser));
   const snapshot=()=>{const marks=savedReportingChecks()[row.id];return {received:Boolean(marks?.received),continued:Boolean(marks?.continued)};};
-  let saved=snapshot(),stored=reportingChecks?.[row.id];
+  let saved=snapshot(),stored=reportingChecks?.[row.id],savedNoticeTimer;
   function syncChecks(busy=false){
    received.disabled=busy||!editable||(!owner&&saved.received);
    continued.disabled=busy||!editable||!received.checked||(!owner&&saved.continued);
-   save.disabled=busy||!editable||(received.checked===saved.received&&continued.checked===saved.continued);
+   const changed=received.checked!==saved.received||continued.checked!==saved.continued;
+   save.hidden=!editable||!changed;
+   save.disabled=busy||save.hidden;
   }
   async function saveChecks(){
    const next={received:received.checked,continued:received.checked&&continued.checked};
@@ -2277,14 +2279,15 @@ function openReportingRoster(start,finish){
      await writeRecord(reportingPilotKey,{...(readRecord(reportingPilotKey)??{}),[row.id]:next});
     }else throw Error("Сховище звітування недоступне.");
     saved=next;
-    notice.textContent="Позначки збережено";
+    notice.textContent="Збережено";
+    savedNoticeTimer=setTimeout(()=>{notice.textContent="";},5000);
    }
    catch(error){notice.textContent=syncError(error);}
    finally{syncChecks();}
   }
   received.checked=saved.received;continued.checked=saved.continued;
-  if(saved.received||saved.continued)notice.textContent="Позначки збережено";
   received.onchange=continued.onchange=()=>{
+   clearTimeout(savedNoticeTimer);
    if(!received.checked)continued.checked=false;
    notice.textContent="Є незбережені зміни";
    syncChecks();
