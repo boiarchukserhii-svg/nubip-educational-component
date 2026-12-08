@@ -74,6 +74,13 @@ section,aside{min-width:0;background:white;border:1px solid #dce6f1;border-radiu
 .student-card-name{display:grid;grid-template-rows:repeat(3,1.35em);line-height:1.35}
 .student-card-name>span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .student-card-mode{display:inline-block;max-width:100%;margin-top:4px;padding:1px 6px;border-radius:5px;background:#edf3fb;color:#24568a;font-size:.875rem;font-weight:400;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;vertical-align:top}
+.reporting-student-card{width:100%;max-width:440px;border-radius:10px;margin:8px 0}
+.reporting-student-card .student-card-mode{white-space:normal}
+.reporting-checklist{display:grid;gap:6px;margin-top:10px}
+.reporting-checklist label{display:flex;align-items:flex-start;gap:8px;margin:0;font-size:.9rem}
+.reporting-checklist input[type=checkbox]{width:1.1rem;height:1.1rem;margin:2px 0 0;flex:none}
+.reporting-checklist [role=status]{margin:0}
+.reporting-checklist [role=status]:empty{display:none}
 .card-navigation{margin-bottom:12px}
 .preview-breadcrumbs:not([hidden]){display:flex;align-items:center;flex-wrap:wrap;gap:5px 8px;margin:0 0 8px;font-size:.9rem}
 .preview-breadcrumbs button{background:none;border:0;padding:3px 0;color:#15447f;text-decoration:underline}
@@ -971,7 +978,7 @@ function appendCompactMobileName(fullName,givenName,patronymic){
 }
 function personCard(name,subtitle,click,compactMobileName=false){
  name=displayPersonName(name);
- const card=button("",click), text=el("span"), icon=el("span"), fullName=el("span");
+ const card=click?button("",click):el("article"), text=el(click?"span":"div"), icon=el("span"), fullName=el("span");
  const [surname,givenName,...patronymic]=name.trim().split(/\s+/);
  card.className="student-card";
  card.title=name;
@@ -2215,11 +2222,14 @@ function openReportingRoster(start,finish){
  const actions=el("div");actions.className="toolbar";actions.append(exportButton);
  body.replaceChildren(el("p",period),el("p","Аспірантів · "+rows.length),actions);
  if(pilot){
-  const card=el("article");card.className="workspace-card";
-  const receivedLabel=el("label","Звіт отримано"), continuedLabel=el("label","Продовження навчання підтверджено");
+  const card=personCard(pilot.name,pilot.program+" · "+courseLabel(pilot.year),null,true);
+  card.classList.add("reporting-student-card");
+  const checklist=el("div");checklist.className="reporting-checklist";
+  const receivedLabel=el("label"), continuedLabel=el("label");
   const received=el("input"), continued=el("input");
   received.type=continued.type="checkbox";
-  receivedLabel.prepend(received);continuedLabel.prepend(continued);
+  receivedLabel.append(received,el("span","Звіт отримано"));
+  continuedLabel.append(continued,el("span","Продовження навчання підтверджено"));
   const notice=el("p");notice.setAttribute("role","status");
   const editable=Boolean(cloudUser&&cloudState&&!pilotViewer);
   function syncChecks(busy=false){
@@ -2239,7 +2249,8 @@ function openReportingRoster(start,finish){
   }
   received.onchange=continued.onchange=saveChecks;
   syncChecks();
-  card.append(el("h3",pilot.name),el("p",pilot.program+" · "+courseLabel(pilot.year)),receivedLabel,continuedLabel,notice);
+  checklist.append(receivedLabel,continuedLabel,notice);
+  card.querySelector(".student-card-text").append(checklist);
   body.append(card);
  }
  for(const year of [...new Set(rows.map(row=>row.year))]){
@@ -2455,36 +2466,6 @@ function renderHome(workspace){
   grid.append(tile);
  }
  workspace.replaceChildren(grid);
- if(cloudUser&&!pilotViewer&&cloudState&&registryLoaded){
-  const input=el("input");input.type="file";input.accept=".json";input.hidden=true;
-  const notice=el("p");notice.setAttribute("role","status");
-  const choose=button("Імпортувати накази",()=>input.click());
-  input.onchange=async()=>{
-   const file=input.files[0];input.value="";
-   if(!file)return;
-   choose.disabled=true;
-   try{
-    const data=JSON.parse(await file.text());
-    if(data.format!=="nubip-preparation-orders-2026-12"||!Array.isArray(data.reporting)||data.reporting.length!==467
-      ||new Set(data.reporting.map(row=>row.id)).size!==467
-      ||data.reporting.some(row=>!registryStudents.has(row.id)||!row.program||!Number.isInteger(row.year)))
-     throw Error("Список звітування не відповідає реєстру");
-    const current=doctoralRoster();
-    if(!current.some(row=>String(row.id)===data.completion.id&&councilNameKey(row.name)===councilNameKey(data.completion.name)))
-     throw Error("Картку докторанта для завершення підготовки не знайдено");
-    const roster=current.map(row=>String(row.id)===data.completion.id?{...row,...data.completion,id:row.id,name:row.name}:row);
-    for(const record of data.admissions){
-     const existing=roster.findIndex(row=>row.id===record.id||councilNameKey(row.name)===councilNameKey(record.name)&&row.start===record.start);
-     if(existing<0)roster.push(record);
-     else roster[existing]={...roster[existing],...record,id:roster[existing].id};
-    }
-    await writeCloud({...cloudState.records,[reportingOrderKey]:data.reporting,[doctoralRosterKey]:roster},cloudState.revision);
-    cloudStatus("Накази збережено");
-   }catch(error){notice.textContent=syncError(error);}
-   finally{choose.disabled=false;}
-  };
-  workspace.append(choose,input,notice);
- }
  $("homeDeadlines").replaceChildren(renderUpcomingDeadlines());
 }
 const confirmedStaffDefenses2026=[
