@@ -393,7 +393,16 @@ button.pilot-status:hover{background:#dcecff;color:#15447f}
  .rating-activity-name{display:grid;grid-template-rows:repeat(3,minmax(1.2em,auto));line-height:1.2;overflow-wrap:anywhere}
 }
 .rating-directory-tools{display:grid;grid-template-columns:minmax(105px,1fr) minmax(0,2fr) minmax(130px,1fr);gap:8px;margin:10px 0}
-#dissertationExpertiseBody label{display:block;margin-block:12px 6px}
+#dissertationExpertiseBody label{display:grid;gap:4px;min-width:0}
+#dissertationExpertiseBody .expertise-year{display:flex;flex-wrap:wrap;align-items:flex-end;gap:8px;margin-bottom:16px}
+#dissertationExpertiseBody .expertise-year label{width:9rem;max-width:100%}
+#dissertationExpertiseBody .expertise-year button{flex:none;width:auto}
+#dissertationExpertiseBody .expertise-year [role=status]{flex-basis:100%;margin:0}
+#dissertationExpertiseBody .expertise-year [role=status]:empty{display:none}
+#dissertationExpertiseBody .expertise-fields{display:grid;gap:8px;margin:8px 0 16px}
+#dissertationExpertiseBody .expertise-fields>button{justify-self:start}
+#dissertationExpertiseBody .expertise-route{display:flex;flex-wrap:wrap;gap:8px;margin:8px 0}
+#dissertationExpertiseBody .expertise-expert-search{margin:8px 0}
 #dissertationExpertiseBody .pilot-list:empty{display:none}
 @media(max-width:600px){.rating-directory-tools{grid-template-columns:minmax(0,1fr)}}
 .council-year-buttons{display:flex;flex-wrap:wrap;gap:.5rem;margin-bottom:.75rem}
@@ -3188,6 +3197,7 @@ function openDissertationExpertise(defense,year,directory){
  const experts=el("ul");experts.className="pilot-list";
  const message=el("p");message.setAttribute("role","status");
  const searchLabel=el("label","Пошук НПП за ПІБ"),search=el("input");
+ searchLabel.className="expertise-expert-search";
  search.type="search";searchLabel.append(search);
  const matches=el("ul");matches.className="pilot-list";
  function update(){
@@ -3223,7 +3233,7 @@ function openDissertationExpertise(defense,year,directory){
  }
  search.oninput=update;
  const expertiseTopic=defense.expertiseTopic??defense.topic??"";
- const yearField=el("div");yearField.className="toolbar";
+ const yearField=el("div");yearField.className="expertise-year";
  if(!pilotViewer&&cloudUser&&cloudState){
   const yearLabel=el("label","Рік експертизи"),input=el("input");
   input.type="number";input.min="1900";input.max=String(currentExpertiseYear()+1);input.value=String(year);input.required=true;
@@ -3253,20 +3263,23 @@ function openDissertationExpertise(defense,year,directory){
  }else yearField.append(el("p","Рік експертизи · "+year));
  body.replaceChildren(yearField,el("h3","Тема на етапі експертизи"));
  if(defense.referralId&&!defense.council){
+  const route=el("div");route.className="expertise-route";
   const referral=readExpertiseReferrals()[defense.referralId];
   if(referral?.council){
-   body.append(button(referral.council.code,()=>{
+   route.append(button(referral.council.code,()=>{
     selectedCouncilYear=referral.council.year;
     openRosterSection("councils");
     workspaceQuery=referral.council.code;renderWorkspace();
    }));
-  }else body.append(button("Заплановані разові ради",()=>openRosterSection("plannedCouncils")));
+  }else route.append(button("Заплановані разові ради",()=>openRosterSection("plannedCouncils")));
+  body.append(route);
  }
  if(defense.referralId&&cloudUser&&cloudState){
   const input=el("input");
   input.setAttribute("aria-label","Тема на етапі експертизи");
   input.value=expertiseTopic;input.maxLength=1000;
   const topic=el("p"),form=el("div");
+  form.className="expertise-fields";
   const editTopic=button("Внести зміни",()=>{
    topic.hidden=editTopic.hidden=true;
    form.hidden=false;
@@ -3348,6 +3361,7 @@ function openDissertationExpertise(defense,year,directory){
    finally{save.disabled=false;}
   });
   const form=el("div"),summary=el("p");
+  form.className="expertise-fields";
   form.append(personLabel,suggestions,roleLabel,save);
   const edit=button("Внести зміни",()=>{
    form.hidden=false;summary.hidden=true;edit.hidden=true;person.focus();
