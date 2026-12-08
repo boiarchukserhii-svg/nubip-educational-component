@@ -2473,10 +2473,12 @@ function renderUpcomingDeadlines(){
    .then(([announcements,periods])=>loadPublishedCouncils(announcements,periods,feed)).then(official=>{
     if(!planning.isConnected)return;
     const waiting=pendingCouncilReferrals(official);
-    planning.replaceWith(eventGroup(plannedTitle,waiting.map(referral=>{
+    const updated=eventGroup(plannedTitle,waiting.map(referral=>{
      const name=registryStudents.get(referral.studentId)?.name??referral.name;
      return ["",name,openPlanning,nameLines(name),"Без шифру"];
-    }),"Здобувачів без шифру ради немає"));
+    }),"Здобувачів без шифру ради немає");
+    if(!waiting.length)updated.append(button("Відкрити заплановані разові ради",openPlanning));
+    planning.replaceWith(updated);
    }).catch(()=>{});
  }
  Promise.all([Promise.allSettled(years.map(year=>loadCouncilRegistry(year,false,feed))),feed]).then(([results,announcements])=>{
