@@ -2176,6 +2176,18 @@ const accreditationPlansKey="nubip-accreditation-planned-dates-v1";
 const plannedAccreditationDate=program=>cloudUser?(readRecord(accreditationPlansKey)?.[accreditationProgramKey(program)]??""):"";
 const reportingOrderKey="nubip-reporting-order-2026-12";
 const reportingPilotKey="nubip-reporting-checklist-2026-12";
+let reportingChecks=null,reportingChecksStop=null;
+function savedReportingChecks(){
+ const legacy=readRecord(reportingPilotKey)??{};
+ const marks={...legacy};
+ for(const [id,entry] of Object.entries(reportingChecks??{})){
+  marks[id]=entry.override?entry:{
+   received:entry.received||Boolean(legacy[id]?.received),
+   continued:entry.continued||Boolean(legacy[id]?.continued)
+  };
+ }
+ return marks;
+}
 function reportingRosterRows(start,finish,today){
  const order=start==="2026-12-14"&&readRecord(reportingOrderKey);
  if(order)return order.map(({id,program,year})=>({id,name:displayPersonName(registryStudents.get(id)?.name??""),program,year})).filter(row=>row.name);
@@ -2218,7 +2230,7 @@ function openReportingRoster(start,finish){
  const body=$("reportingRosterBody");
  const hasChecklist=start==="2026-12-14"&&Boolean(readRecord(reportingOrderKey));
  const exportButton=button("Експорт в Excel",()=>{
-  const marks=hasChecklist?readRecord(reportingPilotKey)??{}:{};
+  const marks=hasChecklist?savedReportingChecks():{};
   const headers=["ПІБ","ОНП","Рік навчання"];
   if(hasChecklist)headers.push("Звіт отримано","Продовження навчання підтверджено");
   const values=[headers,...rows.map(row=>[row.name,row.program,courseLabel(row.year),
@@ -2241,25 +2253,46 @@ function openReportingRoster(start,finish){
   receivedLabel.append(received,el("span","Звіт отримано"));
   continuedLabel.append(continued,el("span","Продовження навчання підтверджено"));
   const notice=el("p");notice.setAttribute("role","status");
-  const editable=Boolean(cloudUser&&cloudState&&!pilotViewer);
+  const save=button("Зберегти позначки",saveChecks);
+  const owner=Boolean(cloudUser&&cloudState&&!pilotViewer);
+  const editable=owner||Boolean(cloudUser&&cloudState&&reportingChecks&&cloud.canRecordReporting(cloudUser));
+  const snapshot=()=>{const marks=savedReportingChecks()[row.id];return {received:Boolean(marks?.received),continued:Boolean(marks?.continued)};};
+  let saved=snapshot(),stored=reportingChecks?.[row.id];
   function syncChecks(busy=false){
-   const marks=readRecord(reportingPilotKey)?.[row.id];
-   received.checked=Boolean(marks?.received);
-   continued.checked=Boolean(marks?.continued);
-   received.disabled=busy||!editable||continued.checked;
-   continued.disabled=busy||!editable||!received.checked;
+   received.disabled=busy||!editable||(!owner&&saved.received);
+   continued.disabled=busy||!editable||!received.checked||(!owner&&saved.continued);
+   save.disabled=busy||!editable||(received.checked===saved.received&&continued.checked===saved.continued);
   }
   async function saveChecks(){
-   const marks=readRecord(reportingPilotKey)??{};
    const next={received:received.checked,continued:received.checked&&continued.checked};
    syncChecks(true);
-   try{await writeRecord(reportingPilotKey,{...marks,[row.id]:next});notice.textContent="Збережено";}
+   notice.textContent="Зберігаємо…";
+   try{
+    if(reportingChecks){
+     stored=await cloud.saveReportingCheck(cloudUser,row.id,stored,next);
+     if(reportingChecks)reportingChecks[row.id]=stored;
+    }else if(owner){
+     const latest=snapshot();
+     if(latest.received!==saved.received||latest.continued!==saved.continued)throw Error("Картку змінили в іншому сеансі. Відкрийте список знову.");
+     await writeRecord(reportingPilotKey,{...(readRecord(reportingPilotKey)??{}),[row.id]:next});
+    }else throw Error("Сховище звітування недоступне.");
+    saved=next;
+    notice.textContent="Позначки збережено";
+   }
    catch(error){notice.textContent=syncError(error);}
    finally{syncChecks();}
   }
-  received.onchange=continued.onchange=saveChecks;
+  received.checked=saved.received;continued.checked=saved.continued;
+  if(saved.received||saved.continued)notice.textContent="Позначки збережено";
+  received.onchange=continued.onchange=()=>{
+   if(!received.checked)continued.checked=false;
+   notice.textContent="Є незбережені зміни";
+   syncChecks();
+  };
   syncChecks();
-  checklist.append(receivedLabel,continuedLabel,notice);
+  checklist.append(receivedLabel,continuedLabel);
+  if(editable)checklist.append(save);
+  checklist.append(notice);
   card.querySelector(".student-card-text").append(checklist);
   return card;
  }
@@ -4879,7 +4912,7 @@ window.addEventListener("online",()=>{
  cloudStatus(cloudUser?"Відновлення синхронізації…":cloudMessage);
  refreshExternalView();
 });
-import("./education-sync.js?v=viewer-pilot-2").then(module=>{
+import("./education-sync.js?v=reporting-checks-1").then(module=>{
  cloud=module;
  cloud.observe(user=>{
   cloudStop?.();
@@ -4887,6 +4920,9 @@ import("./education-sync.js?v=viewer-pilot-2").then(module=>{
   ratingApprovalStop?.();
   ratingApprovalStop=null;
   ratingApprovalsFromServer=null;
+  reportingChecksStop?.();
+  reportingChecksStop=null;
+  reportingChecks=null;
   registryStop?.();
   registryStop=null;
   registryStudents=new Map();
@@ -4909,6 +4945,9 @@ import("./education-sync.js?v=viewer-pilot-2").then(module=>{
   }
   cloudStatus("Завантаження даних облікового запису…");
   const currentUser=cloudUser;
+  reportingChecksStop=cloud.watchReportingChecks(currentUser,checks=>{
+   if(cloudUser===currentUser)reportingChecks=checks;
+  },error=>console.warn("Окреме сховище звітування недоступне.",error.code));
   if(pilotViewer){
    cloudStop=cloud.watchPilot(currentUser,(next,cards)=>{
     if(cloudUser!==currentUser)return;
