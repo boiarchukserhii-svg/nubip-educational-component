@@ -349,6 +349,9 @@ button.pilot-status:hover{background:#dcecff;color:#15447f}
 .council-announcement{display:inline-flex;align-items:center;justify-content:center;min-height:44px;padding:9px 13px;border-radius:8px;background:#e9f1fc;color:#15447f;font-weight:650;text-decoration:none}
 .council-announcement:hover{background:#dcecff}
 .council-announcement:focus-visible{outline:3px solid #719ee5;outline-offset:2px}
+.record-actions{align-items:stretch;max-width:600px}
+.record-actions>:is(a,button){flex:1 1 230px;min-width:0;min-height:44px;padding:9px 13px;border:1px solid #d3e1f0;border-radius:8px;background:#e9f1fc;color:#15447f;font-size:inherit;font-weight:650;line-height:1.35;text-align:center}
+.record-actions>:is(a,button):hover{background:#dcecff}
 
 
 .accreditation-cards{grid-template-columns:repeat(2,minmax(0,1fr));grid-auto-rows:1fr}
@@ -1317,8 +1320,6 @@ function announcementSupervisorNames(value){
 }
 function mergeCouncilAnnouncements(registry,items,year){
  const defenses=registry.defenses.slice();
- const people=new Map(registry.persons.map(person=>[person.person_id,person]));
- const updatedParticipation=new Map();
  const byUrl=new Map(),byCouncil=new Map();
  defenses.forEach((defense,index)=>{
   const url=councilAnnouncementUrl(defense.source_url),council=councilAnnouncementKey(defense.council);
@@ -1339,23 +1340,9 @@ function mergeCouncilAnnouncements(registry,items,year){
    supervisors:supervisors.length?supervisors:existing?.supervisors??[],
    topic:item.topic||existing?.topic||"",specialty:item.specialty||existing?.specialty||""
   };
-  const members=Array.isArray(item.council_members)?item.council_members:[];
-  const names=members.map(member=>typeof member?.name==="string"?councilNameKey(member.name):"");
-  if(members.length===3&&names.every(Boolean)&&new Set(names).size===3&&
-     members.filter(member=>member.role==="chair").length===1&&
-     members.filter(member=>member.role==="reviewer").length===2){
-   const defense_id=defenses[index].defense_id;
-   updatedParticipation.set(defense_id,members.map(({name,role},memberIndex)=>{
-    const person_id="announcement:"+names[memberIndex];
-    people.set(person_id,{person_id,name});
-    return {person_id,defense_id,role};
-   }));
-  }
   byUrl.set(url,index);byCouncil.set(council,index);
  }
- const participation=registry.participation.filter(item=>!updatedParticipation.has(item.defense_id)||!Object.hasOwn(councilRoles,item.role));
- return {...registry,defenses,persons:[...people.values()],
-  participation:participation.concat(...updatedParticipation.values())};
+ return {...registry,defenses};
 }
 async function readCouncilData(url){
  const response=await fetch(url,{cache:"no-cache"});
@@ -1980,11 +1967,12 @@ function openCouncilDetails(defense,members){
   card.append(supervisors);
  }
  if(defense.topic)card.append(el("p",defense.topic));
+ const actions=el("div");actions.className="toolbar record-actions";
  try {
   const url=new URL(defense.source_url);
   if(url.protocol==="https:"&&url.hostname==="nubip.edu.ua"){
    const link=el("a","Оголошення про захист");link.className="council-announcement";
-   link.href=url.href;link.target="_blank";link.rel="noopener";card.append(link);
+   link.href=url.href;link.target="_blank";link.rel="noopener";actions.append(link);
   }
  }catch {}
  if(!selected&&["globalSearch","councils"].includes(rosterCourse)){
@@ -1993,9 +1981,10 @@ function openCouncilDetails(defense,members){
    const open=button("Відкрити картку аспіранта",()=>{
     openStudent(student);
    });
-   card.append(open);
+   actions.append(open);
   }
  }
+ if(actions.childElementCount)card.append(actions);
  showRecordView($("councilDetails"));
 }
 function councilMembership(members){
@@ -3010,6 +2999,9 @@ function pendingCouncilReferrals(official){
   candidate_display:registryStudents.get(referral.studentId)?.name??referral.name,plannedStudentId:referral.studentId
  },official,people)).sort((a,b)=>rosterCollator.compare(a.name,b.name));
 }
+const councilReadinessFields=[
+ ["presentation","Публічна презентація"],["conclusion","Висновок"],["membership","Склад разової ради"]
+];
 function renderPlannedCouncils(workspace){
  const list=el("div"),notice=el("p","Звіряємо реєстр разових рад…");
  notice.setAttribute("role","status");
@@ -3027,8 +3019,40 @@ function renderPlannedCouncils(workspace){
     const card=personCard(record?.name??referral.name,record?.specialty??"",null,true);
     card.classList.add("reporting-student-card");
     const content=card.querySelector(".student-card-text");
-    if(student)content.append(button("Картка аспіранта",()=>openStudent(student)));
-    if(!pilotViewer&&cloudUser&&cloudState){
+    const editable=Boolean(!pilotViewer&&cloudUser&&cloudState);
+    const checklist=el("div");checklist.className="reporting-checklist";
+    const fields=councilReadinessFields.map(([key,title])=>{
+     const label=el("label"),box=el("input");
+     box.type="checkbox";box.checked=referral.readiness?.[key]===true;box.disabled=!editable;
+     label.append(box,el("span",title));checklist.append(label);
+     return [key,box];
+    });
+    const readChecks=()=>Object.fromEntries(fields.map(([key,box])=>[key,box.checked]));
+    content.append(checklist);
+    if(editable){
+     const status=el("p");status.setAttribute("role","status");
+     let savedChecks=readChecks();
+     const saveChecks=button("Зберегти позначки",async()=>{
+      const referrals=readExpertiseReferrals(),latest=referrals[referral.id];
+      if(!latest||latest.council||fields.some(([key])=>Boolean(latest.readiness?.[key])!==savedChecks[key])){
+       status.textContent="Картку змінено в іншому сеансі. Відкрийте список знову.";return;
+      }
+      const readiness=readChecks();
+      setSaving(true);
+      try{
+       await writeRecord(expertiseReferralsKey,{...referrals,[referral.id]:{...latest,readiness}});
+       savedChecks=readiness;status.textContent="Збережено";
+      }catch(error){status.textContent=syncError(error);}
+      finally{setSaving(false);}
+     });
+     function setSaving(busy){
+      for(const [,box] of fields)box.disabled=busy;
+      saveChecks.disabled=busy;
+      saveChecks.hidden=fields.every(([key,box])=>box.checked===savedChecks[key]);
+     }
+     for(const [,box] of fields)box.onchange=()=>{status.textContent="";setSaving(false);};
+     setSaving(false);
+     checklist.append(saveChecks,status);
      const form=el("form"),label=el("label","Шифр разової ради"),input=el("input");
      input.required=true;input.placeholder="РСВР 309";label.append(input);
      const yearLabel=el("label","Рік ради"),year=el("input");
@@ -3045,13 +3069,16 @@ function renderPlannedCouncils(workspace){
       if(!latest||Object.values(referrals).some(entry=>entry.studentId===referral.studentId&&entry.council)){
        feedback.textContent="Для цієї картки вже присвоєно шифр";return;
       }
+      if(fields.some(([key])=>Boolean(latest.readiness?.[key])!==savedChecks[key])){
+       feedback.textContent="Позначки змінилися в іншому сеансі. Відкрийте список знову.";return;
+      }
       if([...official,...assignedCouncilDrafts()].some(entry=>councilAnnouncementKey(entry.council)===number)){
        feedback.textContent="Такий шифр уже є у реєстрі разових рад";return;
       }
       save.disabled=true;
       try{
        selectedCouncilYear=Number(year.value);
-       await writeRecord(expertiseReferralsKey,{...referrals,[referral.id]:{...latest,council:{code:"РСВР "+number,year:selectedCouncilYear}}});
+       await writeRecord(expertiseReferralsKey,{...referrals,[referral.id]:{...latest,readiness:readChecks(),council:{code:"РСВР "+number,year:selectedCouncilYear}}});
        openRosterSection("councils");
        workspaceQuery="РСВР "+number;renderWorkspace();
       }catch(error){feedback.textContent=syncError(error);save.disabled=false;}
