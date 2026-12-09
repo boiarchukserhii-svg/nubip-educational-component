@@ -466,11 +466,15 @@ button.pilot-status:hover{background:#dcecff;color:#15447f}
 .report-controls .report-year-control{margin:0;align-items:center}
 .report-year-control label{display:flex;flex-wrap:wrap;align-items:center;gap:6px}
 .report-year-control select{width:auto}
-.report-controls.council-report-controls{display:grid;grid-template-columns:minmax(0,1.6fr) minmax(0,1fr);align-items:end}
+.report-controls.council-report-controls{display:grid;grid-template-columns:minmax(0,15rem) minmax(0,9rem) max-content;align-items:end;justify-content:start}
 .council-report-controls > label,.council-report-controls .report-year-control label{display:grid;gap:4px;min-width:0}
 .council-report-controls .report-year-control:not([hidden]){display:block}
 .council-report-controls select{width:100%;min-height:42px}
-.council-report-controls .report-total{grid-column:1/-1}
+.council-report-controls .report-total{display:flex;align-items:center;min-height:42px;justify-self:start}
+@media(max-width:600px){
+ .report-controls.council-report-controls{grid-template-columns:minmax(0,15rem) minmax(0,9rem)}
+ .council-report-controls .report-total{grid-column:1/-1}
+}
 .report-category-buttons{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;max-width:100%}
 .report-total{display:grid;place-items:center;text-align:center;padding:8px 12px;border-radius:8px;font-weight:650;background:#f2eafa;border:1px solid #d9c5eb;color:#59367c}
 #homeDeadlines{min-width:0}
