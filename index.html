@@ -744,7 +744,7 @@ function pilotData(records,cards){
  const fields=["ID картки","Здобувач","Початок навчання","Завершення навчання","Освітня програма","ID ОП","Спеціальність",
   "Форма навчання","Джерело фінансування","Контингент","Курс","Статус по","Статус навчання","Структурний підрозділ",
   "Науковий керівник","diploma","admissionOrder","appliedScheduleIds","academicDifferenceDue"];
- const historyFields=["action","date","scheduled","scheduleId","undoOf","correctionOf","to","studyEnd","leaveEnd","courseTo","orderNumber","orderDate"];
+ const historyFields=["action","actionId","from","date","scheduled","scheduleId","undoOf","correctionOf","to","studyEnd","leaveEnd","courseTo","orderNumber","orderDate"];
  const pick=(value,keys)=>Object.fromEntries(keys.filter(key=>Object.hasOwn(value,key)).map(key=>[key,value[key]]));
  const registry=cards.map(card=>({...pick(card,fields),statusHistory:(card.statusHistory??[]).map(entry=>pick(entry,historyFields))}));
  return [filtered,registry];
@@ -912,6 +912,26 @@ let registryStudents=new Map();
 const isArchived=student=>["Відраховано","Завершив(-ла) навчання"].includes(student?.status);
 const courseNumber=student=>student.course===undefined?1:Number(student.course)||0;
 const courseLabel=number=>number?number+" курс":"Курс не зазначено";
+function aspirantStudyPeriods(start,end,history,today){
+ const cancelled=new Set(history.map(entry=>entry.undoOf).filter(Number.isInteger));
+ const movements=history.filter((entry,index)=>!cancelled.has(index)&&!Number.isInteger(entry.undoOf)&&
+  !Number.isInteger(entry.correctionOf)&&/^\d{4}-\d{2}-\d{2}$/.test(entry.date??"")&&entry.date<=today)
+  .sort((a,b)=>a.date.localeCompare(b.date));
+ const resume=movements.findLast(entry=>entry.from==="Відраховано"&&
+  (entry.actionId==="resume"||/^Поновити (?:на )?навчання$/u.test(entry.action??"")));
+ if(!resume)return [["Період навчання",start,end]];
+ const dismissal=movements.findLast(entry=>entry.to==="Відраховано"&&entry.date<=resume.date&&(!start||entry.date>=start));
+ const next=[["Період після поновлення",resume.date,end]];
+ if(start&&start<resume.date)next.unshift(["Період до відрахування",start,dismissal?.date??""]);
+ return next;
+}
+function formatAspirantPeriod(label,start,end,format){
+ const dates=[start,end].filter(Boolean).map(format).join(" – ");
+ if(label==="Період до відрахування"&&!end)return dates+" – дату відрахування не зазначено";
+ return dates||"Не зазначено";
+}
+const aspirantPeriodFacts=card=>aspirantStudyPeriods(card.start,card.end,card.history??[],kyivCalendar.format(new Date()))
+ .map(([label,start,end])=>[label,formatAspirantPeriod(label,start,end,dateLabel)]);
 function applyRegistryOrders(card,today){
  const history=card.statusHistory??[];
  const cancelled=new Set(history.map(entry=>entry.undoOf).filter(Number.isInteger));
@@ -1736,7 +1756,7 @@ function renderSupervisorStudent(student){
  $("supervisorStudentTitle").textContent=displayPersonName(card.name);
  showStudentCouncils("shortStudentCouncils",student);
  $("supervisorStudentFacts").replaceChildren(...[
-  ["Період навчання",[card.start,card.end].filter(Boolean).map(dateLabel).join(" – ")],
+  ...aspirantPeriodFacts(card),
   ["Наказ про зарахування",order],
   ["Статус навчання",card.status||card.registryStatus]
  ].flatMap(([label,value])=>[el("dt",label),el("dd",value||"Не зазначено")]));
@@ -5183,7 +5203,7 @@ function render(){
  $("addCourse").hidden=pilotViewer||archived;
  $("chooseElective").hidden=pilotViewer||archived||!electivesFor(selected).length;
  const facts=[
-  ["Період навчання",dateLabel(card.start)+" – "+dateLabel(card.end)],
+  ...aspirantPeriodFacts(card),
   ["Форма навчання",card.mode],
   ["Джерело підготовки",card.funding],
   ["Факультет/ННІ",card.department],
