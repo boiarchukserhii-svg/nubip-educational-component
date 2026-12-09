@@ -1994,13 +1994,6 @@ function openCouncilDetails(defense,members){
  const candidate=el("p",displayPersonName(defense.candidate_display||defense.candidate));
  candidate.className="candidate-name";
  card.append(candidate,el("div",[defense.plannedStudentId!==undefined?"Дату захисту ще не оприлюднено":dateLabel(defense.date),defense.specialty].filter(Boolean).join(" · ")));
- const formation=councilFormationDetails(defense);
- if(formation){
-  const facts=el("dl");facts.className="profile-fields";
-  facts.append(el("dt","Рішення Вченої ради Університету"),el("dd",dateLabel(formation.decisionDate)+" (протокол № "+formation.protocolNumber+")"),
-   el("dt","Наказ ректора Університету"),el("dd",dateLabel(formation.rectorOrderDate)+" № "+formation.rectorOrderNumber));
-  card.append(el("h3","Утворення разової ради"),facts);
- }
  if(defense.plannedStudentId===undefined)card.append(councilMembership(members));
  if(defense.supervisors?.length){
   const supervisors=el("dl");
@@ -2009,6 +2002,13 @@ function openCouncilDetails(defense,members){
   card.append(supervisors);
  }
  if(defense.topic)card.append(el("p",defense.topic));
+ const formation=councilFormationDetails(defense);
+ if(formation){
+  const facts=el("dl");facts.className="profile-fields";
+  facts.append(el("dt","Рішення Вченої ради Університету"),el("dd",dateLabel(formation.decisionDate)+" (протокол № "+formation.protocolNumber+")"),
+   el("dt","Наказ ректора Університету"),el("dd",dateLabel(formation.rectorOrderDate)+" № "+formation.rectorOrderNumber));
+  card.append(facts);
+ }
  const actions=el("div");actions.className="toolbar record-actions";
  try {
   const url=new URL(defense.source_url);
