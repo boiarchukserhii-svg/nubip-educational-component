@@ -3412,14 +3412,18 @@ function pendingCouncilReferrals(official){
 const councilReadinessFields=[
  ["presentation","Публічна презентація"],["conclusion","Висновок"],["membership","Склад разової ради"]
 ];
+let plannedCouncilRender=0;
+let plannedCouncilSave=null;
 function renderPlannedCouncils(workspace){
+ const request=++plannedCouncilRender;
  const list=el("div"),notice=el("p","Звіряємо реєстр разових рад…");
  notice.setAttribute("role","status");
- workspace.replaceChildren(notice,list);
+ if(!workspace.querySelector(".planned-council-grid"))workspace.replaceChildren(notice);
+ const isCurrent=()=>request===plannedCouncilRender&&workspace.isConnected&&rosterCourse==="plannedCouncils";
  const announcements=readCouncilData(defenseAnnouncementsUrl);
  Promise.all([announcements,readCouncilData(new URL("periods.json",councilDirectory))])
   .then(([feed,periods])=>loadPublishedCouncils(feed,periods,announcements)).then(official=>{
-   if(!list.isConnected)return;
+   if(!isCurrent())return;
    const pending=pendingCouncilReferrals(official);
    notice.textContent=pending.length?"Очікують присвоєння шифру · "+pending.length:"Здобувачів без шифру ради немає";
    list.className="reporting-card-grid planned-council-grid";
@@ -3428,6 +3432,7 @@ function renderPlannedCouncils(workspace){
     const record=registryStudents.get(referral.studentId)??student;
     const card=personCard(record?.name??referral.name,record?.specialty||"Спеціальність не зазначено",null,true);
     card.classList.add("reporting-student-card");
+    card.dataset.plannedCouncilId=referral.id;
     const content=card.querySelector(".student-card-text");
     const editable=Boolean(!pilotViewer&&cloudUser&&cloudState);
     const checklist=el("div");checklist.className="reporting-checklist";
@@ -3440,19 +3445,25 @@ function renderPlannedCouncils(workspace){
     const readChecks=()=>Object.fromEntries(fields.map(([key,box])=>[key,box.checked]));
     content.append(checklist);
     if(editable){
-     const status=el("p");status.setAttribute("role","status");
+     const status=el("p");status.setAttribute("role","status");status.tabIndex=-1;
      let savedChecks=readChecks();
+     if(plannedCouncilSave?.id===referral.id&&councilReadinessFields.every(([key])=>savedChecks[key]===plannedCouncilSave.readiness[key]))status.textContent="Збережено";
      const saveChecks=button("Зберегти позначки",async()=>{
       const referrals=readExpertiseReferrals(),latest=referrals[referral.id];
       if(!latest||latest.council||fields.some(([key])=>Boolean(latest.readiness?.[key])!==savedChecks[key])){
        status.textContent="Картку змінено в іншому сеансі. Відкрийте список знову.";return;
       }
       const readiness=readChecks();
+      const savePosition={id:referral.id,readiness};
+      plannedCouncilSave=savePosition;
       setSaving(true);
       try{
        await writeRecord(expertiseReferralsKey,{...referrals,[referral.id]:{...latest,readiness}});
        savedChecks=readiness;status.textContent="Збережено";
-      }catch(error){status.textContent=syncError(error);}
+      }catch(error){
+       if(plannedCouncilSave===savePosition)plannedCouncilSave=null;
+       status.textContent=syncError(error);
+      }
       finally{setSaving(false);}
      });
      function setSaving(busy){
@@ -3460,7 +3471,10 @@ function renderPlannedCouncils(workspace){
       saveChecks.disabled=busy;
       saveChecks.hidden=fields.every(([key,box])=>box.checked===savedChecks[key]);
      }
-     for(const [,box] of fields)box.onchange=()=>{status.textContent="";setSaving(false);};
+     for(const [,box] of fields)box.onchange=()=>{
+      if(plannedCouncilSave?.id===referral.id)plannedCouncilSave=null;
+      status.textContent="";setSaving(false);
+     };
      setSaving(false);
      checklist.append(saveChecks,status);
      const form=el("form"),label=el("label","Шифр разової ради"),input=el("input");
@@ -3502,7 +3516,18 @@ function renderPlannedCouncils(workspace){
     }
     list.append(card);
    }
-  }).catch(error=>{if(list.isConnected)notice.textContent=syncError(error);});
+   const anchorId=plannedCouncilSave?.id;
+   const selector=anchorId?`[data-planned-council-id="${CSS.escape(anchorId)}"]`:null;
+   const previous=selector&&workspace.querySelector(selector);
+   const next=selector&&list.querySelector(selector);
+   const offset=previous&&previous.getBoundingClientRect().top;
+   const restoreFocus=previous&&previous.contains(document.activeElement);
+   workspace.replaceChildren(notice,list);
+   if(previous&&next){
+    window.scrollBy({top:next.getBoundingClientRect().top-offset,behavior:"instant"});
+    if(restoreFocus)next.querySelector(".reporting-checklist [role=status]")?.focus({preventScroll:true});
+   }
+  }).catch(error=>{if(isCurrent()){notice.textContent=syncError(error);if(!notice.isConnected)workspace.prepend(notice);}});
 }
 async function referToExpertise(student){
  const origin={section:rosterCourse,workspaceQuery,rosterFilters:{...rosterFilters},reportRoster,
@@ -5486,6 +5511,7 @@ $("quickSearch").onclick=()=>{
 };
 function openRosterSection(section,fromReport=false){
  if(section==="ratingIndicators"&&(!cloudUser||pilotViewer))return;
+ if(section!==rosterCourse)plannedCouncilSave=null;
  if(section!=="expertise")returnFromExpertise=null;
  reportRoster=fromReport;
  closeRecordPages();
