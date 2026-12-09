@@ -3952,7 +3952,9 @@ function expertiseRecords(year,registry,assignments=readRecord(dissertationExper
  const eligible=records.filter(defense=>defense.referralId||
   assignments[expertiseEntryKey(year,defense)]?.length||reviews[defense.preliminaryKey]||
   (year===legacyExpertiseYear&&!defense.defense_id.startsWith("announcement:")));
- const hidden=new Set(readRecord(hiddenExpertiseKey)??[]);, return withExpertiseYears(year,eligible,readRecord(expertiseYearsKey)??{}),  .filter(record=>!expertisePublicKeys(record).some(key=>hidden.has(key))).sort((a,b)=>
+ const hidden=new Set(readRecord(hiddenExpertiseKey)??[]);
+ return withExpertiseYears(year,eligible,readRecord(expertiseYearsKey)??{})
+  .filter(record=>!expertisePublicKeys(record).some(key=>hidden.has(key))).sort((a,b)=>
   (b.referredAt??"").localeCompare(a.referredAt??"")||rosterCollator.compare(a.candidate_display||a.candidate,b.candidate_display||b.candidate));
 }
 
@@ -3977,7 +3979,12 @@ function renderDissertationExpertise(workspace){
  const download=button("Експорт в Excel",()=>{});
  download.disabled=true;
  const navigation=el("div");navigation.className="toolbar";
- const owner=Boolean(!pilotViewer&&cloudUser&&cloudState);, if(!owner)showApprovedExpertise=false;, if(owner)for(const [approved,label] of [[false,"У роботі"],[true,"Затверджені"]]){,  navigation.append(button(label,()=>{showApprovedExpertise=approved;renderDissertationExpertise(workspace);},showApprovedExpertise===approved));, }, if(returnFromExpertise)navigation.append(button("Назад до картки аспіранта",()=>{
+ const owner=Boolean(!pilotViewer&&cloudUser&&cloudState);
+ if(!owner)showApprovedExpertise=false;
+ if(owner)for(const [approved,label] of [[false,"У роботі"],[true,"Затверджені"]]){
+  navigation.append(button(label,()=>{showApprovedExpertise=approved;renderDissertationExpertise(workspace);},showApprovedExpertise===approved));
+ }
+ if(returnFromExpertise)navigation.append(button("Назад до картки аспіранта",()=>{
   const restore=returnFromExpertise;returnFromExpertise=null;restore();
  }));
  workspace.replaceChildren(navigation,yearsBar,label,cards,status);
