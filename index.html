@@ -4797,6 +4797,11 @@ function reportCounts(rows,keyOf){
  }
  return [...counts].sort(([a],[b])=>rosterCollator.compare(a,b));
 }
+function councilFormationDateCounts(defenses){
+ return reportCounts(defenses,defense=>councilFormationDetails(defense)?.decisionDate??"")
+  .sort(([a],[b])=>a&&b?b.localeCompare(a):a?-1:b?1:0)
+  .map(([date,count])=>[date?dateLabel(date):"Дату рішення не зазначено",count]);
+}
 function renderReporting(workspace){
  const sections=[["aspirants","Аспіранти"],["doctoralStudents","Докторанти"],["councils","Разові ради"],
   ["doctoralCouncils","Докторські ради"],["expertise","Експертиза"]];
@@ -4974,7 +4979,8 @@ function renderReporting(workspace){
       reportSpecialtyFilter(reportCounts(records,specialtyOf).map(([name])=>name),selected=>{
        const matches=records.filter(defense=>!selected||specialtyOf(defense)===selected);
        show("Утворено рад · "+matches.length,[
-        ["За спеціальністю",reportCounts(matches,specialtyOf)]
+        ["За датою утворення",councilFormationDateCounts(matches)],
+      ["За спеціальністю",reportCounts(matches,specialtyOf)]
        ],()=>{selectedCouncilYear=0;openRosterSection(section);},selected);
       });
      });
@@ -4990,6 +4996,7 @@ function renderReporting(workspace){
      const matches=defenses.filter(defense=>!selected||specialtyOf(defense)===selected);
      show("Разових рад · "+matches.length,[
       ["За датою захисту",reportCounts(matches,defense=>defense.date<today?"Дата минула":defense.date===today?"Сьогодні":"Заплановано")],
+      ["За датою утворення",councilFormationDateCounts(matches)],
       ["За спеціальністю",reportCounts(matches,specialtyOf)]
      ],()=>{selectedCouncilYear=year;openRosterSection(section);},selected);
     });
