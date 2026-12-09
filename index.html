@@ -80,6 +80,19 @@ section,aside{min-width:0;background:white;border:1px solid #dce6f1;border-radiu
 .reporting-student-card .student-card-name{min-height:4.05em;grid-template-rows:none;grid-auto-rows:minmax(1.35em,auto);align-content:start}
 .reporting-student-card .student-card-name>span{white-space:normal;overflow-wrap:anywhere}
 .reporting-student-card .student-card-mode{white-space:normal}
+.planned-council-grid .student-card{display:grid;grid-template-columns:34px minmax(0,1fr);grid-row:span 5;grid-template-rows:subgrid;align-items:start}
+.planned-council-grid .student-card:has(form){grid-row:span 11}
+.planned-council-grid .student-card-text{display:grid;grid-row:1/-1;grid-template-rows:subgrid}
+.planned-council-grid .student-card-mode{justify-self:start}
+.planned-council-grid .reporting-checklist{display:grid;grid-row:span 3;grid-template-rows:subgrid;margin:0}
+.planned-council-grid .student-card:has(form) .reporting-checklist{grid-row:span 5}
+.planned-council-grid .reporting-checklist>button{grid-row:4;justify-self:start}
+.planned-council-grid .reporting-checklist>[role=status]{grid-row:5}
+.planned-council-grid form{display:grid;grid-row:span 4;grid-template-rows:subgrid}
+.planned-council-grid form>button{justify-self:start}
+.planned-council-grid form>[role=status]{margin:0}
+.planned-council-grid .council-code-input{display:flex;align-items:center;flex-wrap:wrap;gap:6px}
+.planned-council-grid .council-code-input input{flex:1 1 4rem;width:0;min-width:min(4rem,100%)}
 .reporting-checklist{display:grid;gap:6px;margin-top:10px}
 .reporting-checklist label{display:flex;align-items:flex-start;gap:8px;margin:0;font-size:.9rem}
 .reporting-checklist input[type=checkbox]{appearance:none;display:grid;place-content:center;width:1.1rem;height:1.1rem;margin:2px 0 0;flex:none;padding:0;border:1px solid #7593af;border-radius:3px;background:#fff}
@@ -3023,11 +3036,11 @@ function renderPlannedCouncils(workspace){
    if(!list.isConnected)return;
    const pending=pendingCouncilReferrals(official);
    notice.textContent=pending.length?"Очікують присвоєння шифру · "+pending.length:"Здобувачів без шифру ради немає";
-   list.className="reporting-card-grid";
+   list.className="reporting-card-grid planned-council-grid";
    for(const referral of pending){
     const student=students.find(entry=>entry.id===referral.studentId);
     const record=registryStudents.get(referral.studentId)??student;
-    const card=personCard(record?.name??referral.name,record?.specialty??"",null,true);
+    const card=personCard(record?.name??referral.name,record?.specialty||"Спеціальність не зазначено",null,true);
     card.classList.add("reporting-student-card");
     const content=card.querySelector(".student-card-text");
     const editable=Boolean(!pilotViewer&&cloudUser&&cloudState);
@@ -3065,7 +3078,11 @@ function renderPlannedCouncils(workspace){
      setSaving(false);
      checklist.append(saveChecks,status);
      const form=el("form"),label=el("label","Шифр разової ради"),input=el("input");
-     input.required=true;input.placeholder="РСВР 309";label.append(input);
+     input.required=true;input.inputMode="numeric";input.pattern="[0-9]+";input.placeholder="309";
+     input.title="Введіть лише цифри";
+     const codeInput=el("span");codeInput.className="council-code-input";
+     const prefix=el("span","РСВР");prefix.setAttribute("aria-hidden","true");
+     codeInput.append(prefix,input);label.append(codeInput);
      const yearLabel=el("label","Рік ради"),year=el("input");
      year.type="number";year.required=true;year.min="2020";year.max=String(currentExpertiseYear()+1);year.value=String(currentExpertiseYear());
      yearLabel.append(year);
@@ -3073,9 +3090,9 @@ function renderPlannedCouncils(workspace){
      form.append(label,yearLabel,save,feedback);
      form.onsubmit=async event=>{
       event.preventDefault();
-      const entered=input.value.trim();
-      const number=councilAnnouncementKey(/^\d+$/u.test(entered)?"РСВР "+entered:entered);
-      if(!number||Number(number)<1||!Number.isSafeInteger(Number(number))){feedback.textContent="Вкажіть шифр у форматі РСВР 309";return;}
+      const entered=input.value.trim(),value=Number(entered);
+      if(!/^\d+$/u.test(entered)||value<1||!Number.isSafeInteger(value)){feedback.textContent="Вкажіть номер ради цифрами, наприклад 309";return;}
+      const number=String(value);
       const referrals=readExpertiseReferrals(),latest=referrals[referral.id];
       if(!latest||Object.values(referrals).some(entry=>entry.studentId===referral.studentId&&entry.council)){
        feedback.textContent="Для цієї картки вже присвоєно шифр";return;
