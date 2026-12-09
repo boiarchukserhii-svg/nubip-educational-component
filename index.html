@@ -5005,7 +5005,6 @@ function renderReporting(workspace){
      const matches=defenses.filter(defense=>!selected||specialtyOf(defense)===selected);
      show("Разових рад · "+matches.length,[
       ["За датою захисту",reportCounts(matches,defense=>defense.date<today?"Дата минула":defense.date===today?"Сьогодні":"Заплановано")],
-      ["За роком утворення",councilFormationYearCounts(matches)],
       ["За спеціальністю",reportCounts(matches,specialtyOf)]
      ],()=>{selectedCouncilYear=year;openRosterSection(section);},selected);
     });
