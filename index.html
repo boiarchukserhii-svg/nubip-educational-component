@@ -82,7 +82,8 @@ section,aside{min-width:0;background:white;border:1px solid #dce6f1;border-radiu
 .reporting-student-card .student-card-mode{white-space:normal}
 .planned-council-grid .student-card{display:grid;grid-template-columns:34px minmax(0,1fr);grid-row:span 5;grid-template-rows:subgrid;align-items:start}
 .planned-council-grid .student-card:has(form){grid-row:span 11}
-.planned-council-grid .student-card-text{display:grid;grid-row:1/-1;grid-template-rows:subgrid}
+.planned-council-grid .student-card>.student-icon{grid-area:1/1}
+.planned-council-grid .student-card-text{display:grid;grid-column:2;grid-row:1/-1;grid-template-rows:subgrid}
 .planned-council-grid .student-card-mode{justify-self:start}
 .planned-council-grid .reporting-checklist{display:grid;grid-row:span 3;grid-template-rows:subgrid;margin:0}
 .planned-council-grid .student-card:has(form) .reporting-checklist{grid-row:span 5}
