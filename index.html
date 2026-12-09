@@ -4798,9 +4798,9 @@ function reportCounts(rows,keyOf){
  return [...counts].sort(([a],[b])=>rosterCollator.compare(a,b));
 }
 function councilFormationDateCounts(defenses){
- return reportCounts(defenses,defense=>councilFormationDetails(defense)?.decisionDate??"")
+ return reportCounts(defenses,defense=>councilFormationDetails(defense)?.rectorOrderDate??"")
   .sort(([a],[b])=>a&&b?b.localeCompare(a):a?-1:b?1:0)
-  .map(([date,count])=>[date?dateLabel(date):"Дату рішення не зазначено",count]);
+  .map(([date,count])=>[date?dateLabel(date):"Дату наказу не зазначено",count]);
 }
 function renderReporting(workspace){
  const sections=[["aspirants","Аспіранти"],["doctoralStudents","Докторанти"],["councils","Разові ради"],
