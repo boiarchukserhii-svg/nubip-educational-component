@@ -419,6 +419,9 @@ button.pilot-status:hover{background:#dcecff;color:#15447f}
 #dissertationExpertiseBody .expertise-fields{display:grid;gap:8px;margin:8px 0 16px}
 #dissertationExpertiseBody .expertise-fields>button{justify-self:start}
 #dissertationExpertiseBody .expertise-route{display:flex;flex-wrap:wrap;gap:8px;margin:8px 0}
+#dissertationExpertiseBody .expertise-route{align-items:stretch}
+#dissertationExpertiseBody .expertise-route > .expertise-route{display:contents}
+#dissertationExpertiseBody .expertise-route button{min-height:44px}
 #dissertationExpertiseBody .expertise-expert-search{margin:8px 0}
 #dissertationExpertiseBody .pilot-list:empty{display:none}
 @media(max-width:600px){.rating-directory-tools{grid-template-columns:minmax(0,1fr)}}
@@ -741,6 +744,19 @@ function pilotData(records,cards){
  const sharedKeys=new Set([scheduleKey,accreditationPlansKey,dissertationExpertiseKey,expertiseReferralsKey,preliminaryReviewKey,
   accreditationCertificatesKey,accreditationGuarantorsKey,doctoralRosterKey,reportingOrderKey,reportingPilotKey,expertiseYearsKey,"studentCardAccents"]);
  const filtered=Object.fromEntries(Object.entries(records).filter(([key])=>sharedKeys.has(key)||key.startsWith(ownKey+":")||key.startsWith(approvalKey)));
+ const approvals=Object.values(records[approvedExpertiseKey]??{});
+ if(approvals.length){
+  const excluded=new Map([
+   [expertiseReferralsKey,new Set(approvals.map(item=>item.referralId))],
+   [dissertationExpertiseKey,new Set(approvals.flatMap(item=>item.entries))],
+   [preliminaryReviewKey,new Set(approvals.flatMap(item=>item.reviews))],
+   [expertiseYearsKey,new Set(approvals.flatMap(item=>item.entries))]
+  ]);
+  for(const [key,ids] of excluded){
+   if(filtered[key])filtered[key]=Object.fromEntries(Object.entries(filtered[key]).filter(([id])=>!ids.has(id)));
+  }
+  filtered[hiddenExpertiseKey]=approvals.flatMap(item=>item.publicKeys);
+ }
  const fields=["ID картки","Здобувач","Початок навчання","Завершення навчання","Освітня програма","ID ОП","Спеціальність",
   "Форма навчання","Джерело фінансування","Контингент","Курс","Статус по","Статус навчання","Структурний підрозділ",
   "Науковий керівник","diploma","admissionOrder","appliedScheduleIds","academicDifferenceDue"];
@@ -3384,6 +3400,24 @@ function appendRatingMigration(catalog){
 const dissertationExpertiseKey="nubip-dissertation-expertise-v1";
 const expertiseReferralsKey="nubip-dissertation-expertise-referrals-v1";
 const expertiseYearsKey="nubip-expertise-years-v1";
+const approvedExpertiseKey="nubip-approved-expertise-v1";
+const hiddenExpertiseKey="nubip-hidden-expertise-v1";
+let showApprovedExpertise=false;
+const expertiseIdentity=(year,record)=>record.referralId??expertiseEntryKey(year,record);
+const approvedExpertise=(year,record)=>readRecord(approvedExpertiseKey)?.[expertiseIdentity(year,record)];
+const expertisePublicKeys=record=>[record.defense_id,councilAnnouncementUrl(record.source_url)].filter(Boolean);
+async function formedCouncilForExpertise(defense){
+ if(defense.council&&councilFormationDetails(defense))return defense;
+ const referral=readExpertiseReferrals()[defense.referralId];
+ if(!referral)return null;
+ const feed=readCouncilData(defenseAnnouncementsUrl);
+ const [announcements,periods]=await Promise.all([feed,readCouncilData(new URL("periods.json",councilDirectory))]);
+ const official=await loadPublishedCouncils(announcements,periods,feed);
+ const formeds=official.filter(record=>councilFormationDetails(record));
+ return publishedCouncilFor({council:referral.council?.code,
+  candidate_display:defense.candidate_display||defense.candidate,plannedStudentId:referral.studentId
+ },formeds,studentsByCouncilName())??null;
+}
 let selectedExpertiseYear;
 let returnFromExpertise=null;
 const legacyExpertiseYear=2026;
@@ -3646,12 +3680,26 @@ function withExpertiseYears(year,records,overrides){
  }
  return selected;
 }
-function openDissertationExpertise(defense,year,directory){
+async function openDissertationExpertise(defense,year,directory){
+ const view=$("dissertationExpertise"),body=$("dissertationExpertiseBody");
+ $("dissertationExpertiseTitle").textContent=displayPersonName(defense.candidate_display||defense.candidate);
+ const loading=el("p","Звіряємо утворення разової ради…");loading.setAttribute("role","status");
+ body.replaceChildren(loading);showRecordView(view);
+ let official=null,error="";
+ try{if(!approvedExpertise(year,defense))official=await formedCouncilForExpertise(defense);}
+ catch(failure){error=syncError(failure);}
+ if(loading.isConnected&&!view.hidden)renderExpertiseCard(defense,year,directory,official,error);
+}
+function renderExpertiseCard(defense,year,directory,official,error){
  const dialog=$("dissertationExpertise");
  const body=$("dissertationExpertiseBody");
  const name=displayPersonName(defense.candidate_display||defense.candidate);
  $("dissertationExpertiseTitle").textContent=name;
  const entry=expertiseEntryKey(year,defense);
+ const approval=approvedExpertise(year,defense);
+ const owner=Boolean(!pilotViewer&&cloudUser&&cloudState);
+ const canEdit=()=>owner&&!official&&!error&&!approvedExpertise(year,defense);
+ const reviewKey=defense.preliminaryKey??defense.referralId??entry;
  const experts=el("ul");experts.className="pilot-list";
  const message=el("p");message.setAttribute("role","status");
  const searchLabel=el("label","Пошук НПП за ПІБ"),search=el("input");
@@ -3664,15 +3712,15 @@ function openDissertationExpertise(defense,year,directory){
   if(!current.length)experts.append(el("li","Експертів ще не додано"));
   matches.replaceChildren();
   const atLimit=current.length>=dissertationExpertLimit;
-  searchLabel.hidden=pilotViewer||atLimit;
+  searchLabel.hidden=!canEdit()||atLimit;
   const query=councilNameKey(search.value);
-  if(pilotViewer||atLimit)return;
+  if(!canEdit()||atLimit)return;
   if(!query)return;
   const available=directory.filter(person=>councilNameKey(person.name).includes(query)&&!current.some(expert=>expert.key===councilNameKey(person.name)));
   for(const {name} of available.slice(0,12)){
    const item=el("li");
    const add=button("Додати",async()=>{
-    if(!cloudUser||!cloudState)return;
+    if(!canEdit())return;
     add.disabled=true;
     try{
      const latest=readRecord(dissertationExpertiseKey)??{};
@@ -3692,13 +3740,13 @@ function openDissertationExpertise(defense,year,directory){
  search.oninput=update;
  const expertiseTopic=defense.expertiseTopic??defense.topic??"";
  const yearField=el("div");yearField.className="expertise-year";
- if(!pilotViewer&&cloudUser&&cloudState){
+ if(canEdit()){
   const yearLabel=el("label","Рік експертизи"),input=el("input");
   input.type="number";input.min="1900";input.max=String(currentExpertiseYear()+1);input.value=String(year);input.required=true;
   yearLabel.append(input);
   const yearNotice=el("p");yearNotice.setAttribute("role","status");
   const saveYear=button("Зберегти рік",async()=>{
-   if(!input.reportValidity())return;
+   if(!canEdit()||!input.reportValidity())return;
    const nextYear=Number(input.value);
    if(!Number.isInteger(nextYear)||nextYear===year)return;
    const overrides=readRecord(expertiseYearsKey)??{};
@@ -3720,7 +3768,7 @@ function openDissertationExpertise(defense,year,directory){
   yearField.append(yearLabel,saveYear,yearNotice);
  }else yearField.append(el("p","Рік експертизи · "+year));
  body.replaceChildren(yearField,el("h3","Тема на етапі експертизи"));
- if(defense.referralId&&!defense.council){
+ if(defense.referralId&&!defense.council&&canEdit()){
   const route=el("div");route.className="expertise-route";
   const referral=readExpertiseReferrals()[defense.referralId];
   if(referral?.council){
@@ -3740,7 +3788,7 @@ function openDissertationExpertise(defense,year,directory){
   }
   body.append(route);
  }
- if(defense.referralId&&cloudUser&&cloudState){
+ if(defense.referralId&&canEdit()){
   const input=el("input");
   input.setAttribute("aria-label","Тема на етапі експертизи");
   input.value=expertiseTopic;input.maxLength=1000;
@@ -3758,7 +3806,7 @@ function openDissertationExpertise(defense,year,directory){
   }
   const saveTopic=button("Зберегти тему",async()=>{
    const referrals=readExpertiseReferrals(),referral=referrals[defense.referralId];
-   if(!referral)return;
+   if(!canEdit()||!referral)return;
    saveTopic.disabled=true;
    try{
     const value=input.value.trim();
@@ -3775,9 +3823,8 @@ function openDissertationExpertise(defense,year,directory){
   showTopic(input.value.trim());
  }else body.append(el("p",expertiseTopic||"Тему не зазначено"));
  body.append(el("h3","Експерти"),experts);
- if(!pilotViewer&&cloudUser&&cloudState){
+ if(canEdit()){
   body.append(searchLabel,matches);
-  const reviewKey=defense.preliminaryKey??defense.referralId??entry;
   const saved=readRecord(preliminaryReviewKey)?.[reviewKey];
   const personLabel=el("label","Хто супроводжував розгляд"),person=el("input");
   person.type="search";
@@ -3840,9 +3887,39 @@ function openDissertationExpertise(defense,year,directory){
   }
   body.append(el("h3","Супровід попереднього розгляду"),summary,edit,form,message);
   showReview(saved);
+ }else{
+  const review=readRecord(preliminaryReviewKey)?.[reviewKey];
+  body.append(el("h3","Супровід попереднього розгляду"),el("p",review?
+   displayPersonName(review.name)+" · "+(review.role==="secretary"?"Секретар наукової ради":"Гарант ОНП"):"Не зазначено"));
+ }
+ const code=official?.council??approval?.code;
+ if(code)body.prepend(el("p","Разову раду утворено · "+code));
+ if(error)body.append(el("p",error));
+ if(official&&owner&&!approval){
+  const approve=button("Затвердити експертизу",async()=>{
+   const approvals=readRecord(approvedExpertiseKey)??{};
+   const id=expertiseIdentity(year,defense);
+   if(approvals[id]||!cloudUser||pilotViewer)return;
+   approve.disabled=true;
+   try{
+    const referral=readExpertiseReferrals()[defense.referralId];
+    const publicKeys=[...new Set([...expertisePublicKeys(defense),...expertisePublicKeys(official)])];
+    const aliases=[defense.expertiseId,defense.defense_id,official.defense_id,
+     "d_rsvr_"+councilAnnouncementKey(official.council),referral&&"student:"+referral.studentId,
+     ...[defense,official].map(record=>councilAnnouncementUrl(record.source_url)).filter(Boolean).map(url=>"announcement:"+url)].filter(Boolean);
+    const years=new Set([year,official.date?.slice(0,4),entry.split(":")[0]]);
+    const entries=[...new Set([entry,...[...years].filter(Boolean).flatMap(y=>aliases.map(alias=>y+":"+alias))])];
+    const reviews=[...new Set([reviewKey,defense.referralId,...entries].filter(Boolean))];
+    await writeRecord(approvedExpertiseKey,{...approvals,[id]:{code,referralId:referral?.id??null,
+     entries,reviews,publicKeys,approvedAt:new Date().toISOString()}});
+    showApprovedExpertise=true;
+    closeView(dialog);
+    if(rosterCourse==="expertise")renderWorkspace();else openRosterSection("expertise");
+   }catch(failure){message.textContent=syncError(failure);approve.disabled=false;}
+  });
+  body.append(approve,message);
  }
  update();
- showRecordView(dialog);
 }
 
 function expertiseRecords(year,registry,assignments=readRecord(dissertationExpertiseKey)??{}){
@@ -3875,7 +3952,7 @@ function expertiseRecords(year,registry,assignments=readRecord(dissertationExper
  const eligible=records.filter(defense=>defense.referralId||
   assignments[expertiseEntryKey(year,defense)]?.length||reviews[defense.preliminaryKey]||
   (year===legacyExpertiseYear&&!defense.defense_id.startsWith("announcement:")));
- return withExpertiseYears(year,eligible,readRecord(expertiseYearsKey)??{}).sort((a,b)=>
+ const hidden=new Set(readRecord(hiddenExpertiseKey)??[]);, return withExpertiseYears(year,eligible,readRecord(expertiseYearsKey)??{}),  .filter(record=>!expertisePublicKeys(record).some(key=>hidden.has(key))).sort((a,b)=>
   (b.referredAt??"").localeCompare(a.referredAt??"")||rosterCollator.compare(a.candidate_display||a.candidate,b.candidate_display||b.candidate));
 }
 
@@ -3900,7 +3977,7 @@ function renderDissertationExpertise(workspace){
  const download=button("Експорт в Excel",()=>{});
  download.disabled=true;
  const navigation=el("div");navigation.className="toolbar";
- if(returnFromExpertise)navigation.append(button("Назад до картки аспіранта",()=>{
+ const owner=Boolean(!pilotViewer&&cloudUser&&cloudState);, if(!owner)showApprovedExpertise=false;, if(owner)for(const [approved,label] of [[false,"У роботі"],[true,"Затверджені"]]){,  navigation.append(button(label,()=>{showApprovedExpertise=approved;renderDissertationExpertise(workspace);},showApprovedExpertise===approved));, }, if(returnFromExpertise)navigation.append(button("Назад до картки аспіранта",()=>{
   const restore=returnFromExpertise;returnFromExpertise=null;restore();
  }));
  workspace.replaceChildren(navigation,yearsBar,label,cards,status);
@@ -3916,7 +3993,7 @@ function renderDissertationExpertise(workspace){
   loadCouncilRegistry(year,true).then(registry=>{
    if(!workspace.contains(status)||request!==currentRequest)return;
    const directory=staffDirectory(registry?[registry]:[]);
-   const records=expertiseRecords(year,registry);
+   const records=expertiseRecords(year,registry).filter(record=>Boolean(approvedExpertise(year,record))===showApprovedExpertise);
    function update(){
     const query=councilNameKey(search.value);
     const filtered=records.filter(defense=>councilNameKey(defense.candidate_display||defense.candidate).includes(query));
