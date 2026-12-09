@@ -739,7 +739,7 @@ function pilotData(records,cards){
  const filtered=Object.fromEntries(Object.entries(records).filter(([key])=>sharedKeys.has(key)||key.startsWith(ownKey+":")||key.startsWith(approvalKey)));
  const fields=["ID картки","Здобувач","Початок навчання","Завершення навчання","Освітня програма","ID ОП","Спеціальність",
   "Форма навчання","Джерело фінансування","Контингент","Курс","Статус по","Статус навчання","Структурний підрозділ",
-  "Науковий керівник","diploma","admissionOrder","appliedScheduleIds"];
+  "Науковий керівник","diploma","admissionOrder","appliedScheduleIds","academicDifferenceDue"];
  const historyFields=["action","date","scheduled","scheduleId","undoOf","correctionOf","to","studyEnd","leaveEnd","courseTo","orderNumber","orderDate"];
  const pick=(value,keys)=>Object.fromEntries(keys.filter(key=>Object.hasOwn(value,key)).map(key=>[key,value[key]]));
  const registry=cards.map(card=>({...pick(card,fields),statusHistory:(card.statusHistory??[]).map(entry=>pick(entry,historyFields))}));
@@ -952,6 +952,7 @@ function projectRegistry(cards){
     orderNumber:card["Номер наказу про зарахування"],orderDate:card["Дата наказу про зарахування"]
    },
    history:Array.isArray(card.statusHistory)?card.statusHistory:[],department:String(card["Структурний підрозділ"]??""),
+   academicDifferenceDue:String(card.academicDifferenceDue??""),
    supervisor:String(card["Науковий керівник"]??""),diploma:card.diploma??null,foreignStudent:card.foreignStudent===true});
  }
  return result;
@@ -2807,7 +2808,15 @@ function renderUpcomingDeadlines(){
   entry.date,displayPersonName(student.name),()=>openStudent(student),
   [...nameLines(student.name),{meta:scheduledActionLabel(entry)}]
  ]);
- groups.append(eventGroup("Заплановані зміни",changes,"Немає наказів із майбутньою датою набрання чинності"));
+ for(const student of currentAspirants){
+  const card=registryStudents.get(student.id)??student;
+  const due=card.academicDifferenceDue;
+  if(/^\d{4}-\d{2}-\d{2}$/.test(due??"")&&due>=today)changes.push([
+   due,displayPersonName(card.name),()=>openStudent(student),
+   [...nameLines(card.name),{meta:"Ліквідація академічної різниці"}]
+  ]);
+ }
+ groups.append(eventGroup("Заплановані зміни",changes,"Немає запланованих наказів або строків"));
  {
   const reporting=[];
   for(let year=Number(today.slice(0,4));year<=Number(end.slice(0,4));year++){
