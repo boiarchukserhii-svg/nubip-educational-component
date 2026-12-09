@@ -510,6 +510,10 @@ button.pilot-status:hover{background:#dcecff;color:#15447f}
 }
 .student-card-planned{display:block;width:fit-content;margin-top:4px;padding:2px 6px;border-radius:5px;background:#f1e5fa;color:#623b77;font-size:.8rem;font-weight:500;line-height:1.3;overflow-wrap:anywhere}
 .home-card:disabled{opacity:1;cursor:default}
+.program-plan-subjects{list-style:none;padding:0;display:grid;gap:8px}
+.program-plan-subjects > li{min-width:0;overflow-wrap:anywhere}
+.program-plan-subjects > li:has(>button){display:grid;grid-template-columns:minmax(0,1fr) clamp(7rem,33%,12rem);align-items:center;gap:10px}
+.program-plan-subjects > li > button{width:100%;min-width:0;min-height:44px;white-space:normal;text-align:center}
 </style></head><body>
 <section id="cloudPanel" aria-label="Збереження даних" class="toolbar">
  <button id="cloudLogin" type="button" disabled>Увійти через Google</button>
@@ -1938,14 +1942,16 @@ function fillProgramPlan(details,student){
  const editable=!pilotViewer&&!student.catalogOnly&&!isArchived(student);
  const edit=(subject,name)=>openPlan(subject,{group:student,catalogName:name});
  const requirements=el("ul"), electives=el("ul");
+ requirements.className=electives.className="program-plan-subjects";
  for(const subject of subjects){
-  const item=el("li",[subject.name,subject.year+" рік, "+subject.term+" півріччя",subject.credits?subject.credits+" ЄКТС":"",subject.control].filter(Boolean).join(" · "));
+  const item=el("li");
+  item.append(el("span",[subject.name,subject.year+" рік, "+subject.term+" півріччя",subject.credits?subject.credits+" ЄКТС":"",subject.control].filter(Boolean).join(" · ")));
   if(editable)item.append(button("Редагувати",()=>edit(subject)));
   (electiveKind(subject)?electives:requirements).append(item);
  }
  for(const name of electivesFor(student)){
   if(subjects.some(subject=>normalizeTitle(subject.name)===normalizeTitle(name)))continue;
-  const item=el("li",name);
+  const item=el("li");item.append(el("span",name));
   if(editable)item.append(button("Заповнити параметри",()=>edit(undefined,name)));
   electives.append(item);
  }
