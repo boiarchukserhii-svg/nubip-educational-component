@@ -81,7 +81,7 @@ section,aside{min-width:0;background:white;border:1px solid #dce6f1;border-radiu
 .reporting-student-card .student-card-name>span{white-space:normal;overflow-wrap:anywhere}
 .reporting-student-card .student-card-mode{white-space:normal}
 .planned-council-grid .student-card{display:grid;grid-template-columns:34px minmax(0,1fr);grid-row:span 5;grid-template-rows:subgrid;align-items:start}
-.planned-council-grid .student-card:has(form){grid-row:span 11}
+.planned-council-grid .student-card:has(form){grid-row:span 12}
 .planned-council-grid .student-card>.student-icon{grid-area:1/1}
 .planned-council-grid .student-card-text{display:grid;grid-column:2;grid-row:1/-1;grid-template-rows:subgrid}
 .planned-council-grid .student-card-mode{justify-self:start}
@@ -89,9 +89,10 @@ section,aside{min-width:0;background:white;border:1px solid #dce6f1;border-radiu
 .planned-council-grid .student-card:has(form) .reporting-checklist{grid-row:span 5}
 .planned-council-grid .reporting-checklist>button{grid-row:4;justify-self:start}
 .planned-council-grid .reporting-checklist>[role=status]{grid-row:5}
-.planned-council-grid form{display:grid;grid-row:span 4;grid-template-rows:subgrid}
+.planned-council-grid form{display:grid;grid-row:span 5;grid-template-rows:subgrid}
 .planned-council-grid form>button{justify-self:start}
-.planned-council-grid form>[role=status]{margin:0}
+.planned-council-grid form>[role=status]{grid-row:4;margin:0}
+.planned-council-grid form>.expertise-route{grid-row:5}
 .planned-council-grid .council-code-input{display:flex;align-items:center;flex-wrap:wrap;gap:6px}
 .planned-council-grid .council-code-input input{flex:1 1 4rem;width:0;min-width:min(4rem,100%)}
 .reporting-checklist{display:grid;gap:6px;margin-top:10px}
@@ -2996,6 +2997,24 @@ let returnFromExpertise=null;
 const legacyExpertiseYear=2026;
 const currentExpertiseYear=()=>Number(kyivCalendar.format(new Date()).slice(0,4));
 const readExpertiseReferrals=()=>cloudUser?readRecord(expertiseReferralsKey)??{}:{};
+function returnExpertiseButton(referralId,onReturn){
+ const container=el("div"),notice=el("p");notice.setAttribute("role","status");
+ const control=button("Повернути з експертизи",async()=>{
+  if(!cloudUser||!cloudState||pilotViewer)return;
+  const referrals=readExpertiseReferrals(),referral=referrals[referralId];
+  if(!referral||referral.returnedAt||referral.council){
+   notice.textContent="Картку вже повернено або їй присвоєно шифр ради";return;
+  }
+  control.disabled=true;
+  try{
+   await writeRecord(expertiseReferralsKey,{...referrals,[referralId]:{...referral,returnedAt:new Date().toISOString()}});
+   onReturn();
+  }catch(error){notice.textContent=syncError(error);control.disabled=false;}
+ });
+ container.className="expertise-route";
+ container.append(control,notice);
+ return container;
+}
 function assignedCouncilDrafts(){
  return Object.values(readExpertiseReferrals()).filter(referral=>referral.council).map(referral=>{
   const student=registryStudents.get(referral.studentId);
@@ -3020,7 +3039,7 @@ function pendingCouncilReferrals(official){
  for(const referral of Object.values(readExpertiseReferrals()).sort((a,b)=>b.year-a.year)){
   if(!unique.has(referral.studentId)||referral.council)unique.set(referral.studentId,referral);
  }
- return [...unique.values()].filter(referral=>!referral.council&&!publishedCouncilFor({
+ return [...unique.values()].filter(referral=>!referral.returnedAt&&!referral.council&&!publishedCouncilFor({
   candidate_display:registryStudents.get(referral.studentId)?.name??referral.name,plannedStudentId:referral.studentId
  },official,people)).sort((a,b)=>rosterCollator.compare(a.name,b.name));
 }
@@ -3095,7 +3114,7 @@ function renderPlannedCouncils(workspace){
       if(!/^\d+$/u.test(entered)||value<1||!Number.isSafeInteger(value)){feedback.textContent="Вкажіть номер ради цифрами, наприклад 309";return;}
       const number=String(value);
       const referrals=readExpertiseReferrals(),latest=referrals[referral.id];
-      if(!latest||Object.values(referrals).some(entry=>entry.studentId===referral.studentId&&entry.council)){
+      if(!latest||latest.returnedAt||Object.values(referrals).some(entry=>entry.studentId===referral.studentId&&entry.council)){
        feedback.textContent="Для цієї картки вже присвоєно шифр";return;
       }
       if(fields.some(([key])=>Boolean(latest.readiness?.[key])!==savedChecks[key])){
@@ -3112,6 +3131,7 @@ function renderPlannedCouncils(workspace){
        workspaceQuery="РСВР "+number;renderWorkspace();
       }catch(error){feedback.textContent=syncError(error);save.disabled=false;}
      };
+     form.append(returnExpertiseButton(referral.id,()=>renderWorkspace()));
      content.append(form);
     }
     list.append(card);
@@ -3126,8 +3146,10 @@ async function referToExpertise(student){
  const existing=Object.values(referrals).filter(referral=>referral.studentId===student.id).sort((a,b)=>b.year-a.year)[0];
  const year=existing?.year??currentExpertiseYear();
  const id=year+":"+student.id;
- if(!referrals[id]){
-  await writeRecord(expertiseReferralsKey,{...referrals,[id]:{id,year,studentId:student.id,name:student.name,topic:"",referredAt:new Date().toISOString()}});
+ if(!existing||existing.returnedAt){
+  const next={...(existing??{id,year,studentId:student.id,name:student.name,topic:""}),referredAt:new Date().toISOString()};
+  delete next.returnedAt;
+  await writeRecord(expertiseReferralsKey,{...referrals,[id]:next});
  }
  selectedExpertiseYear=Object.values(readRecord(expertiseYearsKey)??{}).find(({card})=>card.referralId===id)?.year??year;
  returnFromExpertise=()=>{
@@ -3201,6 +3223,7 @@ function withExpertiseYears(year,records,overrides){
   const card=assignment.card;
   const latest=records.find(record=>expertiseYearAssignment(record,overrides)===assignment);
   const referral=card.referralId?readExpertiseReferrals()[card.referralId]:null;
+  if(referral?.returnedAt)continue;
   selected.push({...card,...latest,...(referral?{referralId:referral.id,expertiseTopic:referral.topic??"",referredAt:referral.referredAt}:{}),
    originalExpertiseKey:card.originalExpertiseKey,preliminaryKey:card.preliminaryKey});
  }
@@ -3289,7 +3312,15 @@ function openDissertationExpertise(defense,year,directory){
     openRosterSection("councils");
     workspaceQuery=referral.council.code;renderWorkspace();
    }));
-  }else route.append(button("Заплановані разові ради",()=>openRosterSection("plannedCouncils")));
+  }else if(!referral?.returnedAt){
+   route.append(button("Заплановані разові ради",()=>openRosterSection("plannedCouncils")));
+   if(referral&&!pilotViewer&&cloudUser&&cloudState)route.append(returnExpertiseButton(referral.id,()=>{
+    closeView(dialog);
+    if(returnFromExpertise){
+     const restore=returnFromExpertise;returnFromExpertise=null;restore();
+    }else render();
+   }));
+  }
   body.append(route);
  }
  if(defense.referralId&&cloudUser&&cloudState){
@@ -3410,7 +3441,7 @@ function expertiseRecords(year,registry,assignments=readRecord(dissertationExper
   return {...defense,expertiseId,preliminaryKey};
  });
  for(const referral of Object.values(readExpertiseReferrals())){
-  if(referral.year!==year)continue;
+  if(referral.year!==year||referral.returnedAt)continue;
   const name=students.find(student=>student.id===referral.studentId)?.name??referral.name;
   const matches=records.filter(defense=>!defense.referralId&&councilNameKey(defense.candidate_display||defense.candidate)===councilNameKey(name));
   if(matches.length===1){
@@ -4743,7 +4774,7 @@ function render(){
  if(!pilotViewer&&!archived&&cloudUser&&cloudState){
   const actions=el("dd"),feedback=el("span");
   feedback.setAttribute("role","status");
-  const referral=Object.values(readExpertiseReferrals()).find(entry=>entry.studentId===student.id);
+  const referral=Object.values(readExpertiseReferrals()).find(entry=>entry.studentId===student.id&&!entry.returnedAt);
   const action=button(referral?"Відкрити експертизу":"Передати на експертизу",async()=>{
    action.disabled=true;
    try{await referToExpertise(student);}
