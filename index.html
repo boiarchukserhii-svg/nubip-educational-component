@@ -5292,10 +5292,14 @@ function render(){
   ["Джерело підготовки",card.funding],
   ["Факультет/ННІ",card.department],
   ["Спеціальність",card.specialty],
-  ["ОНП",card.program],
-  ["Науковий керівник",String(card.supervisor??"").split(/[;\n]+/).map(displayPersonName).filter(Boolean).join("; ")]
+  ["ОНП",card.program]
  ];
  $("profile").replaceChildren(...facts.flatMap(([label,value])=>[el("dt",label),el("dd",value||"Не зазначено")]));
+ const supervisors=String(card.supervisor??"").split(/[;\n]+/).map(displayPersonName).filter(Boolean);
+ const supervisorField=el("dd");
+ if(supervisors.length)supervisorField.append(...supervisors.map(name=>el("div",name)));
+ else supervisorField.textContent="Не зазначено";
+ $("profile").append(el("dt","Науковий керівник"),supervisorField);
  const foreignStatus=card.foreignStudent===true||Boolean(cloudUser&&readRecord(foreignDoctoralStudentsKey)?.[selected.id]===true);
  const approval=readApproval(selected), approvalField=el("dd");
  const student=selected;
