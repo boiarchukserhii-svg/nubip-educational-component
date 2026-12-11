@@ -1,7 +1,7 @@
 import {initializeApp} from "https://www.gstatic.com/firebasejs/12.19.0/firebase-app.js";
 import {getAuth, GoogleAuthProvider, onAuthStateChanged, signInWithPopup, signOut}
   from "https://www.gstatic.com/firebasejs/12.19.0/firebase-auth.js";
-import {getFirestore, collection, doc, getDocFromServer, getDocsFromServer, onSnapshot, runTransaction}
+import {getFirestore, collection, doc, getDocFromServer, getDocsFromServer, onSnapshot, runTransaction, serverTimestamp}
   from "https://www.gstatic.com/firebasejs/12.19.0/firebase-firestore.js";
 
 const app = initializeApp({
@@ -227,3 +227,14 @@ export async function publishPilot(user,sourceRevision,registryRevision,records,
   });
 }
 
+
+export async function withdrawDefense(user, council, date, reason) {
+  accountDocument(user);
+  const status = doc(db, "nubipDefenseWithdrawals", council);
+  const audit = doc(db, "nubipDefenseWithdrawalAudit", council);
+  return runTransaction(db, async transaction => {
+    if ((await transaction.get(status)).exists()) return;
+    transaction.set(status, {status: "withdrawn"});
+    transaction.set(audit, {date, reason, createdAt: serverTimestamp()});
+  });
+}
