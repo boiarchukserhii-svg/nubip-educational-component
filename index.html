@@ -1426,7 +1426,7 @@ async function readCouncilData(url){
  const data=await response.json();
  if(String(url)!==defenseAnnouncementsUrl)return data;
  const withdrawn=await window.defenseWithdrawals.load();
- return {...data,withdrawn,items:(data.items??[]).filter(item=>!window.defenseWithdrawals.contains(withdrawn,item))};
+ return {...data,withdrawnCodes:withdrawn,items:(data.items??[]).filter(item=>!window.defenseWithdrawals.contains(withdrawn,item))};
 }
 function loadCouncilRegistry(year=2026,refresh=false,announcements=undefined){
  const cached=councilRecords.get(year);
@@ -1442,7 +1442,7 @@ function loadCouncilRegistry(year=2026,refresh=false,announcements=undefined){
   const items=announcements.status==="fulfilled"&&Array.isArray(announcements.value?.items)?announcements.value.items:[];
   if(registry.status==="rejected"&&items.length===0)throw registry.reason;
   const base=registry.status==="fulfilled"?registry.value:{period:year,defenses:[],persons:[],participation:[]};
-  const withdrawn=announcements.value?.withdrawn??await window.defenseWithdrawals.load();
+  const withdrawn=announcements.value?.withdrawnCodes??await window.defenseWithdrawals.load();
   const active={...base,defenses:base.defenses.filter(defense=>!window.defenseWithdrawals.contains(withdrawn,defense))};
   const keptIds=new Set(active.defenses.map(defense=>defense.defense_id));
   active.participation=base.participation.filter(member=>keptIds.has(member.defense_id));
@@ -2455,6 +2455,46 @@ function councilReportYears(feed,periods,calendarYear=currentExpertiseYear()){
   }
   return [...years].sort((a,b)=>b-a);
 }
+function renderWithdrawnCouncilCards(panel,user){
+ panel.replaceChildren(el("p","Завантаження знятих захистів…"));
+ const isCurrent=()=>panel.isConnected&&!panel.hidden&&cloudUser===user&&cloud?.isOwner(user);
+ readCouncilData(defenseAnnouncementsUrl).then(async feed=>{
+  if(!isCurrent())return;
+  const legacy=new Map((Array.isArray(feed.withdrawn)?feed.withdrawn:[]).map(record=>[councilAnnouncementKey(record.council),record]).filter(([code])=>code));
+  const codes=new Set([...legacy.keys(),...feed.withdrawnCodes]);
+  const records=await Promise.all([...codes].map(async code=>{
+   const audit=await cloud.readDefenseWithdrawal(user,code);
+   const council="РСВР "+code;
+   const source=legacy.get(code);
+   const entries=councilFormationRecords.get(code)??[];
+   const formation=(source&&councilFormationDetails({council,source_url:source.url}))||(entries.length===1?entries[0]:null);
+   const candidate=formation?.candidate;
+   return {code,council,candidate:councilAnnouncementNames.get(councilNameKey(candidate))||candidate,date:audit?.date,
+    reason:audit?.reason||(code==="308"&&source?"Здобувач зняв роботу із захисту":""),formation};
+  }));
+  if(!isCurrent())return;
+  if(!records.length){panel.replaceChildren(el("p","Знятих захистів немає"));return;}
+  records.sort((a,b)=>(b.date||"").localeCompare(a.date||"")||Number(b.code)-Number(a.code));
+  const cards=el("div");cards.className="council-cards";
+  for(const {council,candidate,date,reason,formation} of records){
+   const card=el("article");card.className="workspace-card";
+   const heading=el("h3",council);heading.className="council-highlight";
+   const fields=el("dl");fields.className="profile-fields";
+   fields.append(el("dt","Дата зняття"),el("dd",date?dateLabel(date):"Не зазначено"),
+    el("dt","Підстава"),el("dd",reason||"Не зазначено"));
+   if(formation)fields.append(el("dt","Рішення Вченої ради Університету"),
+    el("dd",dateLabel(formation.decisionDate)+" (протокол № "+formation.protocolNumber+")"),
+    el("dt","Наказ ректора Університету"),el("dd",dateLabel(formation.rectorOrderDate)+" № "+formation.rectorOrderNumber));
+   else fields.append(el("dt","Реквізити утворення ради"),el("dd","Не зазначено"));
+   card.append(heading,el("p",candidate?displayPersonName(candidate):"ПІБ не зазначено"),fields);
+   cards.append(card);
+  }
+  panel.replaceChildren(cards);
+ }).catch(()=>{
+  if(isCurrent())panel.replaceChildren(el("p","Не вдалося завантажити зняті захисти"),
+   button("Спробувати ще раз",()=>renderWithdrawnCouncilCards(panel,user)));
+ });
+}
 function renderCurrentCouncils(workspace){
  const yearsBar=el("div");yearsBar.className="section-views";
  const label=el("label","Пошук за ПІБ, номером ради або спеціальністю");
@@ -2468,12 +2508,28 @@ function renderCurrentCouncils(workspace){
   const field=el("label",title),input=el("input");input.type="date";field.append(input);formationFilters.append(field);
   return [key,input];
  });
- workspace.append(yearsBar,label,formationFilters,list);
+ const register=el("div");register.append(yearsBar,label,formationFilters,list);
+ const user=cloudUser;
+ if(cloud?.isOwner(user)){
+  const tabs=el("div");tabs.className="section-views";
+  tabs.setAttribute("role","group");tabs.setAttribute("aria-label","Розділи разових рад");
+  const withdrawn=el("div");withdrawn.hidden=true;
+  const showRegister=button("Реєстр рад",()=>switchView(false),true);
+  const showWithdrawn=button("Зняті з захисту",()=>switchView(true));
+  function switchView(show){
+   register.hidden=show;withdrawn.hidden=!show;
+   showRegister.setAttribute("aria-pressed",String(!show));
+   showWithdrawn.setAttribute("aria-pressed",String(show));
+   if(show)renderWithdrawnCouncilCards(withdrawn,user);
+   else withdrawn.replaceChildren();
+  }
+  tabs.append(showRegister,showWithdrawn);workspace.append(tabs,register,withdrawn);
+ }else workspace.append(register);
  const calendarYear=Number(kyivCalendar.format(new Date()).slice(0,4));
  const announcements=readCouncilData(defenseAnnouncementsUrl).catch(()=>null);
  Promise.all([announcements,readCouncilData(new URL("periods.json",councilDirectory)).catch(()=>null)]).then(([feed,periods])=>{
   if(!list.isConnected)return;
-  const plans=assignedCouncilDrafts().filter(plan=>!window.defenseWithdrawals.contains(feed?.withdrawn??new Set(),plan));
+  const plans=assignedCouncilDrafts().filter(plan=>!window.defenseWithdrawals.contains(feed?.withdrawnCodes??new Set(),plan));
   const orderedYears=[...new Set([...councilReportYears(feed,periods,calendarYear),...plans.map(plan=>plan.year)])].sort((a,b)=>b-a);
   const published=plans.length?loadPublishedCouncils(feed,periods,announcements).catch(()=>null):Promise.resolve([]);
   const years=new Set([0,...orderedYears]);
@@ -5759,7 +5815,7 @@ window.addEventListener("online",()=>{
  cloudStatus(cloudUser?"Відновлення синхронізації…":cloudMessage);
  refreshExternalView();
 });
-import("./education-sync.js?v=withdrawals-1").then(module=>{
+import("./education-sync.js?v=withdrawals-2").then(module=>{
  cloud=module;
  cloud.observe(user=>{
   cloudStop?.();
