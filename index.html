@@ -633,7 +633,7 @@ button.pilot-status:hover{background:#dcecff;color:#15447f}
 
 <dialog id="supervisorStudent" aria-labelledby="supervisorStudentTitle"><div class="dialog-head"><h2 id="supervisorStudentTitle"></h2><div class="dialog-navigation" role="group" aria-label="Навігація картки"><button type="button" class="primary" data-close="supervisorStudent">Назад</button><button type="button" data-card-home>На головну</button></div></div><dl id="supervisorStudentFacts" class="profile-fields"></dl><section id="shortStudentCouncils" class="council-profile" hidden></section><button id="supervisorOpenProfile" type="button">Відкрити повну картку</button></dialog>
 <dialog id="electivePicker" aria-labelledby="electivePickerTitle"><form id="electivePickerForm"><div class="dialog-head"><h2 id="electivePickerTitle">Вибіркова дисципліна</h2><button type="button" data-close="electivePicker" aria-label="Закрити">✕</button></div><label>Дисципліна<select id="electiveOption" required></select></label><p id="electivePickerError" class="error" role="alert"></p><button class="primary">Підтвердити вибір</button></form></dialog>
-<dialog id="scheduleDialog" aria-labelledby="scheduleEditTitle"><form id="scheduleForm"><div class="dialog-head"><h2 id="scheduleEditTitle"></h2><button type="button" data-close="scheduleDialog" aria-label="Закрити">✕</button></div><p>Внесіть дати із затвердженого графіка. Для кожного періоду можна залишити обидві дати порожніми.</p><div class="stack" id="scheduleFields"></div><p id="scheduleError" role="alert" class="error"></p><button class="primary">Зберегти графік</button></form></dialog><script src="./doctoral-council-data.js?v=2026-12-03.3"></script><script>"use strict";
+<dialog id="scheduleDialog" aria-labelledby="scheduleEditTitle"><form id="scheduleForm"><div class="dialog-head"><h2 id="scheduleEditTitle"></h2><button type="button" data-close="scheduleDialog" aria-label="Закрити">✕</button></div><p>Внесіть дати із затвердженого графіка. Для кожного періоду можна залишити обидві дати порожніми.</p><div class="stack" id="scheduleFields"></div><p id="scheduleError" role="alert" class="error"></p><button class="primary">Зберегти графік</button></form></dialog><script src="./doctoral-council-data.js?v=2026-12-03.3"></script><script src="https://boiarchukserhii-svg.github.io/nubip-defenses/defense-withdrawals.js?v=1"></script><script>"use strict";
 
 function councilWorkbook(rows, filters, sheetName="Відомість", widths=[46,18,18,12]){
  const spreadsheet="http://schemas.openxmlformats.org/spreadsheetml/2006/main";
@@ -1423,7 +1423,10 @@ function mergeCouncilAnnouncements(registry,items,year){
 async function readCouncilData(url){
  const response=await fetch(url,{cache:"no-cache"});
  if(!response.ok)throw Error("Council registry request failed");
- return response.json();
+ const data=await response.json();
+ if(String(url)!==defenseAnnouncementsUrl)return data;
+ const withdrawn=await window.defenseWithdrawals.load();
+ return {...data,withdrawn,items:(data.items??[]).filter(item=>!window.defenseWithdrawals.contains(withdrawn,item))};
 }
 function loadCouncilRegistry(year=2026,refresh=false,announcements=undefined){
  const cached=councilRecords.get(year);
@@ -1435,11 +1438,15 @@ function loadCouncilRegistry(year=2026,refresh=false,announcements=undefined){
   if(typeof file!=="string"||!/^[-\w]+\.json$/.test(file))throw Error("Invalid council registry file");
   return readCouncilData(new URL(file,councilDirectory));
  })();
- const pending=Promise.allSettled([main,announcements??readCouncilData(defenseAnnouncementsUrl)]).then(([registry,announcements])=>{
+ const pending=Promise.allSettled([main,announcements??readCouncilData(defenseAnnouncementsUrl)]).then(async ([registry,announcements])=>{
   const items=announcements.status==="fulfilled"&&Array.isArray(announcements.value?.items)?announcements.value.items:[];
   if(registry.status==="rejected"&&items.length===0)throw registry.reason;
   const base=registry.status==="fulfilled"?registry.value:{period:year,defenses:[],persons:[],participation:[]};
-  const merged=mergeCouncilAnnouncements(base,items,year);
+  const withdrawn=announcements.value?.withdrawn??await window.defenseWithdrawals.load();
+  const active={...base,defenses:base.defenses.filter(defense=>!window.defenseWithdrawals.contains(withdrawn,defense))};
+  const keptIds=new Set(active.defenses.map(defense=>defense.defense_id));
+  active.participation=base.participation.filter(member=>keptIds.has(member.defense_id));
+  const merged=mergeCouncilAnnouncements(active,items.filter(item=>!window.defenseWithdrawals.contains(withdrawn,item)),year);
   return merged.defenses.length?indexCouncilRegistry(merged,year):null;
  }).catch(error=>{if(councilRecords.get(year)?.pending===pending)councilRecords.delete(year);throw error;});
  councilRecords.set(year,{pending,requestedAt:Date.now()});
@@ -2393,7 +2400,31 @@ function openCouncilDetails(defense,members){
    actions.append(open);
   }
  }
- if(actions.childElementCount)card.append(actions);
+ const councilNumber=window.defenseWithdrawals?.code(defense.council);
+ if(councilNumber&&defense.plannedStudentId===undefined&&cloud?.isOwner(cloudUser)){
+  const withdraw=button("Зняти з захисту",()=>{form.hidden=false;withdraw.hidden=true;date.focus();});
+  const form=el("form");form.hidden=true;
+  const date=el("input");date.type="date";date.required=true;date.value=kyivCalendar.format(new Date());
+  const reason=el("textarea");reason.required=true;reason.maxLength=500;
+  const dateLabelField=el("label","Дата зняття");dateLabelField.append(date);
+  const reasonLabel=el("label","Підстава");reasonLabel.append(reason);
+  const submit=el("button","Підтвердити зняття");submit.type="submit";
+  const feedback=el("p");feedback.setAttribute("role","status");
+  form.append(dateLabelField,reasonLabel,submit,feedback);
+  form.onsubmit=async event=>{
+   event.preventDefault();
+   if(!reason.value.trim()){feedback.textContent="Зазначте підставу";return;}
+   submit.disabled=true;
+   try{
+    await cloud.withdrawDefense(cloudUser,councilNumber,date.value,reason.value.trim());
+    councilRecords.clear();
+    closeView($("councilDetails"));
+    render();
+   }catch(error){feedback.textContent=syncError(error);submit.disabled=false;}
+  };
+  actions.append(withdraw);
+  card.append(actions,form);
+ }else if(actions.childElementCount)card.append(actions);
  showRecordView($("councilDetails"));
 }
 function councilMembership(members){
@@ -2442,7 +2473,7 @@ function renderCurrentCouncils(workspace){
  const announcements=readCouncilData(defenseAnnouncementsUrl).catch(()=>null);
  Promise.all([announcements,readCouncilData(new URL("periods.json",councilDirectory)).catch(()=>null)]).then(([feed,periods])=>{
   if(!list.isConnected)return;
-  const plans=assignedCouncilDrafts();
+  const plans=assignedCouncilDrafts().filter(plan=>!window.defenseWithdrawals.contains(feed?.withdrawn??new Set(),plan));
   const orderedYears=[...new Set([...councilReportYears(feed,periods,calendarYear),...plans.map(plan=>plan.year)])].sort((a,b)=>b-a);
   const published=plans.length?loadPublishedCouncils(feed,periods,announcements).catch(()=>null):Promise.resolve([]);
   const years=new Set([0,...orderedYears]);
@@ -5728,7 +5759,7 @@ window.addEventListener("online",()=>{
  cloudStatus(cloudUser?"Відновлення синхронізації…":cloudMessage);
  refreshExternalView();
 });
-import("./education-sync.js?v=reporting-checks-1").then(module=>{
+import("./education-sync.js?v=withdrawals-1").then(module=>{
  cloud=module;
  cloud.observe(user=>{
   cloudStop?.();
