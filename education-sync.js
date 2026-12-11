@@ -238,3 +238,9 @@ export async function withdrawDefense(user, council, date, reason) {
     transaction.set(audit, {date, reason, createdAt: serverTimestamp()});
   });
 }
+
+export async function readDefenseWithdrawal(user, council) {
+  accountDocument(user);
+  const snapshot = await getDocFromServer(doc(db, "nubipDefenseWithdrawalAudit", council));
+  return snapshot.exists() ? snapshot.data() : null;
+}
