@@ -2468,7 +2468,39 @@ function openWithdrawnCouncilDetails(record,user){
  el("dd",dateLabel(formation.decisionDate)+" (протокол № "+formation.protocolNumber+")"),
  el("dt","Наказ ректора Університету"),el("dd",dateLabel(formation.rectorOrderDate)+" № "+formation.rectorOrderNumber));
  else fields.append(el("dt","Реквізити утворення ради"),el("dd","Не зазначено"));
- $("councilDetailsBody").replaceChildren(name,fields);
+ const body=$("councilDetailsBody");
+ body.replaceChildren(name,fields);
+ if(!date){
+  const form=el("form");form.className="stack";form.hidden=true;
+  const dateInput=el("input");dateInput.type="date";dateInput.required=true;
+  const reasonInput=el("textarea");reasonInput.required=true;reasonInput.maxLength=500;reasonInput.value=reason||"";
+  const dateField=el("label","Дата зняття");dateField.append(dateInput);
+  const reasonField=el("label","Підстава");reasonField.append(reasonInput);
+  const submit=el("button","Зберегти");submit.type="submit";
+  const feedback=el("p");feedback.setAttribute("role","status");
+  const edit=button("Редагувати відомості про зняття",()=>{
+   edit.hidden=true;form.hidden=false;dateInput.focus();
+  });
+  form.append(dateField,reasonField,submit,feedback);
+  form.onsubmit=async event=>{
+   event.preventDefault();
+   if(cloudUser!==user||!cloud?.isOwner(user))return;
+   const dateValue=dateInput.value,reasonValue=reasonInput.value.trim();
+   if(!dateValue||!reasonValue){feedback.textContent="Заповніть дату й підставу";return;}
+   submit.disabled=true;
+   try{
+    await cloud.withdrawDefense(user,record.code,dateValue,reasonValue);
+    const saved=await cloud.readDefenseWithdrawal(user,record.code);
+    if(!saved?.date)throw Error("Не вдалося підтвердити збереження");
+    Object.assign(record,{date:saved.date,reason:saved.reason});
+    if(!form.isConnected||$("councilDetails").hidden||cloudUser!==user)return;
+    const values=fields.querySelectorAll("dd");
+    values[0].textContent=dateLabel(saved.date);values[1].textContent=saved.reason;
+    form.remove();edit.remove();feedback.textContent="Збережено";body.append(feedback);
+   }catch(error){feedback.textContent=syncError(error);submit.disabled=false;}
+  };
+  body.append(edit,form);
+ }
  showRecordView($("councilDetails"));
 }
 function renderWithdrawnCouncilCards(panel,user){
