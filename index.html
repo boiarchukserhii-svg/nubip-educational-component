@@ -2455,6 +2455,22 @@ function councilReportYears(feed,periods,calendarYear=currentExpertiseYear()){
   }
   return [...years].sort((a,b)=>b-a);
 }
+function openWithdrawnCouncilDetails(record,user){
+ if(cloudUser!==user||!cloud?.isOwner(user))return;
+ const {council,candidate,date,reason,formation}=record;
+ $("councilDetailsTitle").textContent=council;
+ const name=el("p",candidate?displayPersonName(candidate):"ПІБ не зазначено");
+ name.className="candidate-name";
+ const fields=el("dl");fields.className="profile-fields";
+ fields.append(el("dt","Дата зняття"),el("dd",date?dateLabel(date):"Не зазначено"),
+ el("dt","Підстава"),el("dd",reason||"Не зазначено"));
+ if(formation)fields.append(el("dt","Рішення Вченої ради Університету"),
+ el("dd",dateLabel(formation.decisionDate)+" (протокол № "+formation.protocolNumber+")"),
+ el("dt","Наказ ректора Університету"),el("dd",dateLabel(formation.rectorOrderDate)+" № "+formation.rectorOrderNumber));
+ else fields.append(el("dt","Реквізити утворення ради"),el("dd","Не зазначено"));
+ $("councilDetailsBody").replaceChildren(name,fields);
+ showRecordView($("councilDetails"));
+}
 function renderWithdrawnCouncilCards(panel,user){
  panel.replaceChildren(el("p","Завантаження знятих захистів…"));
  const isCurrent=()=>panel.isConnected&&!panel.hidden&&cloudUser===user&&cloud?.isOwner(user);
@@ -2476,18 +2492,19 @@ function renderWithdrawnCouncilCards(panel,user){
   if(!records.length){panel.replaceChildren(el("p","Знятих захистів немає"));return;}
   records.sort((a,b)=>(b.date||"").localeCompare(a.date||"")||Number(b.code)-Number(a.code));
   const cards=el("div");cards.className="council-cards";
-  for(const {council,candidate,date,reason,formation} of records){
-   const card=el("article");card.className="workspace-card";
-   const heading=el("h3",council);heading.className="council-highlight";
-   const fields=el("dl");fields.className="profile-fields";
-   fields.append(el("dt","Дата зняття"),el("dd",date?dateLabel(date):"Не зазначено"),
-    el("dt","Підстава"),el("dd",reason||"Не зазначено"));
-   if(formation)fields.append(el("dt","Рішення Вченої ради Університету"),
-    el("dd",dateLabel(formation.decisionDate)+" (протокол № "+formation.protocolNumber+")"),
-    el("dt","Наказ ректора Університету"),el("dd",dateLabel(formation.rectorOrderDate)+" № "+formation.rectorOrderNumber));
-   else fields.append(el("dt","Реквізити утворення ради"),el("dd","Не зазначено"));
-   card.append(heading,el("p",candidate?displayPersonName(candidate):"ПІБ не зазначено"),fields);
-   cards.append(card);
+  for(const record of records){
+   const card=el("article");card.className="workspace-card council-card";
+   const heading=el("h3");
+   const details=button(record.council,()=>openWithdrawnCouncilDetails(record,user));
+   details.className="council-open council-highlight";
+   heading.append(details);
+   const candidate=el("p");candidate.className="candidate-name";
+   const name=el("span");name.className="student-card-name council-candidate-lines";
+   const [surname,givenName,...patronymic]=(record.candidate?displayPersonName(record.candidate):"ПІБ не зазначено").split(/\s+/);
+   name.append(el("span",surname),el("span",givenName||""),el("span",patronymic.join(" ")));
+   appendCompactMobileName(name,givenName,patronymic);
+   candidate.append(name);
+   card.append(heading,candidate);cards.append(card);
   }
   panel.replaceChildren(cards);
  }).catch(()=>{
