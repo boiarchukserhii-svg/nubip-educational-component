@@ -520,6 +520,9 @@ button.pilot-status:hover{background:#dcecff;color:#15447f}
 </style></head><body>
 <section id="cloudPanel" aria-label="Збереження даних" class="toolbar">
  <button id="cloudLogin" type="button" disabled>Увійти через Google</button>
+ <button id="topicProtocolImport" type="button" hidden>Імпортувати протоколи тем</button>
+ <input id="topicProtocolFile" type="file" accept=".json,application/json" hidden>
+ <span id="topicProtocolStatus" role="status"></span>
  <button id="cloudImport" type="button" hidden>Перенести дані з цього браузера</button>
  <button id="installEducation" type="button" hidden>Встановити застосунок</button>
 </section>
@@ -605,7 +608,7 @@ button.pilot-status:hover{background:#dcecff;color:#15447f}
  </form>
 </dialog>
 <dialog id="rosterFilters" aria-labelledby="rosterFiltersTitle"><div class="dialog-head"><h2 id="rosterFiltersTitle">Фільтри</h2><button type="button" data-close="rosterFilters" aria-label="Закрити">✕</button></div><div class="roster-filters"><label>Спеціальність<select id="specialtyFilter"></select></label><label>ОНП<select id="programFilter"></select></label></div><div class="toolbar"><button id="resetRosterFilters" type="button">Скинути</button><button id="applyRosterFilters" class="primary" type="button">Застосувати</button></div></dialog>
-<dialog id="approvalDialog" aria-labelledby="approvalTitle"><form id="approvalForm"><div class="dialog-head"><h2 id="approvalTitle">Затвердження теми</h2><button type="button" data-close="approvalDialog" aria-label="Закрити">✕</button></div><div class="field-row"><label>Номер протоколу<input id="approvalNumber" maxlength="80" required></label><label>Дата протоколу<input id="approvalDate" type="date" required></label></div><p id="approvalError" class="error" role="alert"></p><button class="primary">Зберегти протокол</button></form></dialog>
+<dialog id="approvalDialog" aria-labelledby="approvalTitle"><form id="approvalForm"><div class="dialog-head"><h2 id="approvalTitle">Затвердження теми</h2><button type="button" data-close="approvalDialog" aria-label="Закрити">✕</button></div><div class="field-row"><label>Номер протоколу<input id="approvalNumber" maxlength="80" required></label><label>Дата протоколу<input id="approvalDate" type="date" required></label></div><div class="field-row"><label>Номер протоколу про зміну теми<input id="approvalChangeNumber" maxlength="80"></label><label>Дата протоколу про зміну теми<input id="approvalChangeDate" type="date"></label></div><p id="approvalError" class="error" role="alert"></p><button class="primary">Зберегти протокол</button></form></dialog>
 <dialog id="result" aria-labelledby="result-title"><form id="resultForm"><div class="dialog-head"><h2 id="result-title">Результат контролю</h2><button type="button" data-close="result" aria-label="Закрити">✕</button></div><p id="resultInfo"></p><div class="field-row"><label>Фактична дата<input id="resultDate" type="date" required></label><label>Бал зі 100<input id="resultScore" class="mark" type="number" min="0" max="100" step="1" required></label></div><details id="history"><summary>Історія спроб</summary><ol id="attempts"></ol></details><p id="resultError" role="alert" class="error"></p><button class="primary">Зберегти спробу</button></form></dialog>
 <dialog id="group" aria-labelledby="group-title"><form id="groupForm"><div class="dialog-head"><h2 id="group-title">Відомість дисципліни</h2><button type="button" data-close="group" aria-label="Закрити">✕</button></div><p id="groupInfo"></p><div class="field-row"><label>Запланована дата<input id="planned" type="date"></label><label>Дата складання<input id="groupDate" type="date"></label></div><p id="sessionNote" aria-live="polite"></p><p class="muted">Заповніть лише бали, які потрібно внести.</p><div class="table-wrap"><table><thead><tr><th scope="col">ПІБ</th><th scope="col">Останній бал</th><th scope="col">Новий бал</th></tr></thead><tbody id="groupRows"></tbody></table></div><p id="groupError" role="alert" class="error"></p><div class="toolbar"><button class="primary">Зберегти відомість</button><button type="button" id="export">Експорт в Excel</button></div></form></dialog>
 <dialog id="plan" aria-labelledby="planTitle"><form id="planForm"><div class="dialog-head"><h2 id="planTitle"></h2><button type="button" data-close="plan" aria-label="Закрити">✕</button></div>
@@ -809,8 +812,12 @@ function cloudStatus(message){
  cloudMessage=message;
  const status=$("cloudStatus");
  status.textContent=!navigator.onLine?"Офлайн":message||(lastCloudSync?"Синхронізовано о "+lastCloudSync.toLocaleTimeString("uk-UA",{timeZone:"Europe/Kyiv",hour:"2-digit",minute:"2-digit"}):"");
+ syncTopicProtocolImportButton();
  status.title=cloudUser&&cloudState?"Розмір робочих даних: "+new TextEncoder().encode(JSON.stringify(cloudState.records)).length.toLocaleString("uk-UA")+" байтів":"";
  $("cloudImport").hidden=!canImportLocal();
+}
+function syncTopicProtocolImportButton(){
+ $("topicProtocolImport").hidden=!cloudUser||pilotViewer||!cloudState||!registryLoaded||writing;
 }
 function canImportLocal(){
  return !pilotViewer&&cloudUser&&cloudState&&!writing&&Object.keys(cloudState.records).length===0;
@@ -835,6 +842,7 @@ async function writeCloud(records, revision){
   throw error;
  } finally {
   writing=false;
+  syncTopicProtocolImportButton();
   $("cloudImport").hidden=!canImportLocal();
  }
 }
@@ -912,6 +920,8 @@ function openApproval(student){
  const approval=readApproval(student);
  $("approvalNumber").value=approval.number??"";
  $("approvalDate").value=approval.date??"";
+ $("approvalChangeNumber").value=approval.changeNumber??"";
+ $("approvalChangeDate").value=approval.changeDate??"";
  $("approvalError").textContent="";
  $("approvalForm").dataset.studentId=String(student.id);
  openDataDialog("approvalDialog");
@@ -5441,6 +5451,9 @@ function render(){
  const student=selected;
  approvalField.className="approval-fields";
  approvalField.append(el("span","Протокол № "+(approval.number||"—")),el("span","Дата: "+dateLabel(approval.date)));
+ if(approval.changeNumber&&approval.changeDate){
+  approvalField.append(el("span","Зміна теми · протокол № "+approval.changeNumber+" від "+dateLabel(approval.changeDate)));
+ }
  if(!pilotViewer&&!archived)approvalField.append(button(approval.number?"Редагувати протокол":"Внести протокол",()=>openApproval(student)));
  const status=card.status==="Академічна відпустка"&&card.leaveEnd?card.status+" до "+dateLabel(card.leaveEnd):card.status==="Завершив(-ла) навчання"?"Завершено навчання":card.status;
  const enrollment=el("dd",[status,courseLabel(courseNumber(card))].filter(Boolean).join(" · "));
@@ -5640,13 +5653,55 @@ $("removeCourse").onclick=async ()=>{
  delete next.planned[editing.id];
  if(await save(next,"planError","Дисципліну видалено"))$("plan").close();
 };
+function topicProtocolUpdates(rows,records,cards){
+ if(!Array.isArray(rows)||!rows.length)throw Error("Файл має містити список протоколів");
+ const updates={},seen=new Set(),missing=[];
+ const validNumber=value=>typeof value==="string"&&value.trim()&&value.length<=80;
+ const validDate=value=>typeof value==="string"&&/^\d{4}-\d{2}-\d{2}$/.test(value)&&
+  Number.isFinite(Date.parse(value))&&new Date(value).toISOString().slice(0,10)===value;
+ let matched=0,changes=0;
+ for(const row of rows){
+  if(!row||!Number.isSafeInteger(row.id)||row.id<1||seen.has(row.id)||
+   !validNumber(row.number)||!validDate(row.date)||
+   ((row.changeNumber||row.changeDate)&&(!validNumber(row.changeNumber)||!validDate(row.changeDate)))){
+   throw Error("Перевірте ID карток, номери та дати протоколів у файлі");
+  }
+  seen.add(row.id);
+  if(!cards.has(row.id)){missing.push(row.id);continue;}
+  matched++;
+  const key=approvalKey+row.id,current=records[key]??{};
+  const next={...current,number:row.number,date:row.date};
+  if(row.changeNumber){next.changeNumber=row.changeNumber;next.changeDate=row.changeDate;changes++;}
+  if(Object.keys(next).some(key=>next[key]!==current[key]))updates[key]=next;
+ }
+ return {updates,missing,matched,changes};
+}
+$("topicProtocolImport").onclick=()=>$("topicProtocolFile").click();
+$("topicProtocolFile").onchange=async event=>{
+ const input=event.currentTarget,file=input.files[0],status=$("topicProtocolStatus");
+ input.value="";
+ if(!file||!cloudUser||pilotViewer||!cloudState||!registryLoaded||writing)return;
+ try {
+  const rows=JSON.parse(await file.text());
+  const current=cloudState;
+  if(!cloudUser||pilotViewer||!current||!registryLoaded||writing)throw Error("Дочекайтеся синхронізації реєстру");
+  const {updates,missing,matched,changes}=topicProtocolUpdates(rows,current.records,registryStudents);
+  const count=Object.keys(updates).length;
+  const report="Зіставлено карток: "+matched+". Протоколів про зміну теми: "+changes+
+   ". Оновлень: "+count+(missing.length?". ID без збігу: "+missing.join(", "):"");
+  if(count)await writeCloud({...current.records,...updates},current.revision);
+  status.textContent=report;
+ }catch(error){status.textContent=syncError(error);}
+};
 $("approvalForm").onsubmit=async event=>{
  event.preventDefault();
  if(!selected||isArchived(selected)||event.currentTarget.dataset.studentId!==String(selected.id))return;
  const number=$("approvalNumber").value.trim(),date=$("approvalDate").value;
  if(!number){$("approvalError").textContent="Вкажіть номер протоколу";$("approvalNumber").focus();return;}
  try {
-  await writeRecord(approvalKey+event.currentTarget.dataset.studentId,{number,date},"approvalDialog");
+  const changeNumber=$("approvalChangeNumber").value.trim(),changeDate=$("approvalChangeDate").value;
+  if(Boolean(changeNumber)!==Boolean(changeDate))throw Error("Вкажіть і номер, і дату протоколу про зміну теми");
+  await writeRecord(approvalKey+event.currentTarget.dataset.studentId,{...readApproval(selected),number,date,changeNumber,changeDate},"approvalDialog");
   $("approvalDialog").close();
   render();
  } catch(error){$("approvalError").textContent=syncError(error);}
@@ -5922,6 +5977,7 @@ import("./education-sync.js?v=withdrawals-2").then(module=>{
    registryLoaded=true;
    pilotRegistry={cards,revision};
    refreshData();
+   syncTopicProtocolImportButton();
    publishPilot();
   },error=>console.warn("Не вдалося оновити дані карток аспірантів.",error));
 
