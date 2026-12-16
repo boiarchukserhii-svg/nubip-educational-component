@@ -2924,7 +2924,9 @@ function renderUpcomingDeadlines(){
    }
    const dateBlock=el("span");dateBlock.className="deadline-date";
    if(overdue){
-    const warning=el("span","Прострочено");warning.className="deadline-warning";
+    const warning=el("span","⏰\uFE0E");warning.className="deadline-warning";
+    warning.title="Прострочено";
+    warning.setAttribute("aria-label",warning.title);warning.setAttribute("role","img");
     dateBlock.append(warning);
    }else if(alert&&date&&workdays<=5){
     const warning=el("span","⧖");warning.className="deadline-warning";
