@@ -2954,7 +2954,12 @@ function renderUpcomingDeadlines(){
  const learnerEvent=([card,open,kind],date)=>[date,displayPersonName(card.name),open,[...nameLines(card.name),{meta:kind}]];
  const defenseEvent=(date,code,name,open,degree)=>[date,displayPersonName(name),open,[code,...nameLines(name),{meta:degree}]];
  const completionLearners=learners.filter(([card,,kind])=>kind!=="Аспірантура"||!scheduledStudentIds.has(card.id));
- const completions=completionLearners.filter(([card])=>inRange(card.end)).map(learner=>learnerEvent(learner,learner[0].end));
+ const completions=completionLearners.filter(([card,,kind])=>{
+  if(inRange(card.end))return true;
+  const status=String(card.status??"").trim().toLocaleLowerCase("uk");
+  const studying=status==="навчається"||(kind==="Докторантура"&&status==="зараховано");
+  return studying&&/^\d{4}-\d{2}-\d{2}$/.test(card.end??"")&&card.end<today;
+ }).map(learner=>learnerEvent(learner,learner[0].end));
  const leaveEnds=completionLearners.filter(([card])=>/академ.*відпуст/iu.test(card.status??"")&&/^\d{4}-\d{2}-\d{2}$/.test(card.leaveEnd??"")&&card.leaveEnd<=end)
   .map(learner=>learnerEvent(learner,learner[0].leaveEnd));
  const accreditationEnds=accreditationPrograms.flatMap(program=>{
