@@ -495,6 +495,8 @@ button.pilot-status:hover{background:#dcecff;color:#15447f}
 .deadline-meta{color:#536985;font-size:.82em;font-weight:400}
 .deadline-date{display:flex;align-items:center;gap:4px}
 .deadline-warning{color:#b42318;font-weight:700;font-size:1.15em}
+.deadline-alarm{display:inline-flex;flex:none;align-items:center}
+.deadline-alarm svg{width:.85em;height:.85em;fill:none;stroke:currentColor;stroke-width:1.65;stroke-linecap:round;stroke-linejoin:round}
 .deadline-list time{white-space:normal}
 .deadline-list time{max-width:100%}
 .deadline-list span{min-width:0;overflow-wrap:anywhere}
@@ -2924,7 +2926,17 @@ function renderUpcomingDeadlines(){
    }
    const dateBlock=el("span");dateBlock.className="deadline-date";
    if(overdue){
-    const warning=el("span","⏰\uFE0E");warning.className="deadline-warning";
+    const warning=el("span");warning.className="deadline-warning deadline-alarm";
+    const svgNS="http://www.w3.org/2000/svg";
+    const icon=document.createElementNS(svgNS,"svg");
+    icon.setAttribute("viewBox","0 0 24 24");
+    icon.setAttribute("aria-hidden","true");
+    const face=document.createElementNS(svgNS,"circle");
+    face.setAttribute("cx","12");face.setAttribute("cy","13");face.setAttribute("r","7");
+    const details=document.createElementNS(svgNS,"path");
+    details.setAttribute("d","M12 9.5V13l2.5 1.5M6 3 3 6m15-3 3 3M6.5 18.5 5 21m12.5-2.5L19 21");
+    icon.append(face,details);
+    warning.append(icon);
     warning.title="Прострочено";
     warning.setAttribute("aria-label",warning.title);warning.setAttribute("role","img");
     dateBlock.append(warning);
