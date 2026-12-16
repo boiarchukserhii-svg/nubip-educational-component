@@ -351,12 +351,6 @@ button.pilot-status:hover{background:#dcecff;color:#15447f}
  .site-footer #cloudLogout{width:100%;margin-inline-start:0}
 }
 .site-footer #cloudStatus{grid-column:1/-1;flex:1 0 100%;box-sizing:border-box;overflow-wrap:anywhere}
-.site-footer .owner-tools{display:block;grid-column:1/-1;flex:1 0 100%;min-width:0;box-sizing:border-box;margin:0;text-align:start}
-.site-footer .owner-tools[hidden]{display:none}
-.owner-tools summary{cursor:pointer}
-.owner-tools-actions{display:grid;gap:8px;margin-top:8px}
-.owner-tools-actions button{width:100%;white-space:normal}
-#topicProtocolStatus:empty{display:none}
 .site-footer #cloudStatus:empty,#cloudPanel:not(:has(button:not([hidden]))){display:none}
 .mobile-given-names{display:none}
 @media(max-width:850px), (max-width:1100px) and (orientation:portrait){
@@ -548,14 +542,7 @@ button.pilot-status:hover{background:#dcecff;color:#15447f}
 </div>
 </details>
 </nav></aside>
-<footer class="site-footer"><span>© Сергій БОЯРЧУК, 2026</span><button id="cloudLogout" type="button" hidden>Вийти</button><details id="ownerTools" class="owner-tools" hidden>
- <summary>Інструменти власника</summary>
- <div class="owner-tools-actions">
-  <button id="topicProtocolImport" type="button" disabled>Імпортувати протоколи тем</button>
-  <input id="topicProtocolFile" type="file" accept=".json,application/json" hidden>
-  <span id="topicProtocolStatus" role="status"></span>
- </div>
-</details><span id="cloudStatus" role="status">Підключення синхронізації…</span></footer>
+<footer class="site-footer"><span>© Сергій БОЯРЧУК, 2026</span><button id="cloudLogout" type="button" hidden>Вийти</button><span id="cloudStatus" role="status">Підключення синхронізації…</span></footer>
 </div>
 <section id="workspacePage" aria-labelledby="name"><div class="workspace-navigation"><nav id="previewBreadcrumbs" class="preview-breadcrumbs" aria-label="Навігаційний шлях" hidden></nav><div class="toolbar card-navigation" role="group" aria-label="Навігація картки"><button id="backToDirectory" class="primary" type="button" hidden>До карток аспірантів</button></div></div><div class="workspace-heading"><h2 id="name" tabindex="-1"></h2></div><div id="directoryTools" class="directory-tools"><label>Пошук за ПІБ<input id="search" type="search"></label><button id="openRosterFilters" type="button" aria-haspopup="dialog">Фільтри</button></div><div id="previewAspirantsControls" hidden>
  <div class="toolbar roster-category" role="group" aria-label="Категорія аспірантів">
@@ -822,18 +809,8 @@ function cloudStatus(message){
  cloudMessage=message;
  const status=$("cloudStatus");
  status.textContent=!navigator.onLine?"Офлайн":message||(lastCloudSync?"Синхронізовано о "+lastCloudSync.toLocaleTimeString("uk-UA",{timeZone:"Europe/Kyiv",hour:"2-digit",minute:"2-digit"}):"");
- syncTopicProtocolImportButton();
  status.title=cloudUser&&cloudState?"Розмір робочих даних: "+new TextEncoder().encode(JSON.stringify(cloudState.records)).length.toLocaleString("uk-UA")+" байтів":"";
  $("cloudImport").hidden=!canImportLocal();
-}
-function syncTopicProtocolImportButton(){
- const tools=$("ownerTools");
- tools.hidden=!cloudUser||pilotViewer;
- if(tools.hidden){
-  tools.open=false;
-  $("topicProtocolStatus").textContent="";
- }
- $("topicProtocolImport").disabled=tools.hidden||!cloudState||!registryLoaded||writing;
 }
 function canImportLocal(){
  return !pilotViewer&&cloudUser&&cloudState&&!writing&&Object.keys(cloudState.records).length===0;
@@ -858,7 +835,6 @@ async function writeCloud(records, revision){
   throw error;
  } finally {
   writing=false;
-  syncTopicProtocolImportButton();
   $("cloudImport").hidden=!canImportLocal();
  }
 }
@@ -5669,46 +5645,6 @@ $("removeCourse").onclick=async ()=>{
  delete next.planned[editing.id];
  if(await save(next,"planError","Дисципліну видалено"))$("plan").close();
 };
-function topicProtocolUpdates(rows,records,cards){
- if(!Array.isArray(rows)||!rows.length)throw Error("Файл має містити список протоколів");
- const updates={},seen=new Set(),missing=[];
- const validNumber=value=>typeof value==="string"&&value.trim()&&value.length<=80;
- const validDate=value=>typeof value==="string"&&/^\d{4}-\d{2}-\d{2}$/.test(value)&&
-  Number.isFinite(Date.parse(value))&&new Date(value).toISOString().slice(0,10)===value;
- let matched=0,changes=0;
- for(const row of rows){
-  if(!row||!Number.isSafeInteger(row.id)||row.id<1||seen.has(row.id)||
-   !validNumber(row.number)||!validDate(row.date)||
-   ((row.changeNumber||row.changeDate)&&(!validNumber(row.changeNumber)||!validDate(row.changeDate)))){
-   throw Error("Перевірте ID карток, номери та дати протоколів у файлі");
-  }
-  seen.add(row.id);
-  if(!cards.has(row.id)){missing.push(row.id);continue;}
-  matched++;
-  const key=approvalKey+row.id,current=records[key]??{};
-  const next={...current,number:row.number,date:row.date};
-  if(row.changeNumber){next.changeNumber=row.changeNumber;next.changeDate=row.changeDate;changes++;}
-  if(Object.keys(next).some(key=>next[key]!==current[key]))updates[key]=next;
- }
- return {updates,missing,matched,changes};
-}
-$("topicProtocolImport").onclick=()=>$("topicProtocolFile").click();
-$("topicProtocolFile").onchange=async event=>{
- const input=event.currentTarget,file=input.files[0],status=$("topicProtocolStatus");
- input.value="";
- if(!file||!cloudUser||pilotViewer||!cloudState||!registryLoaded||writing)return;
- try {
-  const rows=JSON.parse(await file.text());
-  const current=cloudState;
-  if(!cloudUser||pilotViewer||!current||!registryLoaded||writing)throw Error("Дочекайтеся синхронізації реєстру");
-  const {updates,missing,matched,changes}=topicProtocolUpdates(rows,current.records,registryStudents);
-  const count=Object.keys(updates).length;
-  const report="Зіставлено карток: "+matched+". Протоколів про зміну теми: "+changes+
-   ". Оновлень: "+count+(missing.length?". ID без збігу: "+missing.join(", "):"");
-  if(count)await writeCloud({...current.records,...updates},current.revision);
-  status.textContent=report;
- }catch(error){status.textContent=syncError(error);}
-};
 $("approvalForm").onsubmit=async event=>{
  event.preventDefault();
  if(!selected||isArchived(selected)||event.currentTarget.dataset.studentId!==String(selected.id))return;
@@ -5993,7 +5929,6 @@ import("./education-sync.js?v=withdrawals-2").then(module=>{
    registryLoaded=true;
    pilotRegistry={cards,revision};
    refreshData();
-   syncTopicProtocolImportButton();
    publishPilot();
   },error=>console.warn("Не вдалося оновити дані карток аспірантів.",error));
 
