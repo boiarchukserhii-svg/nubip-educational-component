@@ -351,6 +351,12 @@ button.pilot-status:hover{background:#dcecff;color:#15447f}
  .site-footer #cloudLogout{width:100%;margin-inline-start:0}
 }
 .site-footer #cloudStatus{grid-column:1/-1;flex:1 0 100%;box-sizing:border-box;overflow-wrap:anywhere}
+.site-footer .owner-tools{display:block;grid-column:1/-1;flex:1 0 100%;min-width:0;box-sizing:border-box;margin:0;text-align:start}
+.site-footer .owner-tools[hidden]{display:none}
+.owner-tools summary{cursor:pointer}
+.owner-tools-actions{display:grid;gap:8px;margin-top:8px}
+.owner-tools-actions button{width:100%;white-space:normal}
+#topicProtocolStatus:empty{display:none}
 .site-footer #cloudStatus:empty,#cloudPanel:not(:has(button:not([hidden]))){display:none}
 .mobile-given-names{display:none}
 @media(max-width:850px), (max-width:1100px) and (orientation:portrait){
@@ -520,9 +526,6 @@ button.pilot-status:hover{background:#dcecff;color:#15447f}
 </style></head><body>
 <section id="cloudPanel" aria-label="Збереження даних" class="toolbar">
  <button id="cloudLogin" type="button" disabled>Увійти через Google</button>
- <button id="topicProtocolImport" type="button" hidden>Імпортувати протоколи тем</button>
- <input id="topicProtocolFile" type="file" accept=".json,application/json" hidden>
- <span id="topicProtocolStatus" role="status"></span>
  <button id="cloudImport" type="button" hidden>Перенести дані з цього браузера</button>
  <button id="installEducation" type="button" hidden>Встановити застосунок</button>
 </section>
@@ -545,7 +548,14 @@ button.pilot-status:hover{background:#dcecff;color:#15447f}
 </div>
 </details>
 </nav></aside>
-<footer class="site-footer"><span>© Сергій БОЯРЧУК, 2026</span><button id="cloudLogout" type="button" hidden>Вийти</button><span id="cloudStatus" role="status">Підключення синхронізації…</span></footer>
+<footer class="site-footer"><span>© Сергій БОЯРЧУК, 2026</span><button id="cloudLogout" type="button" hidden>Вийти</button><details id="ownerTools" class="owner-tools" hidden>
+ <summary>Інструменти власника</summary>
+ <div class="owner-tools-actions">
+  <button id="topicProtocolImport" type="button" disabled>Імпортувати протоколи тем</button>
+  <input id="topicProtocolFile" type="file" accept=".json,application/json" hidden>
+  <span id="topicProtocolStatus" role="status"></span>
+ </div>
+</details><span id="cloudStatus" role="status">Підключення синхронізації…</span></footer>
 </div>
 <section id="workspacePage" aria-labelledby="name"><div class="workspace-navigation"><nav id="previewBreadcrumbs" class="preview-breadcrumbs" aria-label="Навігаційний шлях" hidden></nav><div class="toolbar card-navigation" role="group" aria-label="Навігація картки"><button id="backToDirectory" class="primary" type="button" hidden>До карток аспірантів</button></div></div><div class="workspace-heading"><h2 id="name" tabindex="-1"></h2></div><div id="directoryTools" class="directory-tools"><label>Пошук за ПІБ<input id="search" type="search"></label><button id="openRosterFilters" type="button" aria-haspopup="dialog">Фільтри</button></div><div id="previewAspirantsControls" hidden>
  <div class="toolbar roster-category" role="group" aria-label="Категорія аспірантів">
@@ -817,7 +827,13 @@ function cloudStatus(message){
  $("cloudImport").hidden=!canImportLocal();
 }
 function syncTopicProtocolImportButton(){
- $("topicProtocolImport").hidden=!cloudUser||pilotViewer||!cloudState||!registryLoaded||writing;
+ const tools=$("ownerTools");
+ tools.hidden=!cloudUser||pilotViewer;
+ if(tools.hidden){
+  tools.open=false;
+  $("topicProtocolStatus").textContent="";
+ }
+ $("topicProtocolImport").disabled=tools.hidden||!cloudState||!registryLoaded||writing;
 }
 function canImportLocal(){
  return !pilotViewer&&cloudUser&&cloudState&&!writing&&Object.keys(cloudState.records).length===0;
