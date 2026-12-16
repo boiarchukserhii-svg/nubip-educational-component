@@ -2908,8 +2908,9 @@ function renderUpcomingDeadlines(){
    if(!open)action.className="report-metric";
    const time=date?el("time",dateText??dateLabel(date)):el("span",dateText??"Дату не зазначено");
    if(date)time.dateTime=date;
+   const overdue=alert&&date&&date<today;
    let workdays=0;
-   if(alert&&date){
+   if(alert&&date&&!overdue){
     for(let day=shiftDate(today,1);day&&day<=date&&workdays<=5;day=shiftDate(day,1)){
      const weekday=new Date(day+"T00:00:00Z").getUTCDay();
      if(weekday!==0&&weekday!==6)workdays++;
@@ -2922,7 +2923,10 @@ function renderUpcomingDeadlines(){
     caption.append(text);
    }
    const dateBlock=el("span");dateBlock.className="deadline-date";
-   if(alert&&date&&workdays<=5){
+   if(overdue){
+    const warning=el("span","Прострочено");warning.className="deadline-warning";
+    dateBlock.append(warning);
+   }else if(alert&&date&&workdays<=5){
     const warning=el("span","⧖");warning.className="deadline-warning";
     warning.title=date===today?"Строк спливає сьогодні":workdays+" роб. дн. до завершення";
     warning.setAttribute("aria-label",warning.title);warning.setAttribute("role","img");dateBlock.append(warning);
@@ -2949,7 +2953,7 @@ function renderUpcomingDeadlines(){
  const defenseEvent=(date,code,name,open,degree)=>[date,displayPersonName(name),open,[code,...nameLines(name),{meta:degree}]];
  const completionLearners=learners.filter(([card,,kind])=>kind!=="Аспірантура"||!scheduledStudentIds.has(card.id));
  const completions=completionLearners.filter(([card])=>inRange(card.end)).map(learner=>learnerEvent(learner,learner[0].end));
- const leaveEnds=completionLearners.filter(([card])=>/академ.*відпуст/iu.test(card.status??"")&&inRange(card.leaveEnd))
+ const leaveEnds=completionLearners.filter(([card])=>/академ.*відпуст/iu.test(card.status??"")&&/^\d{4}-\d{2}-\d{2}$/.test(card.leaveEnd??"")&&card.leaveEnd<=end)
   .map(learner=>learnerEvent(learner,learner[0].leaveEnd));
  const accreditationEnds=accreditationPrograms.flatMap(program=>{
   const planned=plannedAccreditationDate(program);
@@ -2981,7 +2985,7 @@ function renderUpcomingDeadlines(){
   );
  }
  groups.append(
-  eventGroup("Завершення академічних відпусток",leaveEnds,"У цьому періоді немає зазначених дат завершення відпусток",true),
+  eventGroup("Завершення академічних відпусток",leaveEnds,"Немає прострочених відпусток або відпусток, що завершуються у цьому періоді",true),
   eventGroup("Завершення навчання",completions,"У цьому періоді немає дат завершення навчання",true)
  );
  const changes=scheduledChanges.map(({student,entry})=>[
