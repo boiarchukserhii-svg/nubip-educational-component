@@ -434,14 +434,14 @@ button.pilot-status:hover{background:#dcecff;color:#15447f}
 #previewAspirantsControls .toolbar button[aria-pressed="true"]{background:#185caa;color:#fff}
 @media(max-width:600px){.aspirants-preview-filters{grid-template-columns:repeat(2,minmax(0,1fr))}.aspirants-preview-filters label:last-child{grid-column:1/-1}}
 #previewGlobalSearch{max-width:640px;margin-top:12px}
-#previewGlobalSearch>div{display:flex;gap:8px}
-#previewGlobalSearch input{flex:1;min-width:0}
-#previewGlobalSearch button{flex:none;border:1px solid #8aa9c8}
+#previewGlobalSearch>div{display:grid;grid-template-columns:minmax(0,1fr) repeat(2,minmax(92px,7em));gap:8px}
+#previewGlobalSearch>div:has(#previewGlobalClear[hidden]){grid-template-columns:minmax(0,1fr) minmax(92px,7em)}
+#previewGlobalSearch input{min-width:0;width:100%;box-sizing:border-box}
+#previewGlobalSearch button{min-width:0;width:100%;border:1px solid #8aa9c8}
 #previewGlobalClear[hidden]{display:none}
-@media(max-width:430px){
- #previewGlobalSearch>div:has(#previewGlobalClear:not([hidden])){flex-wrap:wrap}
- #previewGlobalSearch>div:has(#previewGlobalClear:not([hidden])) input{flex-basis:100%}
- #previewGlobalSearch>div:has(#previewGlobalClear:not([hidden])) button{flex:1}
+@media(max-width:850px){
+ #previewGlobalSearch>div,#previewGlobalSearch>div:has(#previewGlobalClear[hidden]){grid-template-columns:repeat(2,minmax(0,1fr))}
+ #previewGlobalSearch input{grid-column:1/-1}
 }
 .preview-home-sections .home-card{position:relative;min-height:120px;padding:33px 8px 10px;justify-content:center}
 .preview-home-sections .home-caption{overflow-wrap:normal;hyphens:auto}
