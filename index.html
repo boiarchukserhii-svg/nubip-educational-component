@@ -494,8 +494,7 @@ button.pilot-status:hover{background:#dcecff;color:#15447f}
 .deadline-label>span,.upcoming-deadlines h4>span{display:block}
 .deadline-meta{color:#536985;font-size:.82em;font-weight:400}
 .deadline-date{display:flex;align-items:center;gap:4px}
-.deadline-warning{color:#b42318;font-weight:700;font-size:1.15em}
-.deadline-alarm{display:inline-flex;flex:none;align-items:center}
+.deadline-warning{display:inline-flex;flex:none;align-items:center;justify-content:center;width:.85em;height:.85em;color:#b42318;font-weight:700;font-size:1.15em}
 .deadline-alarm svg{width:.85em;height:.85em;fill:none;stroke:currentColor;stroke-width:1.65;stroke-linecap:round;stroke-linejoin:round}
 .deadline-list time{white-space:normal}
 .deadline-list time{max-width:100%}
@@ -3005,7 +3004,7 @@ function renderUpcomingDeadlines(){
  }
  groups.append(
   eventGroup("Завершення академічних відпусток",leaveEnds,"Немає прострочених відпусток або відпусток, що завершуються у цьому періоді",true),
-  eventGroup("Завершення навчання",completions,"У цьому періоді немає дат завершення навчання",true)
+  eventGroup("Завершення навчання",completions,"Немає прострочених або найближчих дат завершення навчання",true)
  );
  const changes=scheduledChanges.map(({student,entry})=>[
   entry.date,displayPersonName(student.name),()=>openStudent(student),
