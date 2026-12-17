@@ -501,7 +501,8 @@ button.pilot-status:hover{background:#dcecff;color:#15447f}
 .deadline-meta{color:#536985;font-size:.82em;font-weight:400}
 .deadline-date{display:flex;align-items:center;gap:4px}
 .deadline-warning{display:inline-flex;flex:none;align-items:center;justify-content:center;width:.85em;height:.85em;color:#b42318;font-weight:700;font-size:1.15em}
-.deadline-alarm svg{width:.85em;height:.85em;fill:none;stroke:currentColor;stroke-width:1.65;stroke-linecap:round;stroke-linejoin:round}
+.deadline-warning svg{width:.85em;height:.85em;fill:none;stroke:currentColor;stroke-width:1.65;stroke-linecap:round;stroke-linejoin:round}
+.deadline-hourglass-sand{fill:currentColor;stroke:none}
 .deadline-list time{white-space:normal}
 .deadline-list time{max-width:100%}
 .deadline-list span{min-width:0;overflow-wrap:anywhere}
@@ -2930,25 +2931,30 @@ function renderUpcomingDeadlines(){
     caption.append(text);
    }
    const dateBlock=el("span");dateBlock.className="deadline-date";
-   if(overdue){
-    const warning=el("span");warning.className="deadline-warning deadline-alarm";
+   if(overdue||(alert&&date&&workdays<=5)){
+    const warning=el("span");warning.className="deadline-warning";
     const svgNS="http://www.w3.org/2000/svg";
     const icon=document.createElementNS(svgNS,"svg");
     icon.setAttribute("viewBox","0 0 24 24");
     icon.setAttribute("aria-hidden","true");
-    const face=document.createElementNS(svgNS,"circle");
-    face.setAttribute("cx","12");face.setAttribute("cy","13");face.setAttribute("r","7");
-    const details=document.createElementNS(svgNS,"path");
-    details.setAttribute("d","M12 9.5V13l2.5 1.5M6 3 3 6m15-3 3 3M6.5 18.5 5 21m12.5-2.5L19 21");
-    icon.append(face,details);
+    const outline=document.createElementNS(svgNS,"path");
+    if(overdue){
+     const face=document.createElementNS(svgNS,"circle");
+     face.setAttribute("cx","12");face.setAttribute("cy","13");face.setAttribute("r","7");
+     outline.setAttribute("d","M12 9.5V13l2.5 1.5M6 3 3 6m15-3 3 3M6.5 18.5 5 21m12.5-2.5L19 21");
+     icon.append(face,outline);
+     warning.title="Прострочено";
+    }else{
+     outline.setAttribute("d","M4.5 2.75h15M4.5 21.25h15M6.5 2.75v2.5c0 2.8 2.2 4.6 5.5 6.75-3.3 2.15-5.5 3.95-5.5 6.75v2.5m11-18.5v2.5c0 2.8-2.2 4.6-5.5 6.75 3.3 2.15 5.5 3.95 5.5 6.75v2.5");
+     const sand=document.createElementNS(svgNS,"path");
+     sand.setAttribute("class","deadline-hourglass-sand");
+     sand.setAttribute("d","M8.7 7h6.6L12 10.2zm-.3 12.35L12 15.8l3.6 3.55z");
+     icon.append(outline,sand);
+     warning.title=date===today?"Строк спливає сьогодні":workdays+" роб. дн. до завершення";
+    }
     warning.append(icon);
-    warning.title="Прострочено";
     warning.setAttribute("aria-label",warning.title);warning.setAttribute("role","img");
     dateBlock.append(warning);
-   }else if(alert&&date&&workdays<=5){
-    const warning=el("span","⧖");warning.className="deadline-warning";
-    warning.title=date===today?"Строк спливає сьогодні":workdays+" роб. дн. до завершення";
-    warning.setAttribute("aria-label",warning.title);warning.setAttribute("role","img");dateBlock.append(warning);
    }
    dateBlock.append(time);
    action.append(caption,dateBlock);list.append(action);
