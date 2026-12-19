@@ -413,6 +413,7 @@ button.pilot-status:hover{background:#dcecff;color:#15447f}
 #dissertationExpertiseBody label{display:grid;gap:4px;min-width:0}
 #dissertationExpertiseBody .expertise-year{display:flex;flex-wrap:wrap;align-items:flex-end;gap:8px;margin-bottom:16px}
 #dissertationExpertiseBody .expertise-year label{width:9rem;max-width:100%}
+#dissertationExpertiseBody .expertise-rating-year-label{width:auto}
 #dissertationExpertiseBody .expertise-year button{flex:none;width:auto}
 #dissertationExpertiseBody .expertise-year [role=status]{flex-basis:100%;margin:0}
 #dissertationExpertiseBody .expertise-year [role=status]:empty{display:none}
@@ -3572,6 +3573,7 @@ function appendRatingMigration(catalog){
 const dissertationExpertiseKey="nubip-dissertation-expertise-v1";
 const expertiseReferralsKey="nubip-dissertation-expertise-referrals-v1";
 const expertiseYearsKey="nubip-expertise-years-v1";
+const expertiseRatingYearsKey="nubip-expertise-rating-years-v1";
 const approvedExpertiseKey="nubip-approved-expertise-v1";
 const hiddenExpertiseKey="nubip-hidden-expertise-v1";
 let showApprovedExpertise=false;
@@ -3832,6 +3834,12 @@ function staffDirectory(registries){
 function expertiseEntryKey(year,defense){
  return defense.originalExpertiseKey??year+":"+(defense.expertiseId??defense.defense_id);
 }
+function expertiseRatingYear(entry,expertiseYear,overrides){
+ return overrides[entry]?.year??expertiseYear;
+}
+function expertiseRatingId(year,expertKey,defense){
+ return JSON.stringify([year,expertKey,31,defense.expertiseId??defense.defense_id]);
+}
 function expertiseYearAssignment(record,overrides){
  const url=councilAnnouncementUrl(record.source_url);
  return Object.values(overrides).find(({card})=>{
@@ -3939,7 +3947,62 @@ function renderExpertiseCard(defense,year,directory,official,error){
   input.oninput=()=>{saveYear.disabled=!input.validity.valid||Number(input.value)===year;};
   yearField.append(yearLabel,saveYear,yearNotice);
  }else yearField.append(el("p","Рік експертизи · "+year));
- body.replaceChildren(yearField,el("h3","Тема на етапі експертизи"));
+ body.replaceChildren(yearField);
+ if(owner&&cloud?.isOwner(cloudUser)){
+  const ratingField=el("div");ratingField.className="expertise-year";
+  const ratingLabel=el("label","Рік зарахування годин");
+  const ratingInput=el("input");
+  ratingInput.type="number";ratingInput.required=true;
+  ratingInput.min=String(year);ratingInput.max=String(Math.max(year,currentExpertiseYear()+1));
+  ratingLabel.className="expertise-rating-year-label";
+  ratingLabel.append(ratingInput);
+  const ratingNotice=el("p");ratingNotice.setAttribute("role","status");
+  let savedYear=expertiseRatingYear(entry,year,readRecord(expertiseRatingYearsKey)??{});
+  ratingInput.value=String(savedYear);
+  const isApproved=()=>{
+   const approvals=currentRatingApprovals();
+   return (readRecord(dissertationExpertiseKey)?.[entry]??[]).some(expert=>
+    approvals[expertiseRatingId(savedYear,expert.key,defense)]===true);
+  };
+  const saveRatingYear=button("Зберегти рік зарахування",async()=>{
+   if(!cloudState||pilotViewer||!cloud?.isOwner(cloudUser)||!ratingInput.reportValidity())return;
+   const nextYear=Number(ratingInput.value);
+   if(!Number.isInteger(nextYear)||nextYear===savedYear)return;
+   const overrides=readRecord(expertiseRatingYearsKey)??{};
+   const actualYear=expertiseYearAssignment(defense,readRecord(expertiseYearsKey)??{})?.year??year;
+   if(actualYear!==year||expertiseRatingYear(entry,year,overrides)!==savedYear){
+    ratingNotice.textContent="Дані змінилися в іншому сеансі. Відкрийте картку знову.";return;
+   }
+   if(isApproved()){
+    ratingNotice.textContent="Години за цю експертизу вже затверджено в рейтингу.";
+    ratingInput.disabled=saveRatingYear.disabled=true;
+    return;
+   }
+   const next={...overrides};
+   if(nextYear===year)delete next[entry];
+   else next[entry]={year:nextYear,sourceYear:year};
+   ratingInput.disabled=saveRatingYear.disabled=true;
+   try{
+    await writeRecord(expertiseRatingYearsKey,next);
+    savedYear=nextYear;
+    ratingNotice.textContent="Рік зарахування збережено";
+   }catch(error){ratingNotice.textContent=syncError(error);}
+   finally{
+    ratingInput.disabled=isApproved();
+    saveRatingYear.disabled=ratingInput.disabled||Number(ratingInput.value)===savedYear;
+   }
+  });
+  ratingInput.disabled=isApproved();
+  saveRatingYear.disabled=true;
+  if(ratingInput.disabled)ratingNotice.textContent="Години за цю експертизу вже затверджено в рейтингу.";
+  ratingInput.oninput=()=>{
+   ratingNotice.textContent="";
+   saveRatingYear.disabled=!ratingInput.validity.valid||Number(ratingInput.value)===savedYear;
+  };
+  ratingField.append(ratingLabel,saveRatingYear,ratingNotice);
+  body.append(ratingField);
+ }
+ body.append(el("h3","Тема на етапі експертизи"));
  if(defense.referralId&&!defense.council&&canEdit()){
   const route=el("div");route.className="expertise-route";
   const referral=readExpertiseReferrals()[defense.referralId];
@@ -4221,7 +4284,7 @@ function doctoralConsultingYears(card,today){
   return start<=today&&(!end||start<end)?[startYear+offset]:[];
  });
 }
-function staffRatingRecords(staff,year,registry,today,approvals,excluded,expertise,expertiseCatalog,foreignStudents,preliminaryReviews){
+function staffRatingRecords(staff,year,registry,today,approvals,excluded,expertise,expertiseCatalog,ratingExpertiseCatalog,foreignStudents,preliminaryReviews){
  const key=councilNameKey(staff.name);
   const records=new Map();
   for(const card of doctoralRoster()){
@@ -4321,10 +4384,12 @@ function staffRatingRecords(staff,year,registry,today,approvals,excluded,experti
     hours:15,preliminary:true,condition:"Підтверджено супровід попереднього розгляду дисертації"
    });
   }
-  if(!expertise[expertiseEntryKey(year,defense)]?.some(expert=>expert.key===key))continue;
+ }
+ for(const {defense,sourceYear,entry} of ratingExpertiseCatalog){
+  if(!expertise[entry]?.some(expert=>expert.key===key))continue;
   const studentName=displayPersonName(defense.candidate_display||defense.candidate);
-  records.set(JSON.stringify([year,key,31,defense.expertiseId??defense.defense_id]),{
-   point:31,studentName,label:"П. 31 · "+studentName,action:"Експерт",defense,
+  records.set(expertiseRatingId(year,key,defense),{
+   point:31,studentName,label:"П. 31 · "+studentName,action:"Експерт",defense,sourceYear,expertiseEntry:entry,
    hours:10,condition:"Є експертний висновок за результатами фахового семінару"
   });
  }
@@ -4363,7 +4428,7 @@ let ratingYear,ratingStaffKey=null,ratingSort="name";
 function returnToRating(){
  ratingStaffKey=null;renderPreviewBreadcrumbs();renderRatingIndicators($("departmentWorkspace"));$("name").focus();
 }
-function openRatingApprovalConfirmation({id,staff,point,title,label,condition,hours,year}){
+function openRatingApprovalConfirmation({id,staff,point,title,label,condition,hours,year,expertiseEntry,sourceYear}){
  if(!cloudUser||!cloudState)return;
  const dialog=$("ratingApprovalConfirmation");
  const form=$("ratingApprovalConfirmationForm");
@@ -4388,6 +4453,9 @@ function openRatingApprovalConfirmation({id,staff,point,title,label,condition,ho
   status.textContent="Збереження…";
   try{
    if(dialogRevisions.get(dialog.id)!==cloudState.revision)throw Error("Дані змінилися в іншому сеансі. Відкрийте форму знову.");
+   if(expertiseEntry&&expertiseRatingYear(expertiseEntry,sourceYear,readRecord(expertiseRatingYearsKey)??{})!==year){
+    throw Error("Рік зарахування змінився. Відкрийте рейтинг знову.");
+   }
    if(ratingApprovalsFromServer)await cloud.approveRating(user,id);
    else await writeRecord(ratingApprovalKey,{...latest,[id]:true},dialog.id);
    dialog.close();
@@ -4416,8 +4484,14 @@ function renderRatingIndicators(workspace){
  const catalog=el("div"),status=el("p","Завантаження даних рейтингу…");status.setAttribute("role","status");
  workspace.replaceChildren(status,catalog,criteria);
  appendRatingMigration(catalog);
- Promise.allSettled([loadCouncilRegistry(year),loadCouncilRegistry(year-1)]).then(results=>{
+ const ratingExpertiseYears=readRecord(expertiseRatingYearsKey)??{};
+ const actualExpertiseYears=readRecord(expertiseYearsKey)??{};
+ const carriedSourceYears=Object.entries(ratingExpertiseYears).filter(([,assignment])=>assignment.year===year)
+  .map(([entry,assignment])=>actualExpertiseYears[entry]?.year??assignment.sourceYear);
+ const registryYears=[...new Set([year,year-1,...carriedSourceYears])];
+ Promise.allSettled(registryYears.map(value=>loadCouncilRegistry(value))).then(results=>{
   if(rosterCourse!=="ratingIndicators"||!workspace.contains(catalog))return;
+  const registriesByYear=new Map(registryYears.map((value,index)=>[value,results[index]]));
   const registries=results.map(result=>result.status==="fulfilled"?result.value:null);
   const [registry]=registries;
   status.hidden=Boolean(registry);
@@ -4427,10 +4501,31 @@ function renderRatingIndicators(workspace){
   const excluded=new Set(cloudUser?readRecord(doctoralExclusionsKey)??[]:[]);
   const expertise=cloudUser?readRecord(dissertationExpertiseKey)??{}:{};
   const expertiseCatalog=expertiseRecords(year,registry,expertise);
+  const ratingExpertiseCatalog=new Map();
+  for(const sourceYear of new Set([year,...carriedSourceYears])){
+   const sourceRegistry=registriesByYear.get(sourceYear)?.value??null;
+   const sourceCatalog=sourceYear===year?expertiseCatalog:expertiseRecords(sourceYear,sourceRegistry,expertise);
+   for(const defense of sourceCatalog){
+    const entry=expertiseEntryKey(sourceYear,defense);
+    if(expertise[entry]?.length&&expertiseRatingYear(entry,sourceYear,ratingExpertiseYears)===year){
+     ratingExpertiseCatalog.set(entry,{defense,sourceYear,entry});
+    }
+   }
+  }
+  const directoryKeys=new Set(directory.map(staff=>councilNameKey(staff.name)));
+  for(const entry of ratingExpertiseCatalog.keys()){
+   for(const expert of expertise[entry]){
+    if(!directoryKeys.has(expert.key)&&!doctoralExternalMembers.has(expert.key)){
+     directory.push({name:expert.name,students:[]});
+     directoryKeys.add(expert.key);
+    }
+   }
+  }
+  directory.sort((a,b)=>rosterCollator.compare(a.name,b.name));
   const foreignStudents=cloudUser?readRecord(foreignDoctoralStudentsKey)??{}:{};
   const preliminaryReviews=cloudUser?readRecord(preliminaryReviewKey)??{}:{};
   const profiles=directory.map(staff=>{
-   const records=staffRatingRecords(staff,year,registry,today,approvals,excluded,expertise,expertiseCatalog,foreignStudents,preliminaryReviews);
+   const records=staffRatingRecords(staff,year,registry,today,approvals,excluded,expertise,expertiseCatalog,ratingExpertiseCatalog.values(),foreignStudents,preliminaryReviews);
    const once=ratingOnceEntries(registry,staff,year,today);
    const total=once.length*32+[...records].reduce((sum,[id,record])=>sum+(approvals[id]===true?record.hours:0),0);
    return {staff,records,once,total};
@@ -4464,10 +4559,10 @@ function renderRatingIndicators(workspace){
    [86,{title:"Акредитація ОНП",rows:[],hours:0}]]);
   const preliminaryRows=[];
   let preliminaryHours=0;
-  for(const [id,{label,hours,condition,point,studentName,action,open,defense,preliminary}] of records){
+  for(const [id,{label,hours,condition,point,studentName,action,open,defense,preliminary,sourceYear,expertiseEntry}] of records){
    const group=groups.get(point);
    const row=el("li"),description=el("div");
-   const link=button(action,open??(()=>openDissertationExpertise(defense,year,directory)));link.className="pilot-code";link.setAttribute("aria-haspopup","dialog");
+   const link=button(action,open??(()=>openDissertationExpertise(defense,sourceYear??year,directory)));link.className="pilot-code";link.setAttribute("aria-haspopup","dialog");
    description.append((point===60||point===86)?el("strong",studentName):ratingActivityName(studentName));
    const value=el("strong",hours+" год");value.className="rating-hours";
    row.append(link,description,value);
@@ -4478,7 +4573,7 @@ function renderRatingIndicators(workspace){
     description.append(el("div","Потребує перевірки"));
     if(!pilotViewer&&cloudUser&&cloudState){
      const approve=button("Затвердити",()=>{
-      openRatingApprovalConfirmation({id,staff:staff.name,point,title:group.title,label,condition,hours,year});
+      openRatingApprovalConfirmation({id,staff:staff.name,point,title:group.title,label,condition,hours,year,expertiseEntry,sourceYear});
      });
      approve.setAttribute("aria-haspopup","dialog");
      approve.setAttribute("aria-label","Затвердити: "+label);
@@ -4515,7 +4610,7 @@ function renderRatingIndicators(workspace){
   const yearLabel=el("label","Календарний рік"),yearSelect=el("select");
   const certificateYears=accreditationPrograms.map(program=>accreditationCertificate(program).year).filter(Number.isInteger);
   const consultingYears=doctoralRoster().filter(card=>card.consultant).flatMap(card=>doctoralConsultingYears(card,today));
-  for(const value of [...new Set([currentYear,2026,...certificateYears,...consultingYears,...expertiseReportYears(currentYear)])].sort((a,b)=>b-a)){
+  for(const value of [...new Set([currentYear,2026,...certificateYears,...consultingYears,...expertiseReportYears(currentYear),...Object.values(ratingExpertiseYears).map(assignment=>assignment.year)])].sort((a,b)=>b-a)){
    const option=el("option",String(value));option.value=String(value);yearSelect.append(option);
   }
   yearSelect.value=String(year);yearLabel.append(yearSelect);
