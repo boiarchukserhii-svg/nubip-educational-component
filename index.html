@@ -784,7 +784,7 @@ function pilotData(records,cards){
  }
  const fields=["ID картки","Здобувач","Початок навчання","Завершення навчання","Освітня програма","ID ОП","Спеціальність",
   "Форма навчання","Джерело фінансування","Контингент","Курс","Статус по","Статус навчання","Структурний підрозділ",
-  "Науковий керівник","diploma","admissionOrder","appliedScheduleIds","academicDifferenceDue"];
+  "Науковий керівник","supervisorHistory","diploma","admissionOrder","appliedScheduleIds","academicDifferenceDue"];
  const historyFields=["action","actionId","from","date","scheduled","scheduleId","undoOf","correctionOf","to","studyEnd","leaveEnd","courseTo","orderNumber","orderDate"];
  const pick=(value,keys)=>Object.fromEntries(keys.filter(key=>Object.hasOwn(value,key)).map(key=>[key,value[key]]));
  const registry=cards.map(card=>({...pick(card,fields),statusHistory:(card.statusHistory??[]).map(entry=>pick(entry,historyFields))}));
@@ -1020,7 +1020,9 @@ function projectRegistry(cards){
    },
    history:Array.isArray(card.statusHistory)?card.statusHistory:[],department:String(card["Структурний підрозділ"]??""),
    academicDifferenceDue:String(card.academicDifferenceDue??""),
-   supervisor:String(card["Науковий керівник"]??""),diploma:card.diploma??null,foreignStudent:card.foreignStudent===true});
+   supervisor:String(card["Науковий керівник"]??""),
+   supervisorHistory:Array.isArray(card.supervisorHistory)?card.supervisorHistory:[],
+   diploma:card.diploma??null,foreignStudent:card.foreignStudent===true});
  }
  return result;
 }
@@ -1816,15 +1818,19 @@ $("supervisorOpenProfile").onclick=()=>{
  $("supervisorStudent").close();
  if(student)openStudent(student);
 };
-function supervisorNames(card){
+function initialSupervisorNames(card){
  return String(card.supervisor??"").split(/[;\n]+/).map(name=>name.replace(/\s+/g," ").trim()).filter(Boolean);
 }
-function supervisorGroups(nameKey){
+function supervisorNames(card,date=kyivCalendar.format(new Date())){
+ const change=(card.supervisorHistory??[]).findLast(entry=>entry.effectiveDate<=date);
+ return change?.names??initialSupervisorNames(card);
+}
+function supervisorGroups(nameKey,namesForCard=supervisorNames){
  const groups=new Map();
  for(const student of students){
   const card=registryStudents.get(student.id)??student;
   const seen=new Set();
-  for(const name of supervisorNames(card)){
+  for(const name of namesForCard(card)){
    const key=nameKey(name);
    if(seen.has(key))continue;
    seen.add(key);
@@ -3022,7 +3028,7 @@ function renderUpcomingDeadlines(){
    const dates=[card.start,...reinstatements.map(entry=>entry.date)].filter(Boolean).sort();
    const appointment=shiftDate(dates.at(-1),30);
    const approval=shiftDate(card.start,60);
-   if(!card.supervisor?.trim()||/^(?:не зазначено|не вказано|[—–-])$/iu.test(card.supervisor.trim()))appointments.push(learnerEvent([card,open,"Аспірантура"],appointment));
+   if(!supervisorNames(card).some(name=>!/^(?:не зазначено|не вказано|[—–-])$/iu.test(name)))appointments.push(learnerEvent([card,open,"Аспірантура"],appointment));
    const protocol=readApproval(student);
    if(!String(protocol.number??"").trim()||!protocol.date)approvals.push(learnerEvent([card,open,"Аспірантура"],approval));
   }
@@ -4402,12 +4408,45 @@ function approvedDoctoralHours(studentId,except,approvals,snapshots){
  }
  return hours;
 }
+const ratingDay=value=>Date.parse(value+"T00:00:00Z")/86400000;
+const ratingDate=value=>new Date(value*86400000).toISOString().slice(0,10);
+function supervisorAssignmentsInYear(card,year){
+ const start=year+"-01-01",end=year+"-12-31";
+ let from=start,names=supervisorNames(card,start);
+ const intervals=[];
+ for(const entry of card.supervisorHistory??[]){
+  if(entry.effectiveDate<=start||entry.effectiveDate>end||!Array.isArray(entry.names))continue;
+  intervals.push({start:from,end:ratingDate(ratingDay(entry.effectiveDate)-1),names});
+  from=entry.effectiveDate;
+  names=entry.names;
+ }
+ intervals.push({start:from,end,names});
+ return intervals;
+}
+function supervisorRatingPeriods(card,year,key,foreign,periods){
+ const assignments=supervisorAssignmentsInYear(card,year);
+ const result=[];
+ for(const assignment of assignments){
+  const keys=new Set(assignment.names.map(councilNameKey));
+  if(!keys.has(key))continue;
+  const annualRate=foreign?50:keys.size===2?25:50;
+  for(const period of periods){
+   const start=period.start>assignment.start?period.start:assignment.start;
+   const end=period.end<assignment.end?period.end:assignment.end;
+   if(start<=end)result.push({kind:period.kind,start,end,days:ratingDay(end)-ratingDay(start)+1,annualRate});
+  }
+ }
+ return result;
+}
 function proportionalSupervisionRecord(card,staff,point,foreign,year,approvals,snapshots){
  const studentName=displayPersonName(card.name);
  const staffKey=councilNameKey(staff.name);
  const id=JSON.stringify([year,staffKey,point,card.id,...(foreign?["foreign"]:[])]);
  const calculation=supervisionDaysInRatingYear(card,year);
- const {days,daysInYear,periods,missingDates}=calculation;
+ const {daysInYear,missingDates}=calculation;
+ const periods=point===18?supervisorRatingPeriods(card,year,staffKey,foreign,calculation.periods):calculation.periods;
+ const studyPeriods=periods.filter(period=>period.kind==="study");
+ const days=studyPeriods.reduce((sum,period)=>sum+period.days,0);
  const leaveOverlaps=card.leaveEnd>=year+"-01-01"&&/академ.*відпуст/iu.test(card.status??"");
  const needsDates=missingDates||periods.some(period=>["unknown","awaitingReturn"].includes(period.kind))||
   (leaveOverlaps&&!periods.length);
@@ -4415,9 +4454,10 @@ function proportionalSupervisionRecord(card,staff,point,foreign,year,approvals,s
   (missingDates&&!doctoralArchived(card)&&!isArchived(card)&&(!card.start||card.start<=year+"-12-31")&&(!card.end||card.end>=year+"-01-01"));
  const supervisorCount=new Set(supervisorNames(card).map(councilNameKey)).size;
  const rate=point===19?75:foreign?50:supervisorCount===2?25:50;
- const remaining=point===19?Math.max(0,150-approvedDoctoralHours(card.id,id,approvals,snapshots)):rate;
- const hours=Math.min(remaining,Math.round(rate*days/daysInYear));
- const eligibilityEnds=periods.filter(period=>period.kind==="study").at(-1)?.end;
+ const remaining=point===19?Math.max(0,150-approvedDoctoralHours(card.id,id,approvals,snapshots)):Infinity;
+ const weightedDays=studyPeriods.reduce((sum,period)=>sum+(period.annualRate??rate)*period.days,0);
+ const hours=Math.min(remaining,Math.round(weightedDays/daysInYear));
+ const eligibilityEnds=studyPeriods.at(-1)?.end;
  const legacyHours=point===19?75:rate;
  return {id,point,year,staffKey,staffName:staff.name,studentId:card.id,studentName,foreign,relevant,legacyHours,
   action:point===19?"Докторант":foreign?"Іноземець":"Аспірант",
@@ -4430,11 +4470,12 @@ function latestProportionalActivity(staff,point,studentId,foreign,year){
   :registryStudents.get(studentId)??students.find(item=>item.id===studentId);
  if(!fresh)return null;
  const staffKey=councilNameKey(staff.name);
- const linked=point===19?councilNameKey(fresh.consultant)===staffKey:supervisorNames(fresh).some(name=>councilNameKey(name)===staffKey);
+ const linked=point===19?councilNameKey(fresh.consultant)===staffKey:
+  supervisorAssignmentsInYear(fresh,year).some(({names})=>names.some(name=>councilNameKey(name)===staffKey));
  if(!linked||(foreign&&fresh.foreignStudent!==true&&readRecord(foreignDoctoralStudentsKey)?.[fresh.id]!==true))return null;
  return proportionalSupervisionRecord(fresh,staff,point,foreign,year,currentRatingApprovals(),readRecord(proportionalSupervisionApprovalsKey)??{});
 }
-function applyProportionalSupervision(records,staff,year,approvals,snapshots,foreignStudents){
+function applyProportionalSupervision(records,staff,year,approvals,snapshots,foreignStudents,ratingSupervisees){
  const existing=new Map();
  for(const [id,record] of records){
   if(record.point!==18&&record.point!==19)continue;
@@ -4443,7 +4484,7 @@ function applyProportionalSupervision(records,staff,year,approvals,snapshots,for
  }
  const staffKey=councilNameKey(staff.name);
  const cards=[
-  ...staff.students.map(student=>{const card=registryStudents.get(student.id)??student;return {card,point:18,open:()=>showSupervisorStudent(student)};}),
+  ...ratingSupervisees.map(student=>{const card=registryStudents.get(student.id)??student;return {card,point:18,open:()=>showSupervisorStudent(student)};}),
   ...doctoralRoster().filter(card=>councilNameKey(card.consultant)===staffKey)
    .map(card=>({card,point:19,open:()=>openDoctoralStudent(card)}))
  ];
@@ -4572,7 +4613,7 @@ function staffRatingRecords(staff,year,registry,today,approvals,excluded,experti
    const activeThisYear=year<2027&&year===Number(today.slice(0,4))&&!isArchived(card)
     &&(!card.start||card.start<=today)&&(!card.end||card.end>=year+"-01-01");
    const approvalAvailableFrom=defenses.length?undefined:studyPeriod?.start;
-   const supervisorCount=new Set(supervisorNames(card).map(councilNameKey)).size;
+   const supervisorCount=new Set(supervisorNames(card,year<proportionalSupervisionYear?year+"-12-31":today).map(councilNameKey)).size;
    if(studyPeriod||activeThisYear||defenses.length||approvals[supervisionId]===true){
     records.set(supervisionId,{
      label:"П. 18 · "+studentName+" · виконання індивідуального плану",
@@ -4866,6 +4907,9 @@ function renderRatingIndicators(workspace){
    addRatingStaff(record.memberKey,record.memberName);
    addCouncilRecord(groupRecordsByMember,record.memberKey,record);
   }
+  const ratingSupervisorGroups=supervisorGroups(councilNameKey,card=>year===proportionalSupervisionYear?
+   supervisorAssignmentsInYear(card,year).flatMap(interval=>interval.names):supervisorNames(card,year+"-12-31"));
+  for(const [key,{name}] of ratingSupervisorGroups)addRatingStaff(key,name);
   if(year===proportionalSupervisionYear){
    for(const snapshot of Object.values(supervisionSnapshots)){
     if(snapshot.year===year)addRatingStaff(snapshot.staffKey,snapshot.staffName);
@@ -4875,10 +4919,12 @@ function renderRatingIndicators(workspace){
   const foreignStudents=cloudUser?readRecord(foreignDoctoralStudentsKey)??{}:{};
   const preliminaryReviews=cloudUser?readRecord(preliminaryReviewKey)??{}:{};
   const profiles=directory.map(staff=>{
-   const records=staffRatingRecords(staff,year,registry,today,approvals,excluded,expertise,expertiseCatalog,ratingExpertiseCatalog.values(),foreignStudents,preliminaryReviews,doctoralAnnouncements,doctoralSchedules,supervisionSnapshots);
+   const supervisees=ratingSupervisorGroups.get(councilNameKey(staff.name))?.students??[];
+   const staffForYear=year<proportionalSupervisionYear?{...staff,students:supervisees}:staff;
+   const records=staffRatingRecords(staffForYear,year,registry,today,approvals,excluded,expertise,expertiseCatalog,ratingExpertiseCatalog.values(),foreignStudents,preliminaryReviews,doctoralAnnouncements,doctoralSchedules,supervisionSnapshots);
    for(const record of groupRecordsByMember.get(councilNameKey(staff.name))??[])records.set(record.id,record);
    if(year===proportionalSupervisionYear){
-    applyProportionalSupervision(records,staff,year,approvals,supervisionSnapshots,foreignStudents);
+    applyProportionalSupervision(records,staff,year,approvals,supervisionSnapshots,foreignStudents,supervisees);
    }
    const once=ratingOnceEntries(registry,staff,year,today);
    const total=once.length*32+[...records].reduce((sum,[id,record])=>sum+(record.proportional?record.approvedHours??0:approvals[id]===true?record.hours:0),0);
@@ -4925,8 +4971,9 @@ function renderRatingIndicators(workspace){
    row.append(link,description,value);
    if(proportional){
     const periodsLabel={study:"Навчання",leave:"Академічна відпустка",awaitingReturn:"Очікується допуск до навчання",ended:"Навчання припинено",unknown:"Потребує уточнення"};
-    for(const {kind,start,end,days} of periods){
-     description.append(el("div",dateLabel(start)+" – "+dateLabel(end)+" · "+periodsLabel[kind]+" · "+days+" дн."));
+    for(const {kind,start,end,days,annualRate} of periods){
+     const rate=kind==="study"&&point===18&&annualRate!=null?" · "+annualRate+" год/рік":"";
+     description.append(el("div",dateLabel(start)+" – "+dateLabel(end)+" · "+periodsLabel[kind]+" · "+days+" дн."+rate));
     }
     description.append(el("div","Враховано "+days+" дн."));
     const planned=approvalAvailableFrom&&approvalAvailableFrom>today;
@@ -5611,7 +5658,7 @@ function renderPreviewGlobalSearch(workspace){
   const aspirants=[],doctorals=[],staff=[],councils=[],doctoralDefenses=[];
   for(const student of students){
    const card=registryStudents.get(student.id)??student;
-   if(matches(card.name,card.supervisor,card.specialty,card.program))
+   if(matches(card.name,supervisorNames(card).join(" "),card.specialty,card.program))
     aspirants.push([displayPersonName(card.name),[card.specialty,card.status].filter(Boolean).join(" · "),()=>openStudent(student)]);
   }
   for(const card of doctoralRoster()){
@@ -6115,7 +6162,7 @@ function render(){
   ["ОНП",card.program]
  ];
  $("profile").replaceChildren(...facts.flatMap(([label,value])=>[el("dt",label),el("dd",value||"Не зазначено")]));
- const supervisors=String(card.supervisor??"").split(/[;\n]+/).map(displayPersonName).filter(Boolean);
+ const supervisors=supervisorNames(card).map(displayPersonName).filter(Boolean);
  const supervisorField=el("dd");
  if(supervisors.length)supervisorField.append(...supervisors.map(name=>el("div",name)));
  else supervisorField.textContent="Не зазначено";
