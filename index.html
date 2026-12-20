@@ -3587,6 +3587,15 @@ function ratingActivityName(name){
 }
 const foreignDoctoralStudentsKey="nubip-foreign-phd-students-v1";
 const preliminaryReviewKey="nubip-preliminary-review-v1";
+const preliminaryReviewRatingActions=new Map([
+ ["guarantor","Гарант"],["secretary","Секретар"],["other","Супровід"]
+]);
+function preliminaryRatingReview(defense,year,reviews){
+ const reviewKey=defense.preliminaryKey??defense.referralId??expertiseEntryKey(year,defense);
+ const review=reviews[reviewKey];
+ const action=preliminaryReviewRatingActions.get(review?.role);
+ return action&&review?.key?{reviewKey,review,action}:null;
+}
 const ratingApprovalKey="nubip-rating-approvals-v1";
 let ratingApprovalStop=null,ratingApprovalsFromServer=null;
 const legacyRatingApprovals=()=>readRecord(ratingApprovalKey)??{};
@@ -4841,16 +4850,14 @@ function staffRatingRecords(staff,year,registry,today,approvals,excluded,experti
   });
  }
  for(const defense of expertiseCatalog){
-  const reviewKey=defense.preliminaryKey??defense.referralId??expertiseEntryKey(year,defense);
-  const review=preliminaryReviews[reviewKey];
-  if(review?.key===key&&["guarantor","secretary"].includes(review.role)){
-   const studentName=displayPersonName(defense.candidate_display||defense.candidate);
-   const action=review.role==="guarantor"?"Гарант":"Секретар";
-   records.set(JSON.stringify([year,key,32,"preliminary",reviewKey]),{
-    point:32,studentName,label:"П. 32 · Попередній розгляд · "+studentName,action,defense,
-    hours:15,preliminary:true,condition:"Підтверджено супровід попереднього розгляду дисертації"
-   });
-  }
+  const assignment=preliminaryRatingReview(defense,year,preliminaryReviews);
+  if(assignment?.review.key!==key)continue;
+  const {reviewKey,action}=assignment;
+  const studentName=displayPersonName(defense.candidate_display||defense.candidate);
+  records.set(JSON.stringify([year,key,32,"preliminary",reviewKey]),{
+   point:32,studentName,label:"П. 32 · Попередній розгляд · "+studentName,action,defense,
+   hours:15,preliminary:true,condition:"Підтверджено супровід попереднього розгляду дисертації"
+  });
  }
  for(const {defense,sourceYear,entry} of ratingExpertiseCatalog){
   if(!expertise[entry]?.some(expert=>expert.key===key))continue;
@@ -5018,6 +5025,11 @@ function renderRatingIndicators(workspace){
   for(const entry of ratingExpertiseCatalog.keys()){
    for(const expert of expertise[entry])addRatingStaff(expert.key,expert.name);
   }
+  const preliminaryReviews=cloudUser?readRecord(preliminaryReviewKey)??{}:{};
+  for(const defense of expertiseCatalog){
+   const assignment=preliminaryRatingReview(defense,year,preliminaryReviews);
+   if(assignment?.review.name)addRatingStaff(assignment.review.key,assignment.review.name);
+  }
   const projectGroupRecords=accreditationMemberRatingRecords(year,today);
   const groupRecordsByMember=new Map();
   for(const record of projectGroupRecords){
@@ -5034,7 +5046,6 @@ function renderRatingIndicators(workspace){
   }
   directory.sort((a,b)=>rosterCollator.compare(a.name,b.name));
   const foreignStudents=cloudUser?readRecord(foreignDoctoralStudentsKey)??{}:{};
-  const preliminaryReviews=cloudUser?readRecord(preliminaryReviewKey)??{}:{};
   const profiles=directory.map(staff=>{
    const supervisees=ratingSupervisorGroups.get(councilNameKey(staff.name))?.students??[];
    const staffForYear=year<proportionalSupervisionYear?{...staff,students:supervisees}:staff;
