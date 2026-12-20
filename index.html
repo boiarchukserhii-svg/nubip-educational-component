@@ -409,14 +409,6 @@ button.pilot-status:hover{background:#dcecff;color:#15447f}
 @media(max-width:850px), (max-width:1100px) and (orientation:portrait){
  .rating-activity-name{display:grid;grid-template-rows:repeat(3,minmax(1.2em,auto));line-height:1.2;overflow-wrap:anywhere}
 }
-.rating-supervision-pilot{margin-block:10px}
-.rating-supervision-periods{list-style:none;padding:0;margin:8px 0}
-.rating-supervision-periods>li{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(4em,auto);gap:8px;align-items:start;padding:8px 0;border-top:1px solid #e5ebf2}
-.rating-supervision-periods>li>strong:last-child{text-align:right}
-@media(max-width:600px){
- .rating-supervision-periods>li{grid-template-columns:minmax(0,1fr) auto}
- .rating-supervision-periods>li>div{grid-column:1/-1}
-}
 .rating-directory-tools{display:grid;grid-template-columns:minmax(105px,1fr) minmax(0,2fr) minmax(130px,1fr);gap:8px;margin:10px 0}
 #dissertationExpertiseBody label{display:grid;gap:4px;min-width:0}
 #dissertationExpertiseBody .expertise-year{display:flex;flex-wrap:wrap;align-items:flex-end;gap:8px;margin-bottom:16px}
@@ -4347,7 +4339,7 @@ function aspirantRatingPeriod(card,year,today){
  }
  return period();
 }
-function supervisionPilotDays(card,year){
+function supervisionDaysInRatingYear(card,year){
  const day=value=>isRatingDate(value)?Date.parse(value+"T00:00:00Z")/86400000:NaN;
  const date=value=>new Date(value*86400000).toISOString().slice(0,10);
  const first=day(year+"-01-01"),last=day(year+"-12-31");
@@ -4370,7 +4362,8 @@ function supervisionPilotDays(card,year){
   moves.push({date:card.statusSince,to:card.status,leaveEnd:card.leaveEnd});
  }
  if(isRatingDate(card.diploma?.date))moves.push({date:card.diploma.date,to:"Завершено навчання"});
- moves.sort((a,b)=>a.date.localeCompare(b.date));
+ const effectiveDay=change=>day(change.date)+Number(/заверш.*навчання/iu.test(change.to??""));
+ moves.sort((a,b)=>effectiveDay(a)-effectiveDay(b));
  const firstChange=moves.find(move=>move.to&&move.from!==move.to);
  const initial=firstChange?statuses(firstChange.from):(current==="study"?"study":"unknown");
  let state=initial,leaveEnd=day(card.leaveEnd);
@@ -4382,7 +4375,7 @@ function supervisionPilotDays(card,year){
   if(isRatingDate(change.leaveEnd))leaveEnd=day(change.leaveEnd);
  }
  for(let at=first;at<=last;at++){
-  while(index<moves.length&&day(moves[index].date)<=at)update(moves[index++]);
+  while(index<moves.length&&effectiveDay(moves[index])<=at)update(moves[index++]);
   if(!Number.isFinite(start)||!Number.isFinite(end)||at<start||at>end)continue;
   const kind=state==="leave"&&Number.isFinite(leaveEnd)&&at>leaveEnd?"awaitingReturn":state;
   const previous=periods.at(-1);
@@ -4393,41 +4386,89 @@ function supervisionPilotDays(card,year){
  return {days:studyDays,daysInYear,missingDates:!Number.isFinite(start)||!Number.isFinite(end),
   periods:periods.map(({kind,first,last})=>({kind,start:date(first),end:date(last),days:last-first+1}))};
 }
-function renderTonkhaSupervisionPilot(staff,year,foreignStudents){
- const panel=el("details");panel.className="workspace-card rating-supervision-pilot";panel.open=true;
- panel.append(el("summary","Пропорційний розрахунок годин · пілот 2027"));
- panel.append(el("p","Попередні години за календарними днями. До затвердженого підсумку пілотні записи не входять."));
- const key=councilNameKey(staff.name);
- const doctoral=doctoralRoster().filter(card=>councilNameKey(card.consultant)===key);
- const students=staff.students.map(student=>registryStudents.get(student.id)??student);
- const labels={study:"Навчання",leave:"Академічна відпустка",awaitingReturn:"Очікується допуск до навчання",ended:"Навчання припинено",unknown:"Потребує уточнення"};
- for(const [title,cards,doctoralLevel] of [["П. 18 · Керівництво аспірантами",students,false],["П. 19 · Наукове консультування докторантів",doctoral,true]]){
-  const rows=el("ul");rows.className="rating-supervision-periods";
-  let total=0;
-  for(const card of cards){
-   const {days,daysInYear,periods,missingDates}=supervisionPilotDays(card,year);
-   const leaveOverlaps=card.leaveEnd?.startsWith(year+"-")&&/академ.*відпуст/iu.test(card.status??"");
-   if(!periods.length&&!leaveOverlaps&&(card.end&&card.end<year+"-01-01"))continue;
-   if(card.start&&card.start>year+"-12-31")continue;
-   const supervisors=new Set(supervisorNames(card).map(councilNameKey));
-   const foreign=!doctoralLevel&&(card.foreignStudent===true||foreignStudents[card.id]===true);
-   const rate=doctoralLevel?75:(supervisors.size===2?25:50)+(foreign?50:0);
-   const hours=Math.round(rate*days/daysInYear);
-   total+=hours;
-   const row=el("li"),facts=el("div");
-   facts.append(el("strong",displayPersonName(card.name)));
-   for(const period of periods){
-    facts.append(el("div",dateLabel(period.start)+" – "+dateLabel(period.end)+" · "+labels[period.kind]+" · "+period.days+" дн."));
-   }
-   if(!periods.length){
-    facts.append(el("div",missingDates?"Потребують уточнення дати навчання.":"У зазначеному періоді навчання днів за "+year+" рік немає."));
-    if(leaveOverlaps)facts.append(el("div","Академічна відпустка до "+dateLabel(card.leaveEnd)+". Потрібні дати допуску та завершення навчання."));
-   }
-   row.append(facts,el("span",days+" дн. враховано"),el("strong",hours+" год"));rows.append(row);
-  }
-  panel.append(el("h3",title+" · "+total+" год"),rows);
+const proportionalSupervisionApprovalsKey="nubip-proportional-supervision-approvals-v1";
+const proportionalSupervisionYear=2027;
+const supervisionRatingCondition=point=>point===19?"Докторант виконав індивідуальний план":"Аспірант виконав індивідуальний план";
+function approvedDoctoralHours(studentId,except,approvals,snapshots){
+ let hours=0;
+ for(const [id,value] of Object.entries(approvals)){
+  if(value!==true||id===except||Object.hasOwn(snapshots,id)||!id.startsWith("["))continue;
+  let activity;
+  try{activity=JSON.parse(id);}catch{continue;}
+  if(activity?.[2]===19&&activity[3]===studentId)hours+=75;
  }
- return panel;
+ for(const [id,snapshot] of Object.entries(snapshots)){
+  if(id!==except&&snapshot.point===19&&snapshot.studentId===studentId)hours+=snapshot.hours;
+ }
+ return hours;
+}
+function proportionalSupervisionRecord(card,staff,point,foreign,year,approvals,snapshots){
+ const studentName=displayPersonName(card.name);
+ const staffKey=councilNameKey(staff.name);
+ const id=JSON.stringify([year,staffKey,point,card.id,...(foreign?["foreign"]:[])]);
+ const calculation=supervisionDaysInRatingYear(card,year);
+ const {days,daysInYear,periods,missingDates}=calculation;
+ const leaveOverlaps=card.leaveEnd>=year+"-01-01"&&/академ.*відпуст/iu.test(card.status??"");
+ const needsDates=missingDates||periods.some(period=>["unknown","awaitingReturn"].includes(period.kind))||
+  (leaveOverlaps&&!periods.length);
+ const relevant=periods.some(period=>period.kind!=="ended")||leaveOverlaps||
+  (missingDates&&!doctoralArchived(card)&&!isArchived(card)&&(!card.start||card.start<=year+"-12-31")&&(!card.end||card.end>=year+"-01-01"));
+ const supervisorCount=new Set(supervisorNames(card).map(councilNameKey)).size;
+ const rate=point===19?75:foreign?50:supervisorCount===2?25:50;
+ const remaining=point===19?Math.max(0,150-approvedDoctoralHours(card.id,id,approvals,snapshots)):rate;
+ const hours=Math.min(remaining,Math.round(rate*days/daysInYear));
+ const eligibilityEnds=periods.filter(period=>period.kind==="study").at(-1)?.end;
+ const legacyHours=point===19?75:rate;
+ return {id,point,year,staffKey,staffName:staff.name,studentId:card.id,studentName,foreign,relevant,legacyHours,
+  action:point===19?"Докторант":foreign?"Іноземець":"Аспірант",
+  label:"П. "+point+" · "+studentName+(foreign?" · аспірант-іноземець":""),hours,days,periods,needsDates,
+  approvalAvailableFrom:eligibilityEnds,
+  condition:foreign?"Підтверджено статус аспіранта-іноземця та виконання індивідуального плану":supervisionRatingCondition(point)};
+}
+function latestProportionalActivity(staff,point,studentId,foreign,year){
+ const fresh=point===19?doctoralRoster().find(item=>item.id===studentId)
+  :registryStudents.get(studentId)??students.find(item=>item.id===studentId);
+ if(!fresh)return null;
+ const staffKey=councilNameKey(staff.name);
+ const linked=point===19?councilNameKey(fresh.consultant)===staffKey:supervisorNames(fresh).some(name=>councilNameKey(name)===staffKey);
+ if(!linked||(foreign&&fresh.foreignStudent!==true&&readRecord(foreignDoctoralStudentsKey)?.[fresh.id]!==true))return null;
+ return proportionalSupervisionRecord(fresh,staff,point,foreign,year,currentRatingApprovals(),readRecord(proportionalSupervisionApprovalsKey)??{});
+}
+function applyProportionalSupervision(records,staff,year,approvals,snapshots,foreignStudents){
+ const existing=new Map();
+ for(const [id,record] of records){
+  if(record.point!==18&&record.point!==19)continue;
+  existing.set(id,record);
+  records.delete(id);
+ }
+ const staffKey=councilNameKey(staff.name);
+ const cards=[
+  ...staff.students.map(student=>{const card=registryStudents.get(student.id)??student;return {card,point:18,open:()=>showSupervisorStudent(student)};}),
+  ...doctoralRoster().filter(card=>councilNameKey(card.consultant)===staffKey)
+   .map(card=>({card,point:19,open:()=>openDoctoralStudent(card)}))
+ ];
+ for(const {card,point,open} of cards){
+  const variants=point===18&&(card.foreignStudent===true||foreignStudents[card.id]===true)?[false,true]:[false];
+  for(const foreign of variants){
+   const activity=proportionalSupervisionRecord(card,staff,point,foreign,year,approvals,snapshots);
+   if(!activity.relevant&&!snapshots[activity.id]&&approvals[activity.id]!==true)continue;
+   const currentActivity=()=>latestProportionalActivity(staff,point,card.id,foreign,year);
+   records.set(activity.id,{...activity,open,currentActivity,proportional:true,
+    approvedHours:snapshots[activity.id]?.hours??(approvals[activity.id]===true?existing.get(activity.id)?.hours??activity.legacyHours:null)});
+  }
+ }
+ for(const [id,snapshot] of Object.entries(snapshots)){
+  if(snapshot.year!==year||snapshot.staffKey!==staffKey||records.has(id))continue;
+  const {point,studentId,studentName,foreign,hours:approvedHours}=snapshot;
+  const currentActivity=()=>latestProportionalActivity(staff,point,studentId,foreign,year);
+  records.set(id,{...snapshot,id,proportional:true,approvedHours,hours:0,days:0,periods:[],currentActivity,
+   action:point===19?"Докторант":foreign?"Іноземець":"Аспірант",label:"П. "+point+" · "+studentName,
+   condition:"У реєстрі відсутній поточний запис про керівництво цим здобувачем.",
+   open:()=>{
+    const card=point===19?doctoralRoster().find(item=>item.id===studentId):registryStudents.get(studentId);
+    if(card)(point===19?openDoctoralStudent:showSupervisorStudent)(card);
+   }});
+ }
 }
 function doctoralConsultingSchedule(card,approvals,today){
  const schedule=new Map();
@@ -4501,7 +4542,7 @@ function ratingDoctoralAnnouncements(items,year,today,knownNames=new Map()){
  }
  return [...records.values()];
 }
-function staffRatingRecords(staff,year,registry,today,approvals,excluded,expertise,expertiseCatalog,ratingExpertiseCatalog,foreignStudents,preliminaryReviews,doctoralAnnouncements=[],doctoralSchedules=new Map()){
+function staffRatingRecords(staff,year,registry,today,approvals,excluded,expertise,expertiseCatalog,ratingExpertiseCatalog,foreignStudents,preliminaryReviews,doctoralAnnouncements=[],doctoralSchedules=new Map(),supervisionSnapshots={}){
  const key=councilNameKey(staff.name);
   const records=new Map();
   for(const card of doctoralRoster()){
@@ -4510,10 +4551,14 @@ function staffRatingRecords(staff,year,registry,today,approvals,excluded,experti
    const period=doctoralSchedules.get(card.id)?.get(year);
    if(!period&&approvals[id]!==true)continue;
    const studyPeriod=period?.start?period:null;
+   const hours=year===proportionalSupervisionYear||approvals[id]===true?75:
+    Math.max(0,Math.min(75,150-approvedDoctoralHours(card.id,id,approvals,supervisionSnapshots)));
+   if(!hours)continue;
    const studentName=displayPersonName(card.name);
    records.set(id,{
     point:19,studentName,label:"П. 19 · "+studentName,action:"Докторант",
-    open:()=>openDoctoralStudent(card),hours:75,studyPeriod,approvalAvailableFrom:studyPeriod?.end,
+    open:()=>openDoctoralStudent(card),hours,studyPeriod,approvalAvailableFrom:studyPeriod?.end,
+    isCurrent:()=>hours===Math.max(0,Math.min(75,150-approvedDoctoralHours(card.id,id,currentRatingApprovals(),readRecord(proportionalSupervisionApprovalsKey)??{}))),
     condition:"Докторант виконав індивідуальний план за відповідний рік навчання"
    });
   }
@@ -4692,8 +4737,9 @@ let ratingYear,ratingStaffKey=null,ratingSort="name";
 function returnToRating(){
  ratingStaffKey=null;renderPreviewBreadcrumbs();renderRatingIndicators($("departmentWorkspace"));$("name").focus();
 }
-function openRatingApprovalConfirmation({id,staff,point,title,label,condition,hours,year,expertiseEntry,sourceYear,isCurrent}){
+function openRatingApprovalConfirmation({id,staff,point,title,label,condition,hours,year,expertiseEntry,sourceYear,isCurrent,proportional}){
  if(!cloudUser||!cloudState)return;
+ if(proportional&&(pilotViewer||!cloud?.isOwner(cloudUser)))return;
  const dialog=$("ratingApprovalConfirmation");
  const form=$("ratingApprovalConfirmationForm");
  const details=$("ratingApprovalConfirmationDetails");
@@ -4705,6 +4751,11 @@ function openRatingApprovalConfirmation({id,staff,point,title,label,condition,ho
   ["Пункт рейтингу","П. "+point+" · "+title],["Запис",label],
   ["Підстава",condition],["До зарахування",formatRatingHours(hours)+" год"]
  ];
+ if(proportional?.approvedHours!=null){
+  const difference=hours-proportional.approvedHours;
+  facts.push(["Раніше затверджено",formatRatingHours(proportional.approvedHours)+" год"],
+   ["Різниця",(difference>0?"+":"")+formatRatingHours(difference)+" год"]);
+ }
  details.replaceChildren(...facts.flatMap(([name,value])=>[el("dt",name),el("dd",String(value??""))]));
  status.textContent="";confirmButton.disabled=cancel.disabled=false;
  dialog.oncancel=event=>{if(cancel.disabled)event.preventDefault();};
@@ -4712,7 +4763,7 @@ function openRatingApprovalConfirmation({id,staff,point,title,label,condition,ho
   event.preventDefault();
   if(confirmButton.disabled||cloudUser!==user||!cloudState)return;
   const latest=currentRatingApprovals();
-  if(latest[id]===true){dialog.close();return;}
+  if(!proportional&&latest[id]===true){dialog.close();return;}
   confirmButton.disabled=cancel.disabled=true;
   status.textContent="Збереження…";
   try{
@@ -4721,7 +4772,21 @@ function openRatingApprovalConfirmation({id,staff,point,title,label,condition,ho
     throw Error("Рік зарахування змінився. Відкрийте рейтинг знову.");
    }
    if(isCurrent&&!isCurrent())throw Error("Розподіл годин змінився. Відкрийте рейтинг знову.");
-   if(ratingApprovalsFromServer)await cloud.approveRating(user,id);
+   if(proportional){
+    if(pilotViewer||!cloud?.isOwner(user))throw Error("Зміни може підтвердити лише власник.");
+    const current=proportional.currentActivity();
+    const availableFrom=current?.approvalAvailableFrom;
+    if((availableFrom&&availableFrom>kyivCalendar.format(new Date()))||current?.needsDates||
+       (current?.hours??0)!==hours||(current?.days??0)!==proportional.days||
+       JSON.stringify(current?.periods??[])!==JSON.stringify(proportional.periods)){
+     throw Error("Розрахунок змінився. Відкрийте картку рейтингу знову.");
+    }
+    const {staffKey,staffName,studentId,studentName,foreign,days,periods}=proportional;
+    const saved=readRecord(proportionalSupervisionApprovalsKey)??{};
+    await writeRecord(proportionalSupervisionApprovalsKey,{...saved,[id]:{
+     year,staffKey,staffName,point,studentId,studentName,foreign,hours,days,periods
+    }},dialog.id);
+   }else if(ratingApprovalsFromServer)await cloud.approveRating(user,id);
    else await writeRecord(ratingApprovalKey,{...latest,[id]:true},dialog.id);
    dialog.close();
   }catch(error){
@@ -4769,6 +4834,7 @@ function renderRatingIndicators(workspace){
   const doctoralNames=new Map([...doctoralRoster(),...directory].map(({name})=>[councilNameKey(name),name]));
   const doctoralAnnouncements=ratingDoctoralAnnouncements(results.at(-1).value?.items??[],year,today,doctoralNames);
   const approvals=cloudUser?currentRatingApprovals():{};
+  const supervisionSnapshots=cloudUser&&!pilotViewer?readRecord(proportionalSupervisionApprovalsKey)??{}:{};
   const doctoralSchedules=new Map(doctoralRoster().map(card=>[card.id,doctoralConsultingSchedule(card,approvals,today)]));
   const excluded=new Set(cloudUser?readRecord(doctoralExclusionsKey)??[]:[]);
   const expertise=cloudUser?readRecord(dissertationExpertiseKey)??{}:{};
@@ -4800,14 +4866,22 @@ function renderRatingIndicators(workspace){
    addRatingStaff(record.memberKey,record.memberName);
    addCouncilRecord(groupRecordsByMember,record.memberKey,record);
   }
+  if(year===proportionalSupervisionYear){
+   for(const snapshot of Object.values(supervisionSnapshots)){
+    if(snapshot.year===year)addRatingStaff(snapshot.staffKey,snapshot.staffName);
+   }
+  }
   directory.sort((a,b)=>rosterCollator.compare(a.name,b.name));
   const foreignStudents=cloudUser?readRecord(foreignDoctoralStudentsKey)??{}:{};
   const preliminaryReviews=cloudUser?readRecord(preliminaryReviewKey)??{}:{};
   const profiles=directory.map(staff=>{
-   const records=staffRatingRecords(staff,year,registry,today,approvals,excluded,expertise,expertiseCatalog,ratingExpertiseCatalog.values(),foreignStudents,preliminaryReviews,doctoralAnnouncements,doctoralSchedules);
+   const records=staffRatingRecords(staff,year,registry,today,approvals,excluded,expertise,expertiseCatalog,ratingExpertiseCatalog.values(),foreignStudents,preliminaryReviews,doctoralAnnouncements,doctoralSchedules,supervisionSnapshots);
    for(const record of groupRecordsByMember.get(councilNameKey(staff.name))??[])records.set(record.id,record);
+   if(year===proportionalSupervisionYear){
+    applyProportionalSupervision(records,staff,year,approvals,supervisionSnapshots,foreignStudents);
+   }
    const once=ratingOnceEntries(registry,staff,year,today);
-   const total=once.length*32+[...records].reduce((sum,[id,record])=>sum+(approvals[id]===true?record.hours:0),0);
+   const total=once.length*32+[...records].reduce((sum,[id,record])=>sum+(record.proportional?record.approvedHours??0:approvals[id]===true?record.hours:0),0);
    return {staff,records,once,total};
   });
   const selected=profiles.find(profile=>councilNameKey(profile.staff.name)===ratingStaffKey);
@@ -4819,9 +4893,6 @@ function renderRatingIndicators(workspace){
    const back=button("Назад",returnToRating);back.className="primary";
    nav.append(back);
    breakdown.append(nav,el("h3",displayPersonName(staff.name)+" · "+year+" · "+formatRatingHours(total)+" год"));
-   if(year===2027&&cloud?.isOwner(cloudUser)&&councilNameKey(staff.name)===councilNameKey("Тонха Оксана Леонідівна")){
-    breakdown.append(renderTonkhaSupervisionPilot(staff,year,foreignStudents));
-   }
    const onceRows=[];
    for(const {defense,role} of once){
     const row=el("li"),description=el("div");
@@ -4842,7 +4913,9 @@ function renderRatingIndicators(workspace){
    [86,{title:"Акредитація ОНП",rows:[],hours:0}]]);
   const preliminaryRows=[];
   let preliminaryHours=0;
-  for(const [id,{label,hours,condition,point,studentName,action,open,defense,preliminary,sourceYear,expertiseEntry,isCurrent,studyPeriod,approvalAvailableFrom}] of records){
+  for(const [id,record] of records){
+   const {label,hours,condition,point,studentName,action,open,defense,preliminary,sourceYear,expertiseEntry,isCurrent,
+    studyPeriod,approvalAvailableFrom,proportional,approvedHours,days,periods,needsDates}=record;
    const group=groups.get(point);
    const row=el("li"),description=el("div");
    const link=button(action,open??(()=>openDissertationExpertise(defense,sourceYear??year,directory)));link.className="pilot-code";link.setAttribute("aria-haspopup","dialog");
@@ -4850,7 +4923,31 @@ function renderRatingIndicators(workspace){
    if(studyPeriod)description.append(el("div",dateLabel(studyPeriod.start)+" – "+dateLabel(studyPeriod.end)));
    const value=el("strong",formatRatingHours(hours)+" год");value.className="rating-hours";
    row.append(link,description,value);
-   if(approvals[id]===true){
+   if(proportional){
+    const periodsLabel={study:"Навчання",leave:"Академічна відпустка",awaitingReturn:"Очікується допуск до навчання",ended:"Навчання припинено",unknown:"Потребує уточнення"};
+    for(const {kind,start,end,days} of periods){
+     description.append(el("div",dateLabel(start)+" – "+dateLabel(end)+" · "+periodsLabel[kind]+" · "+days+" дн."));
+    }
+    description.append(el("div","Враховано "+days+" дн."));
+    const planned=approvalAvailableFrom&&approvalAvailableFrom>today;
+    const difference=approvedHours==null?null:hours-approvedHours;
+    group.hours+=approvedHours??0;
+    group.calculatedHours=(group.calculatedHours??0)+hours;
+    if(difference){
+     description.append(el("div","Затверджено "+approvedHours+" год · зміна "+(difference>0?"+":"")+difference+" год"));
+    }
+    if(needsDates)description.append(el("div","Потребують уточнення дати навчання або допуску після відпустки"));
+    else if(planned)description.append(el("div","Затвердження з "+dateLabel(approvalAvailableFrom)));
+    if(!planned&&!needsDates&&cloudState&&!pilotViewer&&cloud?.isOwner(cloudUser)&&
+       (difference!==null?difference!==0:hours>0)){
+     const approve=button(difference===null?"Затвердити":"Підтвердити зміну",()=>{
+      openRatingApprovalConfirmation({id,staff:staff.name,point,title:group.title,label,condition,hours,year,proportional:record});
+     });
+     approve.setAttribute("aria-haspopup","dialog");
+     approve.setAttribute("aria-label",(difference===null?"Затвердити: ":"Підтвердити зміну: ")+label);
+     row.append(approve);
+    }
+   }else if(approvals[id]===true){
     group.hours+=hours;
     if(preliminary)preliminaryHours+=hours;
    }else{
@@ -4871,6 +4968,7 @@ function renderRatingIndicators(workspace){
    if(!group.rows.length&&(point!==32||(!onceRows.length&&!preliminaryRows.length)))continue;
    const section=el("div");section.className="rating-activity-group";
    section.append(el("h3","П. "+point+" · "+group.title+" · "+formatRatingHours(group.hours)+" год"));
+   if(group.calculatedHours!==undefined)section.append(el("p","Розраховано "+group.calculatedHours+" год · затверджено "+group.hours+" год"));
    if(point===32&&onceRows.length){
     const list=el("ul");list.className="pilot-list";list.append(...onceRows);
     section.append(el("h4","Разові ради · "+onceHours+" год"),list);
