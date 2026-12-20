@@ -3949,7 +3949,7 @@ function renderExpertiseCard(defense,year,directory,official,error){
    const previous=expertiseYearAssignment(defense,overrides);
    if(previous&&previous.year!==year){yearNotice.textContent="Рік уже змінено в іншому сеансі. Відкрийте картку знову.";return;}
    const card=previous?.card??{...defense,originalExpertiseKey:entry,preliminaryKey:defense.preliminaryKey??defense.referralId??entry};
-   saveYear.disabled=true;
+   input.disabled=saveYear.disabled=true;
    try{
     await writeRecord(expertiseYearsKey,{...overrides,[card.originalExpertiseKey]:{year:nextYear,card}});
     selectedExpertiseYear=nextYear;
@@ -3957,10 +3957,13 @@ function renderExpertiseCard(defense,year,directory,official,error){
      closeView(dialog);
      renderWorkspace();
     }else openDissertationExpertise(card,nextYear,directory);
-   }catch(error){yearNotice.textContent=syncError(error);saveYear.disabled=false;}
+   }catch(error){yearNotice.textContent=syncError(error);input.disabled=saveYear.disabled=false;}
   });
-  saveYear.disabled=true;
-  input.oninput=()=>{saveYear.disabled=!input.validity.valid||Number(input.value)===year;};
+  saveYear.hidden=saveYear.disabled=true;
+  input.oninput=()=>{
+   yearNotice.textContent="";
+   saveYear.hidden=saveYear.disabled=!input.validity.valid||Number(input.value)===year;
+  };
   yearField.append(yearLabel,saveYear,yearNotice);
  }else yearField.append(el("p","Рік експертизи · "+year));
  const yearSettings=el("div");yearSettings.className="expertise-year-settings";
@@ -3993,7 +3996,7 @@ function renderExpertiseCard(defense,year,directory,official,error){
    }
    if(isApproved()){
     ratingNotice.textContent="Години за цю експертизу вже затверджено в рейтингу.";
-    ratingInput.disabled=saveRatingYear.disabled=true;
+    saveRatingYear.hidden=ratingInput.disabled=saveRatingYear.disabled=true;
     return;
    }
    const next={...overrides};
@@ -4007,15 +4010,15 @@ function renderExpertiseCard(defense,year,directory,official,error){
    }catch(error){ratingNotice.textContent=syncError(error);}
    finally{
     ratingInput.disabled=isApproved();
-    saveRatingYear.disabled=ratingInput.disabled||Number(ratingInput.value)===savedYear;
+    saveRatingYear.hidden=saveRatingYear.disabled=ratingInput.disabled||!ratingInput.validity.valid||Number(ratingInput.value)===savedYear;
    }
   });
   ratingInput.disabled=isApproved();
-  saveRatingYear.disabled=true;
+  saveRatingYear.hidden=saveRatingYear.disabled=true;
   if(ratingInput.disabled)ratingNotice.textContent="Години за цю експертизу вже затверджено в рейтингу.";
   ratingInput.oninput=()=>{
    ratingNotice.textContent="";
-   saveRatingYear.disabled=!ratingInput.validity.valid||Number(ratingInput.value)===savedYear;
+   saveRatingYear.hidden=saveRatingYear.disabled=!ratingInput.validity.valid||Number(ratingInput.value)===savedYear;
   };
   ratingField.append(ratingLabel,saveRatingYear,ratingNotice);
   yearSettings.append(ratingField);
