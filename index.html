@@ -4237,8 +4237,9 @@ function renderExpertiseCard(defense,year,directory,official,error){
    }
   };
   const roleLabel=el("label","Роль"),role=el("select");
-  role.append(new Option("Гарант ОНП","guarantor"),new Option("Секретар наукової ради","secretary"));
-  role.value=saved?.role==="secretary"?"secretary":"guarantor";
+  role.append(new Option("Гарант ОНП","guarantor"),new Option("Секретар наукової ради","secretary"),
+   new Option("Інше","other"));
+  role.value=[...role.options].some(option=>option.value===saved?.role)?saved.role:"guarantor";
   roleLabel.append(role);
   const save=button("Зберегти супровід",async()=>{
    if(person.value.trim()&&!selected){
