@@ -95,6 +95,9 @@ section,aside{min-width:0;background:white;border:1px solid #dce6f1;border-radiu
 .planned-council-grid form>.expertise-route{grid-row:5}
 .planned-council-grid .council-code-input{display:flex;align-items:center;flex-wrap:wrap;gap:6px}
 .planned-council-grid .council-code-input input{flex:1 1 4rem;width:0;min-width:min(4rem,100%)}
+.planned-council-grid .council-planned-year{display:flex;flex-wrap:wrap;align-items:end;gap:6px}
+.planned-council-grid .council-planned-year label{min-width:0;flex:1 1 8rem}
+.planned-council-grid .council-planned-year input{min-width:0;width:100%}
 .reporting-checklist{display:grid;gap:6px;margin-top:10px}
 .reporting-checklist label{display:flex;align-items:flex-start;gap:8px;margin:0;font-size:.9rem}
 .reporting-checklist input[type=checkbox]{appearance:none;display:grid;place-content:center;width:1.1rem;height:1.1rem;margin:2px 0 0;flex:none;padding:0;border:1px solid #7593af;border-radius:3px;background:#fff}
@@ -3750,36 +3753,13 @@ function renderPlannedCouncils(workspace){
     content.append(checklist);
     if(editable){
      const status=el("p");status.setAttribute("role","status");status.tabIndex=-1;
-     let savedChecks=readChecks();
-     if(plannedCouncilSave?.id===referral.id&&councilReadinessFields.every(([key])=>savedChecks[key]===plannedCouncilSave.readiness[key]))status.textContent="Збережено";
-     const saveChecks=button("Зберегти позначки",async()=>{
-      const referrals=readExpertiseReferrals(),latest=referrals[referral.id];
-      if(!latest||latest.council||fields.some(([key])=>Boolean(latest.readiness?.[key])!==savedChecks[key])){
-       status.textContent="Картку змінено в іншому сеансі. Відкрийте список знову.";return;
-      }
-      const readiness=readChecks();
-      const savePosition={id:referral.id,readiness};
-      plannedCouncilSave=savePosition;
-      setSaving(true);
-      try{
-       await writeRecord(expertiseReferralsKey,{...referrals,[referral.id]:{...latest,readiness}});
-       savedChecks=readiness;status.textContent="Збережено";
-      }catch(error){
-       if(plannedCouncilSave===savePosition)plannedCouncilSave=null;
-       status.textContent=syncError(error);
-      }
-      finally{setSaving(false);}
-     });
-     function setSaving(busy){
-      for(const [,box] of fields)box.disabled=busy;
-      saveChecks.disabled=busy;
-      saveChecks.hidden=fields.every(([key,box])=>box.checked===savedChecks[key]);
+     let savedChecks=readChecks(),savedYear=referral.expectedDefenseYear??null;
+     const defaultYear=currentExpertiseYear();
+     if(plannedCouncilSave?.id===referral.id&&savedYear===plannedCouncilSave.year
+        &&councilReadinessFields.every(([key])=>savedChecks[key]===plannedCouncilSave.readiness[key])){
+      status.textContent=plannedCouncilSave.message;
      }
-     for(const [,box] of fields)box.onchange=()=>{
-      if(plannedCouncilSave?.id===referral.id)plannedCouncilSave=null;
-      status.textContent="";setSaving(false);
-     };
-     setSaving(false);
+     const saveChecks=button("Зберегти позначки",()=>saveDraft(false));
      checklist.append(saveChecks,status);
      const form=el("form"),label=el("label","Шифр разової ради"),input=el("input");
      input.required=true;input.inputMode="numeric";input.pattern="[0-9]+";input.placeholder="309";
@@ -3787,11 +3767,51 @@ function renderPlannedCouncils(workspace){
      const codeInput=el("span");codeInput.className="council-code-input";
      const prefix=el("span","РСВР");prefix.setAttribute("aria-hidden","true");
      codeInput.append(prefix,input);label.append(codeInput);
-     const yearLabel=el("label","Рік ради"),year=el("input");
-     year.type="number";year.required=true;year.min="2020";year.max=String(currentExpertiseYear()+1);year.value=String(currentExpertiseYear());
+     const yearLabel=el("label","Очікуваний рік захисту"),year=el("input");
+     year.type="number";year.required=true;year.min="2020";year.max=String(defaultYear+1);year.value=String(savedYear??defaultYear);
      yearLabel.append(year);
+     const saveYear=button("Зберегти рік",()=>saveDraft(true));
+     const yearField=el("div");yearField.className="council-planned-year";yearField.append(yearLabel,saveYear);
      const save=el("button","Присвоїти шифр"),feedback=el("p");feedback.setAttribute("role","status");
-     form.append(label,yearLabel,save,feedback);
+     form.append(label,yearField,save,feedback);
+     function setSaving(busy){
+      for(const [,box] of fields)box.disabled=busy;
+      input.disabled=year.disabled=save.disabled=saveChecks.disabled=busy;
+      saveChecks.hidden=fields.every(([key,box])=>box.checked===savedChecks[key]);
+      saveYear.hidden=Number(year.value)===savedYear;
+      saveYear.disabled=busy||!year.validity.valid;
+     }
+     function changeDraft(){
+      if(plannedCouncilSave?.id===referral.id)plannedCouncilSave=null;
+      status.textContent="";setSaving(false);
+     }
+     for(const [,box] of fields)box.onchange=changeDraft;
+     year.oninput=changeDraft;
+     setSaving(false);
+     async function saveDraft(explicitYear){
+      const referrals=readExpertiseReferrals(),latest=referrals[referral.id];
+      if(!latest||latest.returnedAt||latest.council||(latest.expectedDefenseYear??null)!==savedYear
+         ||fields.some(([key])=>Boolean(latest.readiness?.[key])!==savedChecks[key])){
+       status.textContent="Картку змінено в іншому сеансі. Відкрийте список знову.";return;
+      }
+      const yearChanged=Number(year.value)!==(savedYear??defaultYear);
+      if((explicitYear||yearChanged)&&!year.reportValidity())return;
+      const nextYear=explicitYear||yearChanged?Number(year.value):savedYear;
+      const readiness=readChecks();
+      const message=nextYear!==savedYear?"Рік збережено":"Збережено";
+      const savePosition={id:referral.id,readiness,year:nextYear,message};
+      plannedCouncilSave=savePosition;
+      setSaving(true);
+      try{
+       const draft={...latest,readiness};
+       if(nextYear!==null)draft.expectedDefenseYear=nextYear;
+       await writeRecord(expertiseReferralsKey,{...referrals,[referral.id]:draft});
+       savedChecks=readiness;savedYear=nextYear;status.textContent=message;
+      }catch(error){
+       if(plannedCouncilSave===savePosition)plannedCouncilSave=null;
+       status.textContent=syncError(error);
+      }finally{setSaving(false);}
+     }
      form.onsubmit=async event=>{
       event.preventDefault();
       const entered=input.value.trim(),value=Number(entered);
@@ -3801,19 +3821,22 @@ function renderPlannedCouncils(workspace){
       if(!latest||latest.returnedAt||Object.values(referrals).some(entry=>entry.studentId===referral.studentId&&entry.council)){
        feedback.textContent="Для цієї картки вже присвоєно шифр";return;
       }
-      if(fields.some(([key])=>Boolean(latest.readiness?.[key])!==savedChecks[key])){
-       feedback.textContent="Позначки змінилися в іншому сеансі. Відкрийте список знову.";return;
+      if((latest.expectedDefenseYear??null)!==savedYear||fields.some(([key])=>Boolean(latest.readiness?.[key])!==savedChecks[key])){
+       feedback.textContent="Картку змінено в іншому сеансі. Відкрийте список знову.";return;
       }
+      if(!year.reportValidity())return;
       if([...official,...assignedCouncilDrafts()].some(entry=>councilAnnouncementKey(entry.council)===number)){
        feedback.textContent="Такий шифр уже є у реєстрі разових рад";return;
       }
-      save.disabled=true;
+      const expectedDefenseYear=Number(year.value);
+      setSaving(true);
       try{
-       selectedCouncilYear=Number(year.value);
-       await writeRecord(expertiseReferralsKey,{...referrals,[referral.id]:{...latest,readiness:readChecks(),council:{code:"РСВР "+number,year:selectedCouncilYear}}});
+       await writeRecord(expertiseReferralsKey,{...referrals,[referral.id]:{...latest,readiness:readChecks(),expectedDefenseYear,
+        council:{code:"РСВР "+number,year:expectedDefenseYear}}});
+       selectedCouncilYear=expectedDefenseYear;
        openRosterSection("councils");
        workspaceQuery="РСВР "+number;renderWorkspace();
-      }catch(error){feedback.textContent=syncError(error);save.disabled=false;}
+      }catch(error){feedback.textContent=syncError(error);setSaving(false);}
      };
      form.append(returnExpertiseButton(referral.id,()=>renderWorkspace()));
      content.append(form);
