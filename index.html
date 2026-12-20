@@ -82,6 +82,8 @@ section,aside{min-width:0;background:white;border:1px solid #dce6f1;border-radiu
 .reporting-student-card .student-card-mode{white-space:normal}
 .planned-council-grid .student-card{display:grid;grid-template-columns:34px minmax(0,1fr);grid-row:span 5;grid-template-rows:subgrid;align-items:start}
 .planned-council-grid .student-card:has(form){grid-row:span 12}
+.planned-council-detail{grid-template-columns:minmax(0,1fr)}
+.planned-council-list-back{margin-bottom:8px;min-height:44px}
 .planned-council-grid .student-card>.student-icon{grid-area:1/1}
 .planned-council-grid .student-card-text{display:grid;grid-column:2;grid-row:1/-1;grid-template-rows:subgrid}
 .planned-council-grid .student-card-mode{justify-self:start}
@@ -3699,20 +3701,29 @@ const councilReadinessFields=[
 ];
 let plannedCouncilRender=0;
 let plannedCouncilSave=null;
+let plannedCouncilTargetId=null;
 function renderPlannedCouncils(workspace){
  const request=++plannedCouncilRender;
+ const targetId=plannedCouncilTargetId;
  const list=el("div"),notice=el("p","Звіряємо реєстр разових рад…");
+ const back=targetId?button("До списку запланованих рад",()=>openRosterSection("plannedCouncils")):null;
+ if(back)back.className="planned-council-list-back";
  notice.setAttribute("role","status");
- if(!workspace.querySelector(".planned-council-grid"))workspace.replaceChildren(notice);
- const isCurrent=()=>request===plannedCouncilRender&&workspace.isConnected&&rosterCourse==="plannedCouncils";
+ if(!workspace.querySelector(".planned-council-grid"))workspace.replaceChildren(...(back?[back,notice]:[notice]));
+ const isCurrent=()=>request===plannedCouncilRender&&workspace.isConnected&&rosterCourse==="plannedCouncils"&&plannedCouncilTargetId===targetId;
  const announcements=readCouncilData(defenseAnnouncementsUrl);
  Promise.all([announcements,readCouncilData(new URL("periods.json",councilDirectory))])
   .then(([feed,periods])=>loadPublishedCouncils(feed,periods,announcements)).then(official=>{
    if(!isCurrent())return;
    const pending=pendingCouncilReferrals(official);
-   notice.textContent=pending.length?"Очікують присвоєння шифру · "+pending.length:"Здобувачів без шифру ради немає";
-   list.className="reporting-card-grid planned-council-grid";
-   for(const referral of pending){
+   const target=targetId&&pending.find(referral=>referral.id===targetId);
+   const visible=targetId?(target?[target]:[]):pending;
+   notice.textContent=targetId
+    ?(target?"":"Цієї картки вже немає серед запланованих разових рад.")
+    :(pending.length?"Очікують присвоєння шифру · "+pending.length:"Здобувачів без шифру ради немає");
+   notice.hidden=Boolean(target);
+   list.className="reporting-card-grid planned-council-grid"+(target?" planned-council-detail":"");
+   for(const referral of visible){
     const student=students.find(entry=>entry.id===referral.studentId);
     const record=registryStudents.get(referral.studentId)??student;
     const card=personCard(record?.name??referral.name,record?.specialty||"Спеціальність не зазначено",null,true);
@@ -3801,16 +3812,20 @@ function renderPlannedCouncils(workspace){
     }
     list.append(card);
    }
-   const anchorId=plannedCouncilSave?.id;
+   const anchorId=plannedCouncilSave?.id??targetId;
    const selector=anchorId?`[data-planned-council-id="${CSS.escape(anchorId)}"]`:null;
    const previous=selector&&workspace.querySelector(selector);
    const next=selector&&list.querySelector(selector);
    const offset=previous&&previous.getBoundingClientRect().top;
    const restoreFocus=previous&&previous.contains(document.activeElement);
-   workspace.replaceChildren(notice,list);
+   workspace.replaceChildren(...(back?[back,notice,list]:[notice,list]));
    if(previous&&next){
     window.scrollBy({top:next.getBoundingClientRect().top-offset,behavior:"instant"});
     if(restoreFocus)next.querySelector(".reporting-checklist [role=status]")?.focus({preventScroll:true});
+   }else if(target&&next){
+    next.tabIndex=-1;
+    next.focus({preventScroll:true});
+    next.scrollIntoView({block:"nearest"});
    }
   }).catch(error=>{if(isCurrent()){notice.textContent=syncError(error);if(!notice.isConnected)workspace.prepend(notice);}});
 }
@@ -4162,9 +4177,9 @@ function renderExpertiseCard(defense,year,directory,official,error){
     openRosterSection("councils");
     workspaceQuery=referral.council.code;renderWorkspace();
    }));
-  }else if(!referral?.returnedAt){
-   route.append(button("Заплановані разові ради",()=>openRosterSection("plannedCouncils")));
-   if(referral&&!pilotViewer&&cloudUser&&cloudState)route.append(returnExpertiseButton(referral.id,()=>{
+  }else if(referral&&!referral.returnedAt){
+   route.append(button("Заплановані разові ради",()=>openRosterSection("plannedCouncils",false,referral.id)));
+   if(!pilotViewer&&cloudUser&&cloudState)route.append(returnExpertiseButton(referral.id,()=>{
     closeView(dialog);
     if(returnFromExpertise){
      const restore=returnFromExpertise;returnFromExpertise=null;restore();
@@ -6602,9 +6617,10 @@ $("quickSearch").onclick=()=>{
  $("previewGlobalSearch").scrollIntoView({block:"start"});
  $("previewGlobalQuery").focus({preventScroll:true});
 };
-function openRosterSection(section,fromReport=false){
+function openRosterSection(section,fromReport=false,plannedReferralId=null){
  if(section==="ratingIndicators"&&(!cloudUser||pilotViewer))return;
- if(section!==rosterCourse)plannedCouncilSave=null;
+ if(section!==rosterCourse||plannedReferralId!==plannedCouncilTargetId)plannedCouncilSave=null;
+ plannedCouncilTargetId=section==="plannedCouncils"?plannedReferralId:null;
  if(section!=="expertise")returnFromExpertise=null;
  reportRoster=fromReport;
  closeRecordPages();
