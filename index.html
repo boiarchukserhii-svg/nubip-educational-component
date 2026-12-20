@@ -4176,7 +4176,7 @@ function renderExpertiseCard(defense,year,directory,official,error){
  const reviewList=el("ul");reviewList.className="pilot-list expertise-review-list";
  const reviewHeading=el("h3","Супровід попереднього розгляду");
  function renderReview(review){
-  reviewList.replaceChildren(el("li",review?"Збережено":"Не зазначено"));
+  reviewList.replaceChildren(el("li",review?displayPersonName(review.name):"Не зазначено"));
  }
  if(canEdit()){
   body.append(searchLabel,matches);
