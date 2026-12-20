@@ -439,9 +439,6 @@ button.pilot-status:hover{background:#dcecff;color:#15447f}
 #dissertationExpertiseBody .expertise-route:empty,#dissertationExpertiseBody .expertise-route [role=status]:empty{display:none}
 #dissertationExpertiseBody .expertise-route [role=status]{flex-basis:100%;margin:0}
 #dissertationExpertiseBody .expertise-review-list+button{margin-top:8px}
-#dissertationExpertiseBody .expertise-review-list li{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,14rem),1fr));align-items:center}
-#dissertationExpertiseBody .expertise-review-list li>span{min-width:0;overflow-wrap:anywhere}
-#dissertationExpertiseBody .expertise-review-role{color:#435a72}
 #dissertationExpertiseBody .expertise-route > .expertise-route{display:contents}
 #dissertationExpertiseBody .expertise-route button{min-height:44px}
 #dissertationExpertiseBody .expertise-expert-search{margin:8px 0}
@@ -4179,14 +4176,7 @@ function renderExpertiseCard(defense,year,directory,official,error){
  const reviewList=el("ul");reviewList.className="pilot-list expertise-review-list";
  const reviewHeading=el("h3","Супровід попереднього розгляду");
  function renderReview(review){
-  const row=el("li");
-  if(review){
-   const name=el("span",displayPersonName(review.name));
-   const role=el("span",review.role==="secretary"?"Секретар наукової ради":"Гарант ОНП");
-   role.className="expertise-review-role";
-   row.append(name,role);
-  }else row.textContent="Не зазначено";
-  reviewList.replaceChildren(row);
+  reviewList.replaceChildren(el("li",review?"Збережено":"Не зазначено"));
  }
  if(canEdit()){
   body.append(searchLabel,matches);
