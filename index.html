@@ -3604,6 +3604,17 @@ function preliminaryRatingReview(defense,year,reviews){
  const action=preliminaryReviewRatingActions.get(review?.role);
  return action&&review?.key?{reviewKey,review,action}:null;
 }
+const preliminaryRatingId=(year,key,reviewKey)=>JSON.stringify([year,key,32,"preliminary",reviewKey]);
+function preliminaryRatingAssignment(defense,sourceYear,reviews,ratingYears,approvals){
+ const assignment=preliminaryRatingReview(defense,sourceYear,reviews);
+ if(!assignment)return null;
+ const {reviewKey,review,action}=assignment;
+ const key=councilNameKey(review.key);
+ const entry=expertiseEntryKey(sourceYear,defense);
+ const year=approvals[preliminaryRatingId(sourceYear,key,reviewKey)]===true
+  ?sourceYear:expertiseRatingYear(entry,sourceYear,ratingYears);
+ return {defense,sourceYear,review,key,action,year,id:preliminaryRatingId(year,key,reviewKey)};
+}
 const ratingApprovalKey="nubip-rating-approvals-v1";
 let ratingApprovalStop=null,ratingApprovalsFromServer=null;
 const legacyRatingApprovals=()=>readRecord(ratingApprovalKey)??{};
@@ -4126,8 +4137,11 @@ function renderExpertiseCard(defense,year,directory,official,error){
   ratingInput.value=String(savedYear);
   const isApproved=()=>{
    const approvals=currentRatingApprovals();
-   return (readRecord(dissertationExpertiseKey)?.[entry]??[]).some(expert=>
-    approvals[expertiseRatingId(savedYear,councilNameKey(expert.key),defense)]===true);
+   const support=preliminaryRatingReview(defense,year,readRecord(preliminaryReviewKey)??{});
+   return Boolean(support&&[year,savedYear].some(value=>
+    approvals[preliminaryRatingId(value,councilNameKey(support.review.key),support.reviewKey)]===true))
+    ||(readRecord(dissertationExpertiseKey)?.[entry]??[]).some(expert=>
+     approvals[expertiseRatingId(savedYear,councilNameKey(expert.key),defense)]===true);
   };
   const saveRatingYear=button("Зберегти рік зарахування",async()=>{
    if(!cloudState||pilotViewer||!cloud?.isOwner(cloudUser)||!ratingInput.reportValidity())return;
@@ -4139,7 +4153,7 @@ function renderExpertiseCard(defense,year,directory,official,error){
     ratingNotice.textContent="Дані змінилися в іншому сеансі. Відкрийте картку знову.";return;
    }
    if(isApproved()){
-    ratingNotice.textContent="Години за цю експертизу вже затверджено в рейтингу.";
+    ratingNotice.textContent="Години за цю експертизу або супровід уже затверджено в рейтингу.";
     saveRatingYear.hidden=ratingInput.disabled=saveRatingYear.disabled=true;
     return;
    }
@@ -4159,7 +4173,7 @@ function renderExpertiseCard(defense,year,directory,official,error){
   });
   ratingInput.disabled=isApproved();
   saveRatingYear.hidden=saveRatingYear.disabled=true;
-  if(ratingInput.disabled)ratingNotice.textContent="Години за цю експертизу вже затверджено в рейтингу.";
+  if(ratingInput.disabled)ratingNotice.textContent="Години за цю експертизу або супровід уже затверджено в рейтингу.";
   ratingInput.oninput=()=>{
    ratingNotice.textContent="";
    saveRatingYear.hidden=saveRatingYear.disabled=!ratingInput.validity.valid||Number(ratingInput.value)===savedYear;
@@ -4754,7 +4768,7 @@ function ratingDoctoralAnnouncements(items,year,today,knownNames=new Map()){
  }
  return [...records.values()];
 }
-function staffRatingRecords(staff,year,registry,today,approvals,excluded,expertise,expertiseCatalog,ratingExpertiseCatalog,foreignStudents,preliminaryReviews,doctoralAnnouncements=[],doctoralSchedules=new Map(),supervisionSnapshots={}){
+function staffRatingRecords(staff,year,registry,today,approvals,excluded,expertise,ratingPreliminaryCatalog,ratingExpertiseCatalog,foreignStudents,doctoralAnnouncements=[],doctoralSchedules=new Map(),supervisionSnapshots={}){
  const key=councilNameKey(staff.name);
   const records=new Map();
   for(const card of doctoralRoster()){
@@ -4894,14 +4908,18 @@ function staffRatingRecords(staff,year,registry,today,approvals,excluded,experti
    hours:300,condition:"Підтверджено факт захисту дисертації доктора філософії"
   });
  }
- for(const defense of expertiseCatalog){
-  const assignment=preliminaryRatingReview(defense,year,preliminaryReviews);
-  if(!assignment||councilNameKey(assignment.review.key)!==key)continue;
-  const {reviewKey,action}=assignment;
+ for(const {id,key:reviewerKey,defense,sourceYear,action} of ratingPreliminaryCatalog){
+  if(reviewerKey!==key)continue;
   const studentName=displayPersonName(defense.candidate_display||defense.candidate);
-  records.set(JSON.stringify([year,key,32,"preliminary",reviewKey]),{
-   point:32,studentName,label:"П. 32 · Попередній розгляд · "+studentName,action,defense,
-   hours:15,preliminary:true,condition:"Підтверджено супровід попереднього розгляду дисертації"
+  records.set(id,{
+   point:32,studentName,label:"П. 32 · Попередній розгляд · "+studentName,action,defense,sourceYear,
+   hours:15,preliminary:true,condition:"Підтверджено супровід попереднього розгляду дисертації",
+   isCurrent:()=>{
+    const actualYear=expertiseYearAssignment(defense,readRecord(expertiseYearsKey)??{})?.year??sourceYear;
+    const latest=preliminaryRatingAssignment(defense,actualYear,readRecord(preliminaryReviewKey)??{},
+     readRecord(expertiseRatingYearsKey)??{},currentRatingApprovals());
+    return latest?.id===id&&latest.action===action;
+   }
   });
  }
  for(const {defense,sourceYear,entry} of ratingExpertiseCatalog){
@@ -5048,8 +5066,9 @@ function renderRatingIndicators(workspace){
   const doctoralSchedules=new Map(doctoralRoster().map(card=>[card.id,doctoralConsultingSchedule(card,approvals,today)]));
   const excluded=new Set((cloudUser?readRecord(doctoralExclusionsKey)??[]:[]).map(canonicalRatingIdentity));
   const expertise=cloudUser?readRecord(dissertationExpertiseKey)??{}:{};
+  const preliminaryReviews=cloudUser?readRecord(preliminaryReviewKey)??{}:{};
   const expertiseCatalog=expertiseRecords(year,registry,expertise);
-  const ratingExpertiseCatalog=new Map();
+  const ratingExpertiseCatalog=new Map(),ratingPreliminaryCatalog=new Map();
   for(const sourceYear of new Set([year,...carriedSourceYears])){
    const sourceRegistry=registriesByYear.get(sourceYear)?.value??null;
    const sourceCatalog=sourceYear===year?expertiseCatalog:expertiseRecords(sourceYear,sourceRegistry,expertise);
@@ -5058,6 +5077,8 @@ function renderRatingIndicators(workspace){
     if(expertise[entry]?.length&&expertiseRatingYear(entry,sourceYear,ratingExpertiseYears)===year){
      ratingExpertiseCatalog.set(entry,{defense,sourceYear,entry});
     }
+    const support=preliminaryRatingAssignment(defense,sourceYear,preliminaryReviews,ratingExpertiseYears,approvals);
+    if(support?.year===year)ratingPreliminaryCatalog.set(support.id,support);
    }
   }
   const directoryKeys=new Set(directory.map(staff=>councilNameKey(staff.name)));
@@ -5070,10 +5091,8 @@ function renderRatingIndicators(workspace){
   for(const entry of ratingExpertiseCatalog.keys()){
    for(const expert of expertise[entry])addRatingStaff(councilNameKey(expert.key),expert.name);
   }
-  const preliminaryReviews=cloudUser?readRecord(preliminaryReviewKey)??{}:{};
-  for(const defense of expertiseCatalog){
-   const assignment=preliminaryRatingReview(defense,year,preliminaryReviews);
-   if(assignment?.review.name)addRatingStaff(councilNameKey(assignment.review.key),assignment.review.name);
+  for(const {key,review} of ratingPreliminaryCatalog.values()){
+   if(review.name)addRatingStaff(key,review.name);
   }
   const projectGroupRecords=accreditationMemberRatingRecords(year,today);
   const groupRecordsByMember=new Map();
@@ -5094,7 +5113,7 @@ function renderRatingIndicators(workspace){
   const profiles=directory.map(staff=>{
    const supervisees=ratingSupervisorGroups.get(councilNameKey(staff.name))?.students??[];
    const staffForYear=year<proportionalSupervisionYear?{...staff,students:supervisees}:staff;
-   const records=staffRatingRecords(staffForYear,year,registry,today,approvals,excluded,expertise,expertiseCatalog,ratingExpertiseCatalog.values(),foreignStudents,preliminaryReviews,doctoralAnnouncements,doctoralSchedules,supervisionSnapshots);
+   const records=staffRatingRecords(staffForYear,year,registry,today,approvals,excluded,expertise,ratingPreliminaryCatalog.values(),ratingExpertiseCatalog.values(),foreignStudents,doctoralAnnouncements,doctoralSchedules,supervisionSnapshots);
    for(const record of groupRecordsByMember.get(councilNameKey(staff.name))??[])records.set(record.id,record);
    if(year===proportionalSupervisionYear){
     applyProportionalSupervision(records,staff,year,approvals,supervisionSnapshots,foreignStudents,supervisees);
