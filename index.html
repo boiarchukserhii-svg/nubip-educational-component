@@ -428,8 +428,10 @@ button.pilot-status:hover{background:#dcecff;color:#15447f}
 }
 #dissertationExpertiseBody .expertise-fields{display:grid;gap:8px;margin:8px 0 16px}
 #dissertationExpertiseBody .expertise-fields>button{justify-self:start}
-#dissertationExpertiseBody .expertise-route{display:flex;flex-wrap:wrap;gap:8px;margin:8px 0}
-#dissertationExpertiseBody .expertise-route{align-items:stretch}
+#dissertationExpertiseBody .expertise-route{display:flex;flex-wrap:wrap;align-items:stretch;gap:8px;margin:8px 0}
+#dissertationExpertiseBody .expertise-route:empty,#dissertationExpertiseBody .expertise-route [role=status]:empty{display:none}
+#dissertationExpertiseBody .expertise-route [role=status]{flex-basis:100%;margin:0}
+#dissertationExpertiseBody .expertise-review-list+button{margin-top:8px}
 #dissertationExpertiseBody .expertise-route > .expertise-route{display:contents}
 #dissertationExpertiseBody .expertise-route button{min-height:44px}
 #dissertationExpertiseBody .expertise-expert-search{margin:8px 0}
@@ -4030,26 +4032,7 @@ function renderExpertiseCard(defense,year,directory,official,error){
   yearSettings.append(ratingField);
  }
  body.append(el("h3","Тема на етапі експертизи"));
- if(defense.referralId&&!defense.council&&canEdit()){
-  const route=el("div");route.className="expertise-route";
-  const referral=readExpertiseReferrals()[defense.referralId];
-  if(referral?.council){
-   route.append(button(referral.council.code,()=>{
-    selectedCouncilYear=referral.council.year;
-    openRosterSection("councils");
-    workspaceQuery=referral.council.code;renderWorkspace();
-   }));
-  }else if(!referral?.returnedAt){
-   route.append(button("Заплановані разові ради",()=>openRosterSection("plannedCouncils")));
-   if(referral&&!pilotViewer&&cloudUser&&cloudState)route.append(returnExpertiseButton(referral.id,()=>{
-    closeView(dialog);
-    if(returnFromExpertise){
-     const restore=returnFromExpertise;returnFromExpertise=null;restore();
-    }else render();
-   }));
-  }
-  body.append(route);
- }
+ const route=el("div");route.className="expertise-route";
  if(defense.referralId&&canEdit()){
   const input=el("input");
   input.setAttribute("aria-label","Тема на етапі експертизи");
@@ -4081,10 +4064,36 @@ function renderExpertiseCard(defense,year,directory,official,error){
    finally{saveTopic.disabled=false;}
   });
   form.append(input,saveTopic);
-  body.append(topic,editTopic,form);
+  body.append(topic,form);
+  route.append(editTopic);
   showTopic(input.value.trim());
  }else body.append(el("p",expertiseTopic||"Тему не зазначено"));
- body.append(el("h3","Експерти"),experts);
+ if(defense.referralId&&!defense.council&&canEdit()){
+  const referral=readExpertiseReferrals()[defense.referralId];
+  if(referral?.council){
+   route.append(button(referral.council.code,()=>{
+    selectedCouncilYear=referral.council.year;
+    openRosterSection("councils");
+    workspaceQuery=referral.council.code;renderWorkspace();
+   }));
+  }else if(!referral?.returnedAt){
+   route.append(button("Заплановані разові ради",()=>openRosterSection("plannedCouncils")));
+   if(referral&&!pilotViewer&&cloudUser&&cloudState)route.append(returnExpertiseButton(referral.id,()=>{
+    closeView(dialog);
+    if(returnFromExpertise){
+     const restore=returnFromExpertise;returnFromExpertise=null;restore();
+    }else render();
+   }));
+  }
+ }
+ body.append(route,el("h3","Експерти"),experts);
+ const reviewList=el("ul");reviewList.className="pilot-list expertise-review-list";
+ const reviewHeading=el("h3","Супровід попереднього розгляду");
+ function renderReview(review){
+  const label=review?displayPersonName(review.name)+" · "+
+   (review.role==="secretary"?"Секретар наукової ради":"Гарант ОНП"):"Не зазначено";
+  reviewList.replaceChildren(el("li",label));
+ }
  if(canEdit()){
   body.append(searchLabel,matches);
   const saved=readRecord(preliminaryReviewKey)?.[reviewKey];
@@ -4135,24 +4144,22 @@ function renderExpertiseCard(defense,year,directory,official,error){
    }catch(error){message.textContent=syncError(error);}
    finally{save.disabled=false;}
   });
-  const form=el("div"),summary=el("p");
+  const form=el("div");
   form.className="expertise-fields";
   form.append(personLabel,suggestions,roleLabel,save);
   const edit=button("Внести зміни",()=>{
-   form.hidden=false;summary.hidden=true;edit.hidden=true;person.focus();
+   form.hidden=false;reviewList.hidden=edit.hidden=true;person.focus();
   });
   function showReview(review){
    form.hidden=Boolean(review);
-   summary.hidden=edit.hidden=!review;
-   summary.textContent=review?[displayPersonName(review.name),
-    review.role==="secretary"?"Секретар наукової ради":"Гарант ОНП"].join(" · "):"";
+   reviewList.hidden=edit.hidden=!review;
+   renderReview(review);
   }
-  body.append(el("h3","Супровід попереднього розгляду"),summary,edit,form,message);
+  body.append(reviewHeading,reviewList,edit,form,message);
   showReview(saved);
  }else{
-  const review=readRecord(preliminaryReviewKey)?.[reviewKey];
-  body.append(el("h3","Супровід попереднього розгляду"),el("p",review?
-   displayPersonName(review.name)+" · "+(review.role==="secretary"?"Секретар наукової ради":"Гарант ОНП"):"Не зазначено"));
+  renderReview(readRecord(preliminaryReviewKey)?.[reviewKey]);
+  body.append(reviewHeading,reviewList);
  }
  const code=official?.council??approval?.code;
  if(code)body.prepend(el("p","Разову раду утворено · "+code));
