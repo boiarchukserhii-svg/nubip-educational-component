@@ -409,6 +409,14 @@ button.pilot-status:hover{background:#dcecff;color:#15447f}
 @media(max-width:850px), (max-width:1100px) and (orientation:portrait){
  .rating-activity-name{display:grid;grid-template-rows:repeat(3,minmax(1.2em,auto));line-height:1.2;overflow-wrap:anywhere}
 }
+.rating-supervision-pilot{margin-block:10px}
+.rating-supervision-periods{list-style:none;padding:0;margin:8px 0}
+.rating-supervision-periods>li{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(4em,auto);gap:8px;align-items:start;padding:8px 0;border-top:1px solid #e5ebf2}
+.rating-supervision-periods>li>strong:last-child{text-align:right}
+@media(max-width:600px){
+ .rating-supervision-periods>li{grid-template-columns:minmax(0,1fr) auto}
+ .rating-supervision-periods>li>div{grid-column:1/-1}
+}
 .rating-directory-tools{display:grid;grid-template-columns:minmax(105px,1fr) minmax(0,2fr) minmax(130px,1fr);gap:8px;margin:10px 0}
 #dissertationExpertiseBody label{display:grid;gap:4px;min-width:0}
 #dissertationExpertiseBody .expertise-year{display:flex;flex-wrap:wrap;align-items:flex-end;gap:8px;margin-bottom:16px}
@@ -4339,6 +4347,88 @@ function aspirantRatingPeriod(card,year,today){
  }
  return period();
 }
+function supervisionPilotDays(card,year){
+ const day=value=>isRatingDate(value)?Date.parse(value+"T00:00:00Z")/86400000:NaN;
+ const date=value=>new Date(value*86400000).toISOString().slice(0,10);
+ const first=day(year+"-01-01"),last=day(year+"-12-31");
+ const start=day(card.start);
+ let end=day(card.end);
+ const daysInYear=last-first+1;
+ const statuses=value=>/академ.*відпуст/iu.test(value??"")?"leave":
+  /відраховано|заверш.*навчання/iu.test(value??"")?"ended":"study";
+ const history=card.history??card.statusHistory??[];
+ const cancelled=new Set(history.map(entry=>entry.undoOf).filter(Number.isInteger));
+ const corrections=new Map(history.filter((entry,index)=>!cancelled.has(index)&&Number.isInteger(entry.correctionOf))
+  .map(entry=>[entry.correctionOf,entry]));
+ const moves=history.flatMap((entry,index)=>{
+  if(cancelled.has(index)||Number.isInteger(entry.undoOf)||Number.isInteger(entry.correctionOf))return [];
+  const change={...entry,...corrections.get(index)};
+  return isRatingDate(change.date)?[change]:[];
+ });
+ const current=statuses(card.status);
+ if(current!=="study"&&isRatingDate(card.statusSince)&&!moves.some(move=>statuses(move.to)===current)){
+  moves.push({date:card.statusSince,to:card.status,leaveEnd:card.leaveEnd});
+ }
+ if(isRatingDate(card.diploma?.date))moves.push({date:card.diploma.date,to:"Завершено навчання"});
+ moves.sort((a,b)=>a.date.localeCompare(b.date));
+ const firstChange=moves.find(move=>move.to&&move.from!==move.to);
+ const initial=firstChange?statuses(firstChange.from):(current==="study"?"study":"unknown");
+ let state=initial,leaveEnd=day(card.leaveEnd);
+ const periods=[];
+ let index=0,studyDays=0;
+ function update(change){
+  if(change.to)state=statuses(change.to);
+  if(isRatingDate(change.studyEnd))end=day(change.studyEnd);
+  if(isRatingDate(change.leaveEnd))leaveEnd=day(change.leaveEnd);
+ }
+ for(let at=first;at<=last;at++){
+  while(index<moves.length&&day(moves[index].date)<=at)update(moves[index++]);
+  if(!Number.isFinite(start)||!Number.isFinite(end)||at<start||at>end)continue;
+  const kind=state==="leave"&&Number.isFinite(leaveEnd)&&at>leaveEnd?"awaitingReturn":state;
+  const previous=periods.at(-1);
+  if(previous?.kind===kind&&previous.last+1===at)previous.last=at;
+  else periods.push({kind,first:at,last:at});
+  if(kind==="study")studyDays++;
+ }
+ return {days:studyDays,daysInYear,missingDates:!Number.isFinite(start)||!Number.isFinite(end),
+  periods:periods.map(({kind,first,last})=>({kind,start:date(first),end:date(last),days:last-first+1}))};
+}
+function renderTonkhaSupervisionPilot(staff,year,foreignStudents){
+ const panel=el("details");panel.className="workspace-card rating-supervision-pilot";panel.open=true;
+ panel.append(el("summary","Пропорційний розрахунок годин · пілот 2027"));
+ panel.append(el("p","Попередні години за календарними днями. До затвердженого підсумку пілотні записи не входять."));
+ const key=councilNameKey(staff.name);
+ const doctoral=doctoralRoster().filter(card=>councilNameKey(card.consultant)===key);
+ const students=staff.students.map(student=>registryStudents.get(student.id)??student);
+ const labels={study:"Навчання",leave:"Академічна відпустка",awaitingReturn:"Очікується допуск до навчання",ended:"Навчання припинено",unknown:"Потребує уточнення"};
+ for(const [title,cards,doctoralLevel] of [["П. 18 · Керівництво аспірантами",students,false],["П. 19 · Наукове консультування докторантів",doctoral,true]]){
+  const rows=el("ul");rows.className="rating-supervision-periods";
+  let total=0;
+  for(const card of cards){
+   const {days,daysInYear,periods,missingDates}=supervisionPilotDays(card,year);
+   const leaveOverlaps=card.leaveEnd?.startsWith(year+"-")&&/академ.*відпуст/iu.test(card.status??"");
+   if(!periods.length&&!leaveOverlaps&&(card.end&&card.end<year+"-01-01"))continue;
+   if(card.start&&card.start>year+"-12-31")continue;
+   const supervisors=new Set(supervisorNames(card).map(councilNameKey));
+   const foreign=!doctoralLevel&&(card.foreignStudent===true||foreignStudents[card.id]===true);
+   const rate=doctoralLevel?75:(supervisors.size===2?25:50)+(foreign?50:0);
+   const hours=Math.round(rate*days/daysInYear);
+   total+=hours;
+   const row=el("li"),facts=el("div");
+   facts.append(el("strong",displayPersonName(card.name)));
+   for(const period of periods){
+    facts.append(el("div",dateLabel(period.start)+" – "+dateLabel(period.end)+" · "+labels[period.kind]+" · "+period.days+" дн."));
+   }
+   if(!periods.length){
+    facts.append(el("div",missingDates?"Потребують уточнення дати навчання.":"У зазначеному періоді навчання днів за "+year+" рік немає."));
+    if(leaveOverlaps)facts.append(el("div","Академічна відпустка до "+dateLabel(card.leaveEnd)+". Потрібні дати допуску та завершення навчання."));
+   }
+   row.append(facts,el("span",days+" дн. враховано"),el("strong",hours+" год"));rows.append(row);
+  }
+  panel.append(el("h3",title+" · "+total+" год"),rows);
+ }
+ return panel;
+}
 function doctoralConsultingSchedule(card,approvals,today){
  const schedule=new Map();
  if(!card.consultant||!isRatingDate(card.start))return schedule;
@@ -4729,6 +4819,9 @@ function renderRatingIndicators(workspace){
    const back=button("Назад",returnToRating);back.className="primary";
    nav.append(back);
    breakdown.append(nav,el("h3",displayPersonName(staff.name)+" · "+year+" · "+formatRatingHours(total)+" год"));
+   if(year===2027&&cloud?.isOwner(cloudUser)&&councilNameKey(staff.name)===councilNameKey("Тонха Оксана Леонідівна")){
+    breakdown.append(renderTonkhaSupervisionPilot(staff,year,foreignStudents));
+   }
    const onceRows=[];
    for(const {defense,role} of once){
     const row=el("li"),description=el("div");
