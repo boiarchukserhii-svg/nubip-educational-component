@@ -138,7 +138,8 @@ section:has(#previewBreadcrumbs:not([hidden])) .workspace-heading h2{margin-bloc
 .diploma-block{margin:12px 0;padding:12px 14px;border-radius:12px;background:#edf4ff}
 .diploma-block h3{margin:0}
 .diploma-block dl{margin:8px 0 0}
-.approval-fields{display:flex;align-items:center;flex-wrap:wrap;gap:6px 10px}
+.profile-fields :is(.approval-field-title,.approval-fields){grid-column:1/-1}
+.approval-fields{display:grid;justify-items:start;gap:6px}
 .approval-fields button{padding:4px 8px;font-size:.875rem}
 @media(max-width:430px){.profile-fields{grid-template-columns:1fr;gap:4px}.profile-fields dd{margin-bottom:6px}}
 .roster-filters{display:grid;gap:8px;margin-top:10px}
@@ -6318,18 +6319,23 @@ function render(){
  else supervisorField.textContent="Не зазначено";
  $("profile").append(el("dt","Науковий керівник"),supervisorField);
  const foreignStatus=card.foreignStudent===true||Boolean(cloudUser&&readRecord(foreignDoctoralStudentsKey)?.[selected.id]===true);
- const approval=readApproval(selected), approvalField=el("dd");
- const student=selected;
- approvalField.className="approval-fields";
- approvalField.append(el("span","Протокол № "+(approval.number||"—")),el("span","Дата: "+dateLabel(approval.date)));
- if(approval.changeNumber&&approval.changeDate){
-  approvalField.append(el("span","Зміна теми · протокол № "+approval.changeNumber+" від "+dateLabel(approval.changeDate)));
+ const approval=readApproval(selected),student=selected;
+ const protocols=[["Затвердження теми",approval.number,approval.date]];
+ if(approval.changeNumber&&approval.changeDate)protocols.push(["Зміна теми",approval.changeNumber,approval.changeDate]);
+ for(const [index,[label,number,date]] of protocols.entries()){
+  const heading=el("dt",label),field=el("dd");
+  heading.className="approval-field-title";
+  field.className="approval-fields";
+  field.append(el("span","Протокол № "+(number||"—")+" Дата: "+dateLabel(date)));
+  if(index===protocols.length-1&&!pilotViewer&&!archived){
+   field.append(button(approval.number?"Редагувати протокол":"Внести протокол",()=>openApproval(student)));
+  }
+  $("profile").append(heading,field);
  }
- if(!pilotViewer&&!archived)approvalField.append(button(approval.number?"Редагувати протокол":"Внести протокол",()=>openApproval(student)));
  const status=card.status==="Академічна відпустка"&&card.leaveEnd?card.status+" до "+dateLabel(card.leaveEnd):card.status==="Завершив(-ла) навчання"?"Завершено навчання":card.status;
  const enrollment=el("dd",[status,courseLabel(courseNumber(card))].filter(Boolean).join(" · "));
  if(foreignStatus)enrollment.append(el("div","Аспірант-іноземець"));
- $("profile").append(el("dt","Затвердження теми"),approvalField,el("dt","Контингент"),enrollment);
+ $("profile").append(el("dt","Контингент"),enrollment);
  if(!pilotViewer&&!archived&&cloudUser&&cloudState){
   const actions=el("dd"),feedback=el("span");
   feedback.setAttribute("role","status");
