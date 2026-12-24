@@ -580,8 +580,9 @@ button.pilot-status:hover{background:#dcecff;color:#15447f}
 .attestation-note{color:#735200;background:#fff7df}
 .attestation-ok{color:#205c3d;background:#edf8f0}
 
-.attestation-compact-inputs{grid-template-columns:minmax(155px,1.4fr) repeat(3,minmax(120px,1fr));gap:9px}
-.attestation-compact-inputs label{font-size:.86rem}
+.attestation-compact-inputs{grid-template-columns:minmax(155px,1.25fr) minmax(120px,1fr) minmax(120px,1fr) minmax(180px,1.45fr);gap:9px;align-items:stretch}
+.attestation-compact-inputs label{font-size:.86rem;line-height:1.25;align-self:stretch;justify-content:space-between;text-align:left}
+.attestation-compact-inputs input{margin-top:auto;flex:none;height:40px;min-height:40px;box-sizing:border-box}
 .attestation-compact-table{min-width:0;table-layout:auto;font-size:.9rem}
 .attestation-compact-table th,.attestation-compact-table td{padding:7px 8px}
 .attestation-compact-table td:nth-child(2){white-space:nowrap}
