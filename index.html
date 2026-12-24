@@ -1463,7 +1463,16 @@ function councilAnnouncementUrl(value){
 const councilAnnouncementNames=new Map([
  ["ЗАНІЗДРИ Аркадія Сергійовича","ЗАНІЗДРА Аркадій Сергійович"],
  ["ІВАНОВСЬКОГО Андрія Володимировича","ІВАНОВСЬКИЙ Андрій Володимирович"],
- ["ЛОПАТЬКА Серафима Костянтиновича","ЛОПАТЬКО Серафим Костянтинович"]
+ ["ЛОПАТЬКА Серафима Костянтиновича","ЛОПАТЬКО Серафим Костянтинович"],
+ ["ДРАЧУК Олександри Вікторівни","ДРАЧУК Олександра Вікторівна"],
+ ["ДУНІНА Максима Євгеновича","ДУНІН Максим Євгенович"],
+ ["КОЛІСНИКА Олега Вікторовича","КОЛІСНИК Олег Вікторович"],
+ ["МИХАЛЬСЬКОГО Дмитра Юрійовича","МИХАЛЬСЬКИЙ Дмитро Юрійович"],
+ ["САВЧЕНКА Володимира Святославовича","САВЧЕНКО Володимир Святославович"],
+ ["СИДОРЕНКА Олексія Миколайовича","СИДОРЕНКО Олексій Миколайович"],
+ ["СТЕПАНЦЯ Ігоря Павловича","СТЕПАНЕЦЬ Ігор Павлович"],
+ ["ТРОХИМЦЯ Богдана Вікторовича","ТРОХИМЕЦЬ Богдан Вікторович"],
+ ["ЧЕРТІНОВА Віктора Олександровича","ЧЕРТІНОВ Віктор Олександрович"]
 ].map(([announcement,student])=>[councilNameKey(announcement),student]));
 function announcementSupervisorNames(value){
  const names=new Map();
@@ -1500,13 +1509,21 @@ function mergeCouncilAnnouncements(registry,items,year){
  }
  return {...registry,defenses};
 }
+function normalizePhdAnnouncementCouncil(item){
+ const value=String(item?.council??"").trim();
+ const degree=String(item?.degree_full??item?.degree??"").trim();
+ if(/^(?:доктор\s+філософії|phd)$/iu.test(degree)&&/^[1-9]\d{0,5}$/.test(value)){
+  return {...item,council:"РСВР "+value};
+ }
+ return item;
+}
 async function readCouncilData(url){
  const response=await fetch(url,{cache:"no-cache"});
  if(!response.ok)throw Error("Council registry request failed");
  const data=await response.json();
  if(String(url)!==defenseAnnouncementsUrl)return data;
  const withdrawn=await window.defenseWithdrawals.load();
- return {...data,withdrawnCodes:withdrawn,items:(data.items??[]).filter(item=>!window.defenseWithdrawals.contains(withdrawn,item))};
+ return {...data,withdrawnCodes:withdrawn,items:(data.items??[]).map(normalizePhdAnnouncementCouncil).filter(item=>!window.defenseWithdrawals.contains(withdrawn,item))};
 }
 function loadCouncilRegistry(year=2026,refresh=false,announcements=undefined){
  const cached=councilRecords.get(year);
