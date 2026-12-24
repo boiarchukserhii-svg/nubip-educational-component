@@ -560,6 +560,25 @@ button.pilot-status:hover{background:#dcecff;color:#15447f}
 .program-plan-subjects > li{min-width:0;overflow-wrap:anywhere}
 .program-plan-subjects > li:has(>button){display:grid;grid-template-columns:minmax(0,1fr) clamp(7rem,33%,12rem);align-items:center;gap:10px}
 .program-plan-subjects > li > button{width:100%;min-width:0;min-height:44px;white-space:normal;text-align:center}
+
+.attestation-calculator{margin:12px 0 18px;min-width:0}
+.attestation-calculator summary{font-weight:700;color:#15496f;cursor:pointer;padding:8px 0;font-size:1.06rem}
+.attestation-inputs{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,210px),1fr));gap:10px 14px}
+.attestation-inputs label{display:flex;flex-direction:column;gap:5px;min-width:0;font-size:.94rem}
+.attestation-inputs input{width:100%;min-width:0;box-sizing:border-box}
+.attestation-options{display:grid;gap:8px;margin:14px 0}
+.attestation-options label{display:flex;align-items:flex-start;gap:8px}
+.attestation-options input{flex:none;width:auto}
+.attestation-hint{font-size:.88rem;color:#475569}
+.attestation-table-wrap{overflow-x:auto;max-width:100%}
+.attestation-table{border-collapse:collapse;width:100%;min-width:650px;font-size:.92rem}
+.attestation-table th,.attestation-table td{padding:9px 10px;border-bottom:1px solid #d9e4ec;text-align:left;vertical-align:top}
+.attestation-table thead th{background:#e8f1f8;color:#15496f}
+.attestation-table th small{display:block;font-size:.8rem;font-weight:400;margin-top:4px;color:#526473}
+.attestation-warnings p{padding:8px 10px;border-radius:6px;margin:6px 0}
+.attestation-risk{color:#972b27;background:#fff0ee;font-weight:600}
+.attestation-note{color:#735200;background:#fff7df}
+.attestation-ok{color:#205c3d;background:#edf8f0}
 </style></head><body>
 <section id="cloudPanel" aria-label="Збереження даних" class="toolbar">
  <button id="cloudLogin" type="button" disabled>Увійти через Google</button>
@@ -2435,6 +2454,119 @@ function councilCard(defense,members,student){
  link.append(icon);card.append(link);
  return card;
 }
+function attestationDates(input){
+  const valid=d=>typeof d==="string"&&/^\d{4}-\d{2}-\d{2}$/.test(d)&&!isNaN(Date.parse(d+"T00:00:00Z"))&&new Date(d+"T00:00:00Z").toISOString().slice(0,10)===d;
+  const parse=d=>valid(d)?new Date(d+"T00:00:00Z"):null;
+  const iso=d=>d.toISOString().slice(0,10);
+  const delta=(a,b)=>valid(a)&&valid(b)?Math.round((parse(b)-parse(a))/86400000):null;
+  const add=(d,n)=>{const t=parse(d);if(!t)return "";t.setUTCDate(t.getUTCDate()+n);return iso(t);};
+  const month=d=>{const t=parse(d);if(!t)return "";const day=t.getUTCDate();t.setUTCDate(1);t.setUTCMonth(t.getUTCMonth()+1);const last=new Date(Date.UTC(t.getUTCFullYear(),t.getUTCMonth()+1,0)).getUTCDate();t.setUTCDate(Math.min(day,last));return iso(t);};
+  const off=new Set((input.daysOff||"").split(/[\s,;]+/).filter(valid));
+  const work=d=>valid(d)&&![0,6].includes(parse(d).getUTCDay())&&!off.has(d);
+  const adjust=(d,n)=>{if(!valid(d))return "";while(!work(d))d=add(d,n);return d;};
+  const wd=(d,n)=>{if(!valid(d))return "";for(let i=0;i<n;){d=add(d,1);if(work(d))i++;}return d;};
+  const wdCount=(a,b)=>{let diff=delta(a,b);if(diff===null||diff<0||diff>3660)return null;let c=0;for(let i=1;i<=diff;i++)if(work(add(a,i)))c++;return c;};
+  const min=(...ds)=>ds.filter(valid).sort()[0]||"";
+  const max=(...ds)=>ds.filter(valid).sort().at(-1)||"";
+  const fmt=d=>valid(d)?d.split("-").reverse().join("."):"—";
+  const period=(a,b)=>a&&b?fmt(a)+" – "+fmt(b):"—";
+  const {decision="",order="",publication="",changed="",review="",announcement="",defense="",studyEnd="",diploma="",issued=""}=input;
+  const rows=[],warnings=[];
+  const warn=(level,msg)=>warnings.push({level,msg});
+  const row=(stage,rule,range,actual,status)=>rows.push({stage,rule,range,actual,status});
+  const check=(d,lo,hi,working=false)=>!valid(d)?"Не внесено":(!lo&&!hi)?"Немає вихідних даних":(lo&&d<lo)||(hi&&d>hi)||(working&&!work(d))?"Поза межами":"У межах";
+  const elapsed=(a,b,working=false)=>valid(b)?fmt(b)+(valid(a)?` · ${working?wdCount(a,b)??"—":delta(a,b)} ${working?"роб.":"кал."} дн.`:""):"—";
+  const ordMax=wd(decision,7), pubMax=wd(order,7), pubExtended=adjust(month(pubMax),1);
+  const pubLimit=input.extend?pubExtended:pubMax;
+  row("Наказ ректора","п. 17 · до 7 роб. дн.",ordMax?"до "+fmt(ordMax):"—",elapsed(decision,order,true),check(order,decision,ordMax));
+  row("Оприлюднення складу в НАЗЯВО","п. 18 · до 7 роб. дн."+ (input.extend?" + до 1 міс. (воєнний стан)":""),pubLimit?"до "+fmt(pubLimit):"—",elapsed(order,publication,true),check(publication,order,pubLimit));
+  if(input.extend&&valid(publication)&&valid(pubMax)&&publication>pubMax)warn("note","Подовження застосовано лише до оприлюднення. Потрібні чинний воєнний стан і документована підстава.");
+  if(valid(changed)&&valid(publication)&&changed<publication)warn("risk","Дата зміни складу передує первинному оприлюдненню.");
+  const monBase=valid(changed)&&(!valid(publication)||changed>=publication)?changed:publication,monNominal=month(monBase),monEnd=adjust(monNominal,1);
+  row("Перевірка складу МОН","п. 19 · 1 календарний місяць",monEnd?fmt(monEnd)+(monNominal!==monEnd?" (календарно "+fmt(monNominal)+")":""):"—",monBase?fmt(monBase):"—",monBase?"Розраховано":"Не внесено");
+  const reviewMax=add(publication,45);
+  row("Остання рецензія / відгук","п. 22 · до 45 кал. дн. від первинного оприлюднення",reviewMax?"до "+fmt(reviewMax):"—",elapsed(publication,review),check(review,publication,reviewMax));
+  const annMax=wd(review,3),annActual=announcement||review;
+  row("Оголошення дати захисту","п. 24 · до 3 роб. дн.; план — день останнього відгуку",annMax?"до "+fmt(annMax):"—",announcement?elapsed(review,announcement,true):review?"План: "+fmt(review)+" · 0 роб. дн.":"—",announcement?check(announcement,review,annMax):review?"План":"Не внесено");
+  const defenseMin=adjust(add(monEnd,14),1),defenseMax=adjust(add(monEnd,28),-1);
+  const latestFromStudy=studyEnd?adjust(add(adjust(studyEnd,-1),-15),-1):"";
+  const earliest=max(defenseMin,valid(annActual)?adjust(annActual,1):""),latest=min(defenseMax,latestFromStudy);
+  row("Дата захисту","п. 24 · 14–28 кал. дн. після завершення перевірки МОН; будній день",period(defenseMin,defenseMax),elapsed(monEnd,defense),check(defense,defenseMin,defenseMax,true));
+  if(defense&&annActual&&defense<annActual)warn("risk","Захист заплановано раніше за оголошення / останній відгук.");
+  if(defense&&annActual&&defense===annActual)warn("note","Оголошення і захист в один день: перевірте послідовність дій, публікацію відгуків та час проведення.");
+  if(valid(studyEnd)&&valid(defenseMin)&&valid(latestFromStudy)&&latestFromStudy<defenseMin)warn("risk","Немає робочої дати захисту в нормативному вікні, яка дозволить видати диплом до завершення навчання.");
+  if(valid(earliest)&&valid(latest)&&earliest>latest&&!(valid(defenseMin)&&valid(latestFromStudy)&&latestFromStudy<defenseMin))warn("risk","З урахуванням введених дат оголошення й завершення навчання допустиме робоче вікно захисту порожнє.");
+  if(valid(defenseMin)&&valid(defenseMax)&&earliest<=latest)row("Рекомендоване вікно захисту","з урахуванням оголошення та завершення навчання",period(earliest,latest),"—","Планування");
+  if(defenseMin&&reviewMax){const target=min(reviewMax,defense?add(defense,-1):add(defenseMin,-1));row("Робочий орієнтир для останнього відгуку","планування; не додатковий строк Порядку", "до "+fmt(adjust(target,-1)),"—","Планування");}
+  const reportMax=wd(defense,5);
+  row("Оприлюднення результатів захисту","п. 31 · до 5 роб. дн.",reportMax?"до "+fmt(reportMax):"—","—","Розраховано");
+  const dipRawMin=add(defense,15),dipRawMax=add(defense,30),dipMin=adjust(dipRawMin,1),dipMax=adjust(min(dipRawMax,studyEnd),-1);
+  row("Наказ про видачу диплома","п. 33 · +15…+30 кал. дн.",period(dipRawMin,dipRawMax),elapsed(defense,diploma),check(diploma,dipRawMin,dipRawMax));
+  row("Видача диплома до завершення навчання","робочий графік НУБіП",dipMin&&dipMax&&dipMin<=dipMax?period(dipMin,dipMax):"—",valid(studyEnd)?"Навчання до "+fmt(studyEnd):"Не внесено",dipMin&&dipMax?(dipMin>dipMax?"Поза межами":"Планування"):"Не внесено");
+  if(dipMin&&dipMax&&dipMin>dipMax)warn("risk","Видати диплом до завершення навчання в межах 15–30 календарних днів неможливо. Найраніший робочий день: "+fmt(dipMin)+".");
+  if(valid(diploma)&&valid(studyEnd)&&diploma>studyEnd)warn("risk","Введена дата наказу про видачу диплома пізніша за завершення навчання.");
+  if(valid(issued)){row("Фактична / планова видача диплома","контроль завершення навчання",period(diploma,studyEnd),fmt(issued),check(issued,diploma,studyEnd));}
+  if(valid(diploma)&&!work(diploma))warn("note","Дата наказу про диплом припадає на неробочий день.");
+  for(const r of rows)if(r.status==="Поза межами"&&r.stage!=="Видача диплома до завершення навчання")warn("risk",r.stage+": введена дата поза допустимим строком.");
+  if(!valid(publication))warn("note","Введіть первинну дату оприлюднення ради в НАЗЯВО. Дата оголошення на сайті НУБіП не замінює її.");
+  if(!valid(studyEnd))warn("note","Не зазначено завершення навчання; ризик видачі диплома оцінити неможливо.");
+  if(input.suspended)warn("risk","За наявності зупинення роботи ради або спору стандартний розрахунок не підтверджує допустимість захисту чи видачі диплома.");
+  return {rows,warnings,defenseMin,defenseMax,dipMin,dipMax,dipRawMin,dipRawMax,earliest,latest,monEnd,reviewMax,ordMax,pubMax,pubExtended};
+}
+
+function attestationCalculator(seed={},expanded=false){
+ const details=el("details");details.className="workspace-card attestation-calculator";details.open=expanded;
+ const summary=el("summary","Калькулятор строків атестації (PhD)");
+ details.append(summary);
+ if(seed.name)details.append(el("p",seed.name));
+ const intro=el("p","Планування за Порядком № 44, зі змінами постановою № 1240 від 07.10.2026. Введені дати не змінюють реєстр і не зберігаються.");
+ const form=el("div");form.className="attestation-inputs";
+ const fields={};
+ for(const [key,label] of [
+  ["decision","Рішення вченої ради"],["order","Наказ про утворення ради"],["publication","Первинне оприлюднення в НАЗЯВО"],
+  ["changed","Оприлюднення змін складу (якщо були)"],["review","Остання рецензія / відгук"],["announcement","Оголошення дати захисту"],
+  ["defense","Дата захисту"],["studyEnd","Завершення навчання"],["diploma","Наказ про видачу диплома"],["issued","Дата видачі диплома"]
+ ]){
+  const field=el("label",label),input=el("input");input.type="date";input.value=seed[key]??"";field.append(input);form.append(field);fields[key]=input;
+ }
+ const offLabel=el("label","Додаткові неробочі дні (РРРР-ММ-ДД через кому)"),off=el("input");off.type="text";off.placeholder="2027-01-01, 2027-01-02";offLabel.append(off);form.append(offLabel);fields.daysOff=off;
+ const checks=el("div");checks.className="attestation-options";
+ for(const [key,label] of [["extend","Застосувати подовження до 1 місяця лише між наказом та оприлюдненням (воєнний стан)"],["suspended","Роботу ради зупинено / є процедура розгляду порушення"]]){
+  const field=el("label"),input=el("input");input.type="checkbox";field.append(input,el("span",label));fields[key]=input;checks.append(field);
+ }
+ const hint=el("p","Робочі дні: понеділок–п’ятниця, без додаткових неробочих днів, поки їх не внесено. Місячний строк переноситься на наступний робочий день, якщо спливає у вихідний. 45, 14–28 та 15–30 днів обчислюються календарно. Для планування захист і наказ про диплом — у робочі дні. Дата завершення навчання взята до уваги як робоча вимога.");
+ hint.className="attestation-hint";
+ const warnings=el("div");warnings.setAttribute("aria-live","polite");warnings.className="attestation-warnings";
+ const viewport=el("div");viewport.className="attestation-table-wrap";
+ const table=el("table");table.className="attestation-table";const header=el("thead"),hr=el("tr");
+ for(const name of ["Етап","Гранична дата / вікно","Дата і тривалість","Статус"]){const th=el("th",name);th.scope="col";hr.append(th);}
+ header.append(hr);const tbody=el("tbody");table.append(header,tbody);viewport.append(table);
+ const foot=el("p","Застосовуйте до стандартної процедури за чинною редакцією; за зупинення, скарг або особливого графіка потрібна окрема звірка. ");
+ const law=el("a","Порядок № 44");law.href="https://zakon.rada.gov.ua/laws/show/44-2022-%D0%BF#Text";law.target="_blank";law.rel="noopener";
+ const amendment=el("a","Зміни № 1240");amendment.href="https://www.kmu.gov.ua/npas/pro-vnesennia-zmin-do-postanovy-kabinetu-ministriv-ukrainy-vid-12-sichnia-2022-r-44-1240-071026";amendment.target="_blank";amendment.rel="noopener";foot.append(law,document.createTextNode(" · "),amendment);
+ const renderDates=()=>{
+  const input=Object.fromEntries(Object.entries(fields).map(([key,field])=>[key,field.type==="checkbox"?field.checked:field.value]));
+  const result=attestationDates(input);
+  warnings.replaceChildren();
+  if(result.warnings.length)for(const msg of result.warnings){const p=el("p",msg.msg);p.className="attestation-"+msg.level;warnings.append(p);}
+  else{const p=el("p","У введених датах розбіжностей не знайдено. Незаповнені реквізити потребують окремої перевірки.");p.className="attestation-ok";warnings.append(p);}
+  tbody.replaceChildren();
+  for(const row of result.rows){
+   const tr=el("tr"),heading=el("th",row.stage);heading.scope="row";heading.append(el("small",row.rule));tr.append(heading,el("td",row.range),el("td",row.actual));
+   const status=el("td",row.status);if(row.status==="Поза межами")status.className="attestation-risk";
+   else if(row.status==="У межах")status.className="attestation-ok";
+   tr.append(status);tbody.append(tr);
+  }
+ };
+ for(const field of Object.values(fields))field.addEventListener("input",renderDates);
+ details.append(intro,form,checks,hint,warnings,viewport,foot);renderDates();return details;
+}
+function attestationSeed(defense,student,formation){
+ const record=student?(registryStudents.get(student.id)??student):null;
+ return {name:displayPersonName(defense.candidate_display||defense.candidate||record?.name||""),
+ decision:formation?.decisionDate||"",order:formation?.rectorOrderDate||"",defense:defense.date||"",studyEnd:record?.end||"",issued:record?.diploma?.date||""};
+}
+
 function openCouncilDetails(defense,members){
  $("councilDetailsTitle").textContent=defense.council;
  const card=$("councilDetailsBody");
@@ -2457,6 +2589,7 @@ function openCouncilDetails(defense,members){
    el("dt","Наказ ректора Університету"),el("dd",dateLabel(formation.rectorOrderDate)+" № "+formation.rectorOrderNumber));
   card.append(facts);
  }
+ if(cloud?.isOwner(cloudUser))card.append(attestationCalculator(attestationSeed(defense,councilStudent(defense,studentsByCouncilName()),formation)));
  const actions=el("div");actions.className="toolbar record-actions";
  try {
   const url=new URL(defense.source_url);
@@ -3111,6 +3244,9 @@ function renderUpcomingDeadlines(){
  groups.append(scheduled);
  const orders=eventGroup("Замовлення документів про освіту",[],"Завантаження дат захистів…");
  groups.append(orders);
+ const showAttestationRisks=Boolean(cloudUser&&cloud?.isOwner(cloudUser));
+ const risks=eventGroup("Ризики видачі диплома до завершення навчання",[],"Завантаження дат…");
+ if(showAttestationRisks)groups.append(risks);
  const plannedTitle="Заплановані разові ради";
  const openPlanning=()=>openRosterSection("plannedCouncils");
  const planning=eventGroup(plannedTitle,[["",plannedTitle,openPlanning,["Відкрити список здобувачів без шифру"],""]],"");
@@ -3140,7 +3276,7 @@ function renderUpcomingDeadlines(){
  }
  Promise.all([Promise.allSettled(years.map(year=>loadCouncilRegistry(year,false,feed))),feed]).then(([results,announcements])=>{
   if(!panel.isConnected)return;
-  const events=[...doctoral],deadlines=[];
+  const events=[...doctoral],deadlines=[],diplomaRisks=[];
   const people=studentsByCouncilName();
   for(const item of announcements?.items??[]){
    const degree=String(item.degree_full||item.degree||"");
@@ -3163,10 +3299,17 @@ function renderUpcomingDeadlines(){
     const name=displayPersonName(defense.candidate_display||defense.candidate);
     const event=defenseEvent(defense.date,defense.council,name,()=>openCouncilDetails(defense,membersByDefense.get(defense.defense_id)??[]),"Доктор філософії");
     events.push(event);
-    const nominal=shiftDate(defense.date,30);
-    if(defense.date>today||!nominal)continue;
     const student=councilStudent(defense,people);
     const studyEnd=student?(registryStudents.get(student.id)??student).end:"";
+    if(showAttestationRisks&&inRange(defense.date)){
+     const record=student?(registryStudents.get(student.id)??student):null;
+     const check=attestationDates({defense:defense.date,studyEnd});
+     const [,label,open,lines]=event;
+     if(!record||!/^\d{4}-\d{2}-\d{2}$/.test(studyEnd??""))diplomaRisks.push([defense.date,label,open,[...lines,{meta:"Уточнити завершення навчання"}]]);
+     else if(check.dipMin&&check.dipMax&&check.dipMin>check.dipMax)diplomaRisks.push([defense.date,label,open,[...lines,{meta:"Навчання до "+dateLabel(studyEnd)+" · диплом не раніше "+dateLabel(check.dipMin)}]]);
+    }
+    const nominal=shiftDate(defense.date,30);
+    if(defense.date>today||!nominal)continue;
     const hasStudyEnd=/^\d{4}-\d{2}-\d{2}$/.test(studyEnd??"");
     const date=hasStudyEnd&&studyEnd<nominal?studyEnd:nominal;
     if(!inRange(date))continue;
@@ -3180,6 +3323,7 @@ function renderUpcomingDeadlines(){
   status.hidden=!incomplete;
   scheduled.replaceWith(eventGroup("Заплановані захисти",events.filter(([date])=>inRange(date)),incomplete?"Доступних дат захистів поки немає":"У цьому періоді немає запланованих захистів"));
   orders.replaceWith(eventGroup("Замовлення документів про освіту",deadlines,"У цьому періоді немає строків після дати захисту"));
+  if(showAttestationRisks)risks.replaceWith(eventGroup("Ризики видачі диплома до завершення навчання",diplomaRisks,incomplete?"Потрібно оновити неповні дані":"Для відомих майбутніх захистів ризиків не виявлено",true));
  });
  return panel;
 }
@@ -3199,7 +3343,7 @@ function renderHome(workspace){
   grid.append(tile);
  }
  workspace.replaceChildren(grid);
- $("homeDeadlines").replaceChildren(renderUpcomingDeadlines());
+ $("homeDeadlines").replaceChildren(attestationCalculator(),renderUpcomingDeadlines());
 }
 const confirmedStaffDefenses2026=[
  "Вакуленко Віталій Леонідович",
@@ -3767,6 +3911,7 @@ function renderPlannedCouncils(workspace){
     });
     const readChecks=()=>Object.fromEntries(fields.map(([key,box])=>[key,box.checked]));
     content.append(checklist);
+    if(cloud?.isOwner(cloudUser))content.append(attestationCalculator({name:record?.name??referral.name,studyEnd:record?.end||""}));
     if(editable){
      const status=el("p");status.setAttribute("role","status");status.tabIndex=-1;
      let savedChecks=readChecks(),savedYear=referral.expectedDefenseYear??null;
