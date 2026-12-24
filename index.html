@@ -2586,7 +2586,6 @@ function attestationPlan(input){
  return {computed,auto,result,original};
 }
 
-let attestationCalculatorCount=0;
 function attestationCalculator(seed={},expanded=false){
  const details=el("details");details.className="workspace-card attestation-calculator";details.open=expanded;
  const summary=el("summary","Калькулятор строків атестації (PhD)");details.append(summary);
@@ -2600,18 +2599,33 @@ function attestationCalculator(seed={},expanded=false){
   item.append(input);parent.append(item);fields[key]=input;return input;
  }
  const name=field(form,"name","ПІБ здобувача","text","Прізвище, ім’я, по батькові");
+ name.autocomplete="off";name.spellcheck=false;
  const canReadRoster=Boolean(cloudUser&&cloud?.isOwner(cloudUser));
  let people=null;
+ const nameCandidates=[];
  if(canReadRoster){
   people=studentsByCouncilName();
-  const datalist=el("datalist");datalist.id="attestation-name-"+(++attestationCalculatorCount);
   for(const student of students){
+   if(isArchived(student))continue;
    const card=registryStudents.get(student.id)??student;
-   const option=el("option");option.value=displayPersonName(card.name);
-   if(!isArchived(student))datalist.append(option);
+   const fullName=displayPersonName(card.name);
+   if(fullName&&(people.get(councilNameKey(fullName))??[]).length===1)nameCandidates.push(fullName);
   }
-  name.setAttribute("list",datalist.id);form.append(datalist);
  }
+ const typedNameKey=value=>value.toLocaleLowerCase("uk-UA").replace(/['’ʼ]/g,"’");
+ const completeName=event=>{
+  const typed=name.value;
+  if(!event.isComposing&&String(event.inputType??"").startsWith("insert")
+    &&name.selectionStart===typed.length&&name.selectionEnd===typed.length&&typed.trim().length>=2){
+   const prefix=typedNameKey(typed);
+   const candidates=[...new Set(nameCandidates.filter(fullName=>typedNameKey(fullName).startsWith(prefix)))];
+   if(candidates.length===1&&candidates[0].length>typed.length){
+    name.value=candidates[0];
+    name.setSelectionRange(typed.length,name.value.length);
+   }
+  }
+  updateName();
+ };
  field(form,"decision","Дата вченої ради");
  field(form,"order","Дата наказу");
  field(form,"publication","Дата оприлюднення в НАЗЯВО");
@@ -2703,7 +2717,8 @@ function attestationCalculator(seed={},expanded=false){
    tr.append(status);auditBody.append(tr);
   }
  };
- name.addEventListener("input",updateName);
+ name.addEventListener("input",completeName);
+ name.addEventListener("keydown",event=>{if(event.key==="Enter"&&name.selectionStart!==name.selectionEnd){event.preventDefault();name.setSelectionRange(name.value.length,name.value.length);}});
  for(const field of Object.values(fields))field.addEventListener("input",renderDates);
  details.append(intro,form,checks,extensionNote,studyStatus,warnings,results,extra);renderDates();return details;
 }
