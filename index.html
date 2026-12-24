@@ -2895,21 +2895,29 @@ function renderCurrentCouncils(workspace){
  });
  const register=el("div");register.append(yearsBar,label,formationFilters,list);
  const user=cloudUser;
- if(cloud?.isOwner(user)){
-  const tabs=el("div");tabs.className="section-views";
-  tabs.setAttribute("role","group");tabs.setAttribute("aria-label","Розділи разових рад");
-  const withdrawn=el("div");withdrawn.hidden=true;
-  const showRegister=button("Реєстр рад",()=>switchView(false),true);
-  const showWithdrawn=button("Зняті з захисту",()=>switchView(true));
-  function switchView(show){
-   register.hidden=show;withdrawn.hidden=!show;
-   showRegister.setAttribute("aria-pressed",String(!show));
-   showWithdrawn.setAttribute("aria-pressed",String(show));
-   if(show)renderWithdrawnCouncilCards(withdrawn,user);
-   else withdrawn.replaceChildren();
-  }
-  tabs.append(showRegister,showWithdrawn);workspace.append(tabs,register,withdrawn);
- }else workspace.append(register);
+ const owner=Boolean(cloud?.isOwner(user));
+ const tabs=el("div");tabs.className="section-views";
+ tabs.setAttribute("role","group");tabs.setAttribute("aria-label","Розділи разових рад");
+ const withdrawn=el("div");withdrawn.hidden=true;
+ const calculator=el("div");calculator.hidden=true;
+ const showRegister=button("Реєстр рад",()=>switchView("register"),true);
+ const showWithdrawn=button("Зняті з захисту",()=>switchView("withdrawn"),false);
+ const showCalculator=button("Калькулятор строків",()=>switchView("calculator"),false);
+ function switchView(view){
+  if(view==="withdrawn"&&!owner)return;
+  register.hidden=view!=="register";
+  withdrawn.hidden=view!=="withdrawn";
+  calculator.hidden=view!=="calculator";
+  showRegister.setAttribute("aria-pressed",String(view==="register"));
+  showWithdrawn.setAttribute("aria-pressed",String(view==="withdrawn"));
+  showCalculator.setAttribute("aria-pressed",String(view==="calculator"));
+  if(view==="withdrawn")renderWithdrawnCouncilCards(withdrawn,user);
+  else withdrawn.replaceChildren();
+  if(view==="calculator"&&!calculator.childElementCount)calculator.append(attestationCalculator({},true));
+ }
+ tabs.append(showRegister,showCalculator);
+ if(owner)tabs.append(showWithdrawn);
+ workspace.append(tabs,register,withdrawn,calculator);
  const calendarYear=Number(kyivCalendar.format(new Date()).slice(0,4));
  const announcements=readCouncilData(defenseAnnouncementsUrl).catch(()=>null);
  Promise.all([announcements,readCouncilData(new URL("periods.json",councilDirectory)).catch(()=>null)]).then(([feed,periods])=>{
@@ -3472,7 +3480,7 @@ function renderHome(workspace){
   grid.append(tile);
  }
  workspace.replaceChildren(grid);
- $("homeDeadlines").replaceChildren(attestationCalculator(),renderUpcomingDeadlines());
+ $("homeDeadlines").replaceChildren(renderUpcomingDeadlines());
 }
 const confirmedStaffDefenses2026=[
  "Вакуленко Віталій Леонідович",
