@@ -3398,9 +3398,6 @@ function renderUpcomingDeadlines(){
  groups.append(scheduled);
  const orders=eventGroup("Замовлення документів про освіту",[],"Завантаження дат захистів…");
  groups.append(orders);
- const showAttestationRisks=Boolean(cloudUser&&cloud?.isOwner(cloudUser));
- const risks=eventGroup("Ризики видачі диплома до завершення навчання",[],"Завантаження дат…");
- if(showAttestationRisks)groups.append(risks);
  const plannedTitle="Заплановані разові ради";
  const openPlanning=()=>openRosterSection("plannedCouncils");
  const planning=eventGroup(plannedTitle,[["",plannedTitle,openPlanning,["Відкрити список здобувачів без шифру"],""]],"");
@@ -3430,7 +3427,7 @@ function renderUpcomingDeadlines(){
  }
  Promise.all([Promise.allSettled(years.map(year=>loadCouncilRegistry(year,false,feed))),feed]).then(([results,announcements])=>{
   if(!panel.isConnected)return;
-  const events=[...doctoral],deadlines=[],diplomaRisks=[];
+  const events=[...doctoral],deadlines=[];
   const people=studentsByCouncilName();
   for(const item of announcements?.items??[]){
    const degree=String(item.degree_full||item.degree||"");
@@ -3455,13 +3452,6 @@ function renderUpcomingDeadlines(){
     events.push(event);
     const student=councilStudent(defense,people);
     const studyEnd=student?(registryStudents.get(student.id)??student).end:"";
-    if(showAttestationRisks&&inRange(defense.date)){
-     const record=student?(registryStudents.get(student.id)??student):null;
-     const check=attestationDates({defense:defense.date,studyEnd});
-     const [,label,open,lines]=event;
-     if(!record||!/^\d{4}-\d{2}-\d{2}$/.test(studyEnd??""))diplomaRisks.push([defense.date,label,open,[...lines,{meta:"Уточнити завершення навчання"}]]);
-     else if(check.dipMin&&check.dipMax&&check.dipMin>check.dipMax)diplomaRisks.push([defense.date,label,open,[...lines,{meta:"Навчання до "+dateLabel(studyEnd)+" · диплом не раніше "+dateLabel(check.dipMin)}]]);
-    }
     const nominal=shiftDate(defense.date,30);
     if(defense.date>today||!nominal)continue;
     const hasStudyEnd=/^\d{4}-\d{2}-\d{2}$/.test(studyEnd??"");
@@ -3477,7 +3467,6 @@ function renderUpcomingDeadlines(){
   status.hidden=!incomplete;
   scheduled.replaceWith(eventGroup("Заплановані захисти",events.filter(([date])=>inRange(date)),incomplete?"Доступних дат захистів поки немає":"У цьому періоді немає запланованих захистів"));
   orders.replaceWith(eventGroup("Замовлення документів про освіту",deadlines,"У цьому періоді немає строків після дати захисту"));
-  if(showAttestationRisks)risks.replaceWith(eventGroup("Ризики видачі диплома до завершення навчання",diplomaRisks,incomplete?"Потрібно оновити неповні дані":"Для відомих майбутніх захистів ризиків не виявлено",true));
  });
  return panel;
 }
